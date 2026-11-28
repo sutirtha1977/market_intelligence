@@ -507,7 +507,7 @@ def render_sidebar_menu():
         "NSE Indices",
         # "Equity Signals",
         "Scanners",
-        # "Strategy Builder",
+        "Strategy Builder",
         "System Admin",
     ]
 
@@ -519,7 +519,7 @@ def render_sidebar_menu():
         "graph-up-arrow",
         # "clock-history",
         "search-heart-fill",
-        # "cpu-fill",
+        "cpu-fill",
         "gear-fill",
     ]
 
@@ -531,7 +531,7 @@ def render_sidebar_menu():
         "NSE Indices": "nse_index_overview",
         # "Equity Signals": "scanner_operations",
         "Scanners": "scanner_operations",
-        # "Strategy Builder": "playground",
+        "Strategy Builder": "playground",
         "System Admin": "admin_operations",
     }
 
@@ -673,14 +673,14 @@ def render_content_box(menu):
         from operations.ops_scanners.scanner_ops import handle_scanner_backtest_operations
         handle_scanner_backtest_operations()
 
-    # elif menu == "playground":
-    #     render_section_header(
-    #         "STRATEGY BUILDER",
-    #         "Experiment with custom strategies",
-    #         "cpu"
-    #     )
-    #     from operations.playground_ops import handle_playground_operations
-    #     handle_playground_operations()
+    elif menu == "playground":
+        render_section_header(
+            "STRATEGY BUILDER",
+            "Experiment with custom strategies",
+            "cpu"
+        )
+        # from operations.playground_ops import handle_playground_operations
+        # handle_playground_operations()
 
     elif menu == "admin_operations":
         render_section_header(
