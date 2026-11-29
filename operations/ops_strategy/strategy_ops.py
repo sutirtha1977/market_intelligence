@@ -1,17 +1,29 @@
-# operations/ops_strategy/strategy_ops.py
+
+# operations/ops_scanners/scanner_ops.py
 
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from typing import Any, Callable
 
 import pandas as pd
 import streamlit as st
+from streamlit_option_menu import option_menu
 
 from config.db_config import ASSET_CHOICE_MAP
 from core.ui_helpers import action_button
-from core.widgets import style_selectbox
+from core.widgets import (
+    get_horizontal_internal_tab_styles,
+    style_selectbox,
+)
 
-from services.strategy.strategy_builder.strategy_service_builder import strategy_builder
+from services.strategy.scanner_backtest.scanner_backtest import scanner_backtest
+# from services.strategy.backtest_momentum.scanner_service_momentum import (
+#     scanner_backtest_momentum,
+# )
+# from services.strategy.backtest_future_breakdown.scanner_service_future_breakdown import (
+#     scanner_backtest_future_breakdown,
+# )
 
 
 # --------------------------------------------------------------------------
@@ -48,22 +60,34 @@ PAGE_STYLE = """
 
 @dataclass(frozen=True)
 class Param:
-    """Defines a strategy parameter and its Streamlit widget."""
+    """Defines a scanner parameter and its Streamlit widget."""
 
     key: str
     label: str
     build: Callable[[str, str], Any]
 
 
-def asset_param() -> Param:
+def asset_param(weekly_only: bool = False) -> Param:
     """
-    Create the asset selection parameter from ASSET_CHOICE_MAP.
+    Create the asset selection parameter.
+
+    Weekly scanner:
+        Uses only the first ASSET_CHOICE_MAP option.
+
+    Other scanners:
+        Use all ASSET_CHOICE_MAP options.
     """
 
     def build(label: str, key: str):
+        choices = (
+            list(ASSET_CHOICE_MAP)[:1]
+            if weekly_only
+            else list(ASSET_CHOICE_MAP)
+        )
+
         choice = st.selectbox(
             label,
-            list(ASSET_CHOICE_MAP),
+            choices,
             key=key,
         )
 
@@ -120,26 +144,32 @@ def lookback_param(default: int = 20) -> Param:
     )
 
 
-def strategy_params() -> tuple[Param, ...]:
+def scanner_params(weekly_only: bool = False) -> tuple[Param, ...]:
     """
-    Return the parameter configuration for a strategy.
+    Return the parameter configuration for a scanner.
+
+    Set weekly_only=True to restrict the asset selection
+    to the first ASSET_CHOICE_MAP option.
     """
 
     return (
-        asset_param(),
+        asset_param(weekly_only=weekly_only),
         start_year_param(),
         lookback_param(),
     )
 
-
+def dummy_scanner(**kwargs):
+    st.info("This scanner is currently disabled.")
+    return pd.DataFrame()
 # --------------------------------------------------------------------------
-# STRATEGIES
+# SCANNERS
 # --------------------------------------------------------------------------
 
 @dataclass(frozen=True)
-class Strategy:
+class Scanner:
     key: str
     title: str
+    icon: str
     description: str
     params: tuple[Param, ...]
     run: Callable[..., Any]
@@ -148,17 +178,58 @@ class Strategy:
 
     @property
     def results_key(self) -> str:
-        return f"strategy_{self.key}_results"
+        return f"scanner_{self.key}_results"
 
 
-STRATEGIES = (
-    Strategy(
-        key="builder",
-        title="Strategy builder",
-        description="Build and backtest a strategy.",
-        params=strategy_params(),
-        run=strategy_builder,
-        button="Run Strategy",
+SCANNERS = (
+    Scanner(
+        key="strategy1",
+        title="Strategy I",
+        icon="calendar-week",
+        description="To be decided.",
+        params=scanner_params(weekly_only=True),
+        run=scanner_backtest,
+        button="Backtest Strategy 1",
+        conditions=(
+            "Relative Strength (RS) > 0",
+            "Relative Strength (RS) > RS Moving Average",
+            "Weekly Close ≥ 100 (India equities only)",
+            "Weekly Close > SMA(20)",
+            "Weekly Low ≤ Lowest Low of Previous 4 Weeks",
+            "SMA(20) is rising (Current SMA > SMA 2 Weeks Ago)",
+            "Weekly Close ≥ Previous Week Close",
+            "RSI(3) > RSI(9)",
+            "RSI(9) > EMA(RSI(9), 3)",
+            "EMA(RSI(9), 3) > WMA(RSI(9), 21)",
+            "Weekly RSI(3) > 50",
+            "Monthly RSI(3) > 50",
+        ),
+    ),
+
+    Scanner(
+        key="strategy2",
+        title="Strategy II",
+        icon="speedometer2",
+        description="To be decided.",
+        params=scanner_params(),
+        run=partial(
+            dummy_scanner,
+            scanner_name="strategy_2",
+        ),
+        button="Backtest Strategy 2",
+    ),
+
+    Scanner(
+        key="strategy3",
+        title="Strategy III",
+        icon="graph-down-arrow",
+        description="To be decided.",
+        params=scanner_params(),
+        run=partial(
+            dummy_scanner,
+            scanner_name="strategy_3",
+        ),
+        button="Backtest Strategy 3",
     ),
 )
 
@@ -167,8 +238,8 @@ STRATEGIES = (
 # SESSION STATE
 # --------------------------------------------------------------------------
 
-for _strategy in STRATEGIES:
-    st.session_state.setdefault(_strategy.results_key, None)
+for _scanner in SCANNERS:
+    st.session_state.setdefault(_scanner.results_key, None)
 
 st.session_state.setdefault("scanner_backtest_message", None)
 
@@ -177,12 +248,12 @@ st.session_state.setdefault("scanner_backtest_message", None)
 # RESULTS
 # --------------------------------------------------------------------------
 
-DATE_COLUMNS = ("signal_date", "Date", "Signal Date")
+DATE_COLUMNS = ("signal_date", "Date")
 
 
 def _signals_frame(data: Any) -> pd.DataFrame | None:
     """
-    Normalize strategy output into a DataFrame.
+    Normalize scanner output into a DataFrame.
 
     Supports:
         DataFrame
@@ -220,13 +291,11 @@ def _prepare_signals(
     )
 
     if date_col:
-        # Text dates (DD-Mon-YYYY) are parsed; real dates are left as they are
-        if not pd.api.types.is_datetime64_any_dtype(table[date_col]):
-            table[date_col] = pd.to_datetime(
-                table[date_col].astype(str).str.strip(),
-                format="%d-%b-%Y",
-                errors="coerce",
-            )
+        table[date_col] = pd.to_datetime(
+            table[date_col].astype(str).str.strip(),
+            format="%d-%b-%Y",
+            errors="coerce",
+        )
 
         table = (
             table.sort_values(
@@ -240,14 +309,14 @@ def _prepare_signals(
     return table, date_col
 
 
-def render_results(strategy: Strategy) -> None:
+def render_results(scanner: Scanner) -> None:
     """
-    Display strategy results as a standard, non-interactive dataframe.
+    Display scanner results as a standard, non-interactive dataframe.
     """
 
-    st.markdown("##### Signals")
+    st.markdown("##### Current year signals")
 
-    data = st.session_state.get(strategy.results_key)
+    data = st.session_state.get(scanner.results_key)
 
     if data is None:
         st.caption(
@@ -292,9 +361,9 @@ def render_results(strategy: Strategy) -> None:
 # PAGE
 # --------------------------------------------------------------------------
 
-def render_strategy(strategy: Strategy) -> None:
+def render_scanner(scanner: Scanner) -> None:
     """
-    Render strategy parameters on the left and results on the right.
+    Render scanner parameters on the left and results on the right.
     """
 
     params_col, results_col = st.columns(
@@ -303,31 +372,32 @@ def render_strategy(strategy: Strategy) -> None:
     )
 
     with params_col, st.container(border=True):
-
-        if strategy.conditions:
+        
+        if scanner.conditions:
             with st.expander("Scanner conditions"):
                 st.markdown(
                     "\n".join(
                         f"- {condition}"
-                        for condition in strategy.conditions
+                        for condition in scanner.conditions
                     )
                 )
-
+                
         values = {
             param.key: param.build(
                 param.label,
-                f"{strategy.key}_{param.key}",
+                f"{scanner.key}_{param.key}",
             )
-            for param in strategy.params
+            for param in scanner.params
         }
 
+
         def task():
-            st.session_state[strategy.results_key] = strategy.run(
+            st.session_state[scanner.results_key] = scanner.run(
                 **values
             )
 
             st.session_state.scanner_backtest_message = (
-                f"{strategy.title} completed"
+                f"{scanner.title} completed"
             )
 
         st.divider()
@@ -339,19 +409,19 @@ def render_strategy(strategy: Strategy) -> None:
             )
 
             action_button(
-                strategy.button,
+                scanner.button,
                 task,
             )
 
     with results_col, st.container(border=True):
-        render_results(strategy)
+        render_results(scanner)
 
 
 # --------------------------------------------------------------------------
 # MAIN HANDLER
 # --------------------------------------------------------------------------
 
-def handle_playground_operations():
+def handle_scanner_backtest_operations():
 
     style_selectbox()
 
@@ -360,5 +430,20 @@ def handle_playground_operations():
         unsafe_allow_html=True,
     )
 
-    # Single strategy, so there is no tab menu
-    render_strategy(STRATEGIES[0])
+    choice = option_menu(
+        menu_title=None,
+        options=[scanner.title for scanner in SCANNERS],
+        icons=[scanner.icon for scanner in SCANNERS],
+        menu_icon="clipboard-data",
+        default_index=0,
+        orientation="horizontal",
+        styles=get_horizontal_internal_tab_styles(),
+    )
+
+    selected_scanner = next(
+        scanner
+        for scanner in SCANNERS
+        if scanner.title == choice
+    )
+
+    render_scanner(selected_scanner)

@@ -679,8 +679,8 @@ def render_content_box(menu):
             "Experiment with custom strategies",
             "cpu"
         )
-        from operations.ops_strategy.strategy_ops import handle_playground_operations
-        handle_playground_operations()
+        from operations.ops_strategy.strategy_ops import handle_scanner_backtest_operations
+        handle_scanner_backtest_operations()
 
     elif menu == "admin_operations":
         render_section_header(

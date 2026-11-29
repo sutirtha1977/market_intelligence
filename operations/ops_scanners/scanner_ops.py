@@ -1,5 +1,5 @@
 
-# operations/scanners/scanner_ops.py
+# operations/ops_scanners/scanner_ops.py
 
 from dataclasses import dataclass
 from datetime import datetime
