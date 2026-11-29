@@ -191,9 +191,9 @@ SCANNERS = (
         run=scanner_backtest,
         button="Backtest Strategy 1",
         conditions=(
+            "Price > 100",
             "Price crossed over Daily SMA(20)",
-            "Price >= Weekly SMA(20)",
-            "RSI(9) > 55",
+            "RSI(9) >= 60",
             "RSI(3) > RSI(9) > EMA(RSI(9), 3) > WMA(RSI(9), 21)",
             "RSI(EMA(21), 10) < 90",
             "RSI(EMA(21), 10) > 20",
