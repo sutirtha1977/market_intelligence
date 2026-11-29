@@ -7,7 +7,6 @@ from config.db_config import ASSET_TABLE_CONFIG
 from database.connection import get_engine
 
 
-# --------------------------------------------------------------------------
 def data_logic(
     asset_type: str,
     start_date: str,
@@ -24,7 +23,6 @@ def data_logic(
 
     # ------------------------------------------------------
     # INDEX ASSOCIATION
-    # Only applicable to Indian equity symbols
     # ------------------------------------------------------
 
     index_select = ""
@@ -32,9 +30,7 @@ def data_logic(
 
     if asset_type == "yahoo_india_equity":
 
-        index_select = """
-            , ix.associated_indices
-        """
+        index_select = ", ix.associated_indices"
 
         index_join = """
             LEFT JOIN LATERAL (
@@ -62,29 +58,74 @@ def data_logic(
         """
 
     # ------------------------------------------------------
-    # WEEKLY DATA QUERY
+    # DATA QUERY
     # ------------------------------------------------------
 
     query = f"""
-    WITH weekly_history AS (
+
+    WITH daily_history AS (
+
+        SELECT
+            p.symbol_id,
+            p.date,
+
+            p.adj_close AS daily_close,
+            i.sma_20 AS daily_sma_20,
+
+            LAG(p.adj_close, 1)
+                OVER (
+                    PARTITION BY p.symbol_id
+                    ORDER BY p.date
+                ) AS daily_prev_close,
+
+            LAG(i.sma_20, 1)
+                OVER (
+                    PARTITION BY p.symbol_id
+                    ORDER BY p.date
+                ) AS daily_prev_sma_20
+
+        FROM {price_table} p
+
+        JOIN {indicator_table} i
+            ON p.symbol_id = i.symbol_id
+            AND p.date = i.date
+            AND i.timeframe = '1d'
+
+        WHERE p.timeframe = '1d'
+          AND p.date BETWEEN
+              CAST(%(start)s AS DATE) - INTERVAL '60 days'
+              AND CAST(%(end)s AS DATE)
+    ),
+
+    weekly_history AS (
 
         SELECT
             p.symbol_id,
             s.symbol
             {index_select},
+
             p.date AS signal_date,
 
-            -- canonical scanner schema (FINAL)
+            -- Weekly price
             p.high AS signal_week_high,
             p.low AS signal_week_low,
             p.adj_close AS signal_week_close,
 
+            -- Weekly indicators
             i.sma_20,
             i.rsi_3,
             i.rsi_9,
             i.ema_rsi_9_3,
             i.wma_rsi_9_21,
-            m.rsi_3 AS rsi_3_monthly
+            i.rsi_10_ema_21,
+            i.rs,
+
+            -- Latest daily candle within the weekly period
+            d.daily_date,
+            d.daily_close,
+            d.daily_sma_20,
+            d.daily_prev_close,
+            d.daily_prev_sma_20
 
         FROM {price_table} p
 
@@ -93,25 +134,34 @@ def data_logic(
             AND p.date = i.date
             AND i.timeframe = '1wk'
 
-        LEFT JOIN LATERAL (
-            SELECT mi.rsi_3
-            FROM {indicator_table} mi
-            WHERE mi.symbol_id = p.symbol_id
-              AND mi.timeframe = '1mo'
-              AND mi.date <= p.date
-            ORDER BY mi.date DESC
-            LIMIT 1
-        ) m ON TRUE
-
         JOIN {symbol_table} s
             ON s.symbol_id = p.symbol_id
+
+        LEFT JOIN LATERAL (
+
+            SELECT
+                dh.date AS daily_date,
+                dh.daily_close,
+                dh.daily_sma_20,
+                dh.daily_prev_close,
+                dh.daily_prev_sma_20
+
+            FROM daily_history dh
+
+            WHERE dh.symbol_id = p.symbol_id
+              AND dh.date <= p.date
+              AND dh.date > p.date - INTERVAL '7 days'
+
+            ORDER BY dh.date DESC
+
+            LIMIT 1
+
+        ) d ON TRUE
 
         {index_join}
 
         WHERE p.timeframe = '1wk'
           AND p.date BETWEEN %(start)s AND %(end)s
-          AND i.rs > 0
-          AND i.rs > i.rs_ma
     ),
 
     weekly_with_lookbacks AS (
@@ -119,21 +169,21 @@ def data_logic(
         SELECT
             wh.*,
 
-            -- previous close
+            -- Previous weekly close
             LAG(wh.signal_week_close, 1)
                 OVER (
                     PARTITION BY wh.symbol_id
                     ORDER BY wh.signal_date
                 ) AS close_1w_ago,
 
-            -- 2-week SMA reference
+            -- Previous SMA reference
             LAG(wh.sma_20, 2)
                 OVER (
                     PARTITION BY wh.symbol_id
                     ORDER BY wh.signal_date
                 ) AS sma_20_2w_ago,
 
-            -- rolling 4-week low (excluding current week)
+            -- Rolling four-week low, excluding current week
             MIN(wh.signal_week_low)
                 OVER (
                     PARTITION BY wh.symbol_id
@@ -145,8 +195,11 @@ def data_logic(
     )
 
     SELECT *
+
     FROM weekly_with_lookbacks
+
     ORDER BY signal_date, symbol;
+
     """
 
     df = pd.read_sql(
@@ -157,10 +210,6 @@ def data_logic(
             "end": end_date,
         },
     )
-
-    # ------------------------------------------------------
-    # SAFETY GUARD
-    # ------------------------------------------------------
 
     if df is None or df.empty:
         return pd.DataFrame()
