@@ -1,4 +1,3 @@
-
 # operations/ops_scanners/scanner_ops.py
 
 from dataclasses import dataclass
@@ -17,10 +16,8 @@ from core.widgets import (
     style_selectbox,
 )
 
-from services.scanners.scanner_weekly.scanner_weekly import scanner_weekly
-from services.scanners.backtest_momentum.scanner_service_momentum import (
-    scanner_backtest_momentum,
-)
+from services.scanners.scanner_weekly.weekly_scanner_entry import weekly_entry_engine
+from services.scanners.scanner_momentum.momentum_scanner_entry import momentum_entry_engine
 from services.scanners.backtest_future_breakdown.scanner_service_future_breakdown import (
     scanner_backtest_future_breakdown,
 )
@@ -123,7 +120,7 @@ def start_year_param() -> Param:
     )
 
 
-def lookback_param(default: int = 20) -> Param:
+def lookback_param(default: int = 2) -> Param:
 
     def build(label: str, key: str):
         return int(
@@ -186,7 +183,7 @@ SCANNERS = (
         icon="calendar-week",
         description="Weekly trend and relative strength setup.",
         params=scanner_params(weekly_only=True),
-        run=scanner_weekly,
+        run=weekly_entry_engine,
         button="Run Weekly Scanner",
         conditions=(
             "Relative Strength (RS) > 0",
@@ -208,13 +205,18 @@ SCANNERS = (
         key="momentum",
         title="Momentum scanner",
         icon="speedometer2",
-        description="Momentum setup.",
+        description="RSI-based momentum scanner.",
         params=scanner_params(),
-        run=partial(
-            scanner_backtest_momentum,
-            scanner_name="momentum",
-        ),
+        run=momentum_entry_engine,
         button="Run Momentum Scanner",
+        conditions=(
+            "RSI(3) / RSI(9) ≥ 1.15",
+            "RSI(9) / EMA(RSI(9), 3) < 1.2",
+            "EMA(RSI(9), 3) ≥ WMA(RSI(9), 21)",
+            "RSI(3) < 60",
+            "WMA(RSI(9), 21) between 30 and 50",
+            "Relative Strength (RS) > 0",
+        ),
     ),
 
     Scanner(

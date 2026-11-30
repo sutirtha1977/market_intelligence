@@ -1,4 +1,4 @@
-# operations/admin_operations/database_view.py
+# operations/ops_admin/database_ops.py
 
 import streamlit as st
 from config.logger import log, clear_log

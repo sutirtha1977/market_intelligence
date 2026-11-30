@@ -1,4 +1,5 @@
-# operations/admin_operations/nse_view.py
+# operations/ops_admin/nse_ops.py
+
 #
 # Option B: pipeline board.
 # Every daily step is visible at once with its own status, and the whole

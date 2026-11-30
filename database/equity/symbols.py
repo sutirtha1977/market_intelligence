@@ -1,4 +1,3 @@
-
 # database/equity/symbols.py
 
 from psycopg2 import sql

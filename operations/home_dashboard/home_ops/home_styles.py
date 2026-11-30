@@ -1,5 +1,4 @@
 # operations/home_dashboard/home_ops/home_styles.py
-# Home screen CSS - all colors / fonts come from core/styles.py
 
 import re
 

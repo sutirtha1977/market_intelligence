@@ -1,4 +1,3 @@
-
 # core/ui_helpers.py
 
 import traceback

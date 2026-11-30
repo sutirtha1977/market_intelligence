@@ -1,10 +1,9 @@
-
-# services/scanners/scanner_weekly/logic_engine_weekly.py
+# services/scanners/scanner_weekly/weekly_logic_engine.py
 
 import pandas as pd
 
 
-def scanner_logic(
+def logic_engine(
     df: pd.DataFrame,
     asset_type: str
 ) -> pd.DataFrame:

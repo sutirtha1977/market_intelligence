@@ -1,4 +1,5 @@
-# operations/services/news_service.py
+# services/news_service.py
+
 # Pure data service - no Streamlit imports, so it can be reused by jobs / APIs.
 
 from email.utils import parsedate_to_datetime

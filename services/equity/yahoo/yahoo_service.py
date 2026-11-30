@@ -1,3 +1,5 @@
+# services/equity/yahoo/yahoo_service.py
+
 import yfinance as yf
 import pandas as pd
 from typing import Callable, List, Optional, Tuple

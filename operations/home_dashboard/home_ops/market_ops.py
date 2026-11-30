@@ -1,4 +1,5 @@
 # operations/home_dashboard/home_ops/market_ops.py
+
 # Header (holiday + VIX + USD/INR + Gold) - fed by ONE get_market_data() call.
 
 import math

@@ -1,4 +1,3 @@
-
 # services/scanners/common/scanner_runner.py
 
 import os

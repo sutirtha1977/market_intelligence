@@ -1,5 +1,4 @@
-
-# services/scanners/scanner_weekly/data_engine_weekly.py
+# services/scanners/scanner_weekly/weekly_data_engine.py
 
 import pandas as pd
 
@@ -8,7 +7,7 @@ from database.connection import get_engine
 
 
 # --------------------------------------------------------------------------
-def data_logic(
+def data_engine(
     asset_type: str,
     start_date: str,
     end_date: str,

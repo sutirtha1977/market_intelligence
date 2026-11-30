@@ -1,3 +1,4 @@
+# services/strategy/scanner_backtest/logic_engine.py
 
 import pandas as pd
 
@@ -87,11 +88,11 @@ def scanner_logic(
 
     # -----------------------------------------------------
     # CONDITION 4:
-    # RSI(EMA(21), 10) < 90
+    # RSI(EMA(21), 10) < 80
     # -----------------------------------------------------
 
     condition_4 = (
-        df["rsi_10_ema_21"] < 90
+        df["rsi_10_ema_21"] < 80
     )
 
     # -----------------------------------------------------

@@ -1,4 +1,3 @@
-
 # database/equity/indicators.py
 
 from psycopg2 import sql

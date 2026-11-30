@@ -1,4 +1,5 @@
 # core/widgets.py
+
 """
 Reusable widget styling for the analytics app.
 

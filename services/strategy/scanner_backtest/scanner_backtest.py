@@ -1,4 +1,3 @@
-
 # services/strategy/scanner_backtest/scanner_backtest.py
 
 from datetime import date

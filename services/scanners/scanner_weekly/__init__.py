@@ -1,3 +1,5 @@
-from services.scanners.scanner_weekly import scanner_weekly
+# services/scanners/scanner_weekly/__init__.py
 
-__all__ = ["scanner_weekly"]
+from services.scanners.scanner_weekly import weekly_scanner_entry
+
+__all__ = ["weekly_scanner_entry"]

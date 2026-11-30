@@ -1,3 +1,5 @@
+# services/scanners/scanners_final/weekly_signal.py
+
 import traceback
 from datetime import datetime
 

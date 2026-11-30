@@ -1,4 +1,4 @@
-# operations/admin_operations/admin_ops.py
+# operations/ops_admin/admin_ops.py
 
 import streamlit as st
 from streamlit_option_menu import option_menu

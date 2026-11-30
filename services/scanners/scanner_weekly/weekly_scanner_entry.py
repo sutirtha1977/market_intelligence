@@ -1,5 +1,4 @@
-
-# services/scanners/scanner_weekly/scanner_weekly.py
+# services/scanners/scanner_weekly/weekly_scanner_entry.py
 
 from datetime import date
 
@@ -7,12 +6,12 @@ import pandas as pd
 
 from services.scanners.common.scanner_runner import run_scanner
 
-from services.scanners.scanner_weekly.data_engine_weekly import data_logic
-from services.scanners.scanner_weekly.logic_engine_weekly import scanner_logic
-from services.scanners.scanner_weekly.display_engine_weekly import display_logic
+from services.scanners.scanner_weekly.weekly_data_engine import data_engine
+from services.scanners.scanner_weekly.weekly_logic_engine import logic_engine
+from services.scanners.scanner_weekly.weekly_display_engine import display_engine
 
 
-def scanner_weekly(
+def weekly_entry_engine(
     asset_type: str = "yahoo_india_equity",
     start_year: int | None = None,
     lookback_years: int = 5,
@@ -22,9 +21,9 @@ def scanner_weekly(
     return run_scanner(
         asset_type=asset_type,
         scanner_name=scanner_name,
-        data_func=data_logic,
-        logic_func=scanner_logic,
-        display_func=display_logic,
+        data_func=data_engine,
+        logic_func=logic_engine,
+        display_func=display_engine,
         start_year=start_year or date.today().year,
         lookback_years=lookback_years,
     )

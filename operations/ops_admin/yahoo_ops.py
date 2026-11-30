@@ -1,4 +1,4 @@
-# operations/admin_operations/yahoo_view.py
+# operations/ops_admin/yahoo_ops.py
 
 import streamlit as st
 from streamlit_option_menu import option_menu

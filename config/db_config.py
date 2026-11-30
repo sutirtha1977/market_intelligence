@@ -1,4 +1,4 @@
-# config/db_table.py
+# config/db_config.py
 
 DB_CONFIG = {
     "host": "localhost",

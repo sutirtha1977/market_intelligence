@@ -1,5 +1,4 @@
-
-# operations/ops_scanners/scanner_ops.py
+# operations/ops_strategy/strategy_ops.py
 
 from dataclasses import dataclass
 from datetime import datetime

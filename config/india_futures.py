@@ -1,4 +1,5 @@
 # config/india_futures.py
+
 SYMBOL_START_DATE = {
     "360ONE": "2025-06-26",
     "AARTIIND": "2020-12-31",

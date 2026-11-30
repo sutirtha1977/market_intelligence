@@ -1,4 +1,5 @@
 # operations/home_dashboard/home_ops/srt_ops.py
+
 # Index SRT heatmap: tiles grouped by the dataset's own index segment, tinted by distance
 # from the reference level (1.00), plus a summary line and leaders / laggards.
 # Reads data["all_index_srt"]: [{'index_name', 'segment', 'date', 'srt'}, ...]

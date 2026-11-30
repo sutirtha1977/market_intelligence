@@ -1,3 +1,5 @@
+# services/equity/utility_service.py
+
 import pandas as pd
 
 from psycopg2 import sql

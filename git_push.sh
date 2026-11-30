@@ -1,5 +1,5 @@
-
 #!/bin/bash
+# git_push.sh
 
 # Stop if any command fails
 set -e

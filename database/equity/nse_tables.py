@@ -1,4 +1,3 @@
-
 # database/equity/nse_tables.py
 
 from psycopg2 import sql
