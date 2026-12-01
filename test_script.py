@@ -26,15 +26,46 @@ df = next(
     )
 )
 
+# Standardize column names
 df.columns = [str(col).strip().upper() for col in df.columns]
 
-# Keep only the required columns
+# Keep required columns
 df = df[["UNDERLYING", "SYMBOL"]].copy()
 
-df["UNDERLYING"] = df["UNDERLYING"].astype(str).str.strip()
-df["SYMBOL"] = df["SYMBOL"].astype(str).str.strip()
+# Clean values
+for col in ["UNDERLYING", "SYMBOL"]:
+    df[col] = (
+        df[col]
+        .astype("string")
+        .str.strip()
+        .str.replace(r"\s+", " ", regex=True)
+    )
 
-df = df.drop_duplicates(subset=["SYMBOL"]).reset_index(drop=True)
+# Remove blank and null records
+df = df.dropna(subset=["UNDERLYING", "SYMBOL"])
 
-print(df)
-print(f"Total F&O securities: {len(df)}")
+df = df[
+    (df["UNDERLYING"] != "") &
+    (df["SYMBOL"] != "")
+]
+
+# Remove all NIFTY-related records
+df = df[
+    ~df["UNDERLYING"].str.contains("NIFTY", case=False, na=False) &
+    ~df["SYMBOL"].str.contains("NIFTY", case=False, na=False)
+]
+
+# Remove duplicates
+df = (
+    df.drop_duplicates(subset=["SYMBOL"])
+      .sort_values("SYMBOL")
+      .reset_index(drop=True)
+)
+
+# Display complete DataFrame
+print(df.to_string(index=False))
+
+print(f"\nTotal F&O Equity Securities: {len(df)}")
+
+# Export
+df.to_csv("nse_fo_individual_securities.csv", index=False)

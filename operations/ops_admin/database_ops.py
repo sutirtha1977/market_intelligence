@@ -7,6 +7,7 @@ from database.create_equity_database import create_equity_database
 # from database.create_fno_database import create_fno_database
 from services.equity.symbol_service import refresh_symbols
 from services.equity.utility_service import upsert_nse_holidays
+from services.index.future_service import refresh_india_equity_futures
 
 # --------------------------------------------------------------------------
 st.session_state.setdefault("db_message", None)
@@ -96,7 +97,35 @@ def operation_refresh_symbols():
         "Refresh Symbols",
         task
     )
+# --------------------------------------------------------------------------
+def operation_refresh_futures():
 
+    def task():
+
+        try:
+            clear_log()
+
+            log("Starting India Equity Futures refresh")
+
+            updated_count = refresh_india_equity_futures()
+
+            st.session_state.db_message = (
+                f"Futures refreshed successfully. "
+                f"{updated_count} symbols updated."
+            )
+
+        except Exception as e:
+
+            log(f"Futures refresh failed: {e}", level="error")
+
+            st.session_state.db_message = f"ERROR {e}"
+
+            raise
+
+    action_button(
+        "Refresh Futures",
+        task
+    )
 # --------------------------------------------------------------------------
 def operation_update_calendar():
     def task():
@@ -144,7 +173,25 @@ def handle_database_operations():
         with action_col:
             button_column_marker()
             operation_refresh_symbols()
+    # ---------------------------------------------------------
+    # FUTURES
+    # ---------------------------------------------------------
+    with st.container(border=True):
 
+        text_col, action_col = st.columns(
+            CARD_COLUMNS,
+            vertical_alignment="center"
+        )
+
+        with text_col:
+            card_header(
+                "Futures",
+                "Synchronize NSE F&O eligible individual equity securities."
+            )
+
+        with action_col:
+            button_column_marker()
+            operation_refresh_futures()
     with st.container(border=True):
         text_col, action_col = st.columns(CARD_COLUMNS, vertical_alignment="center")
         with text_col:
