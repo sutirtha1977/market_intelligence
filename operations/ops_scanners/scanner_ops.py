@@ -300,7 +300,7 @@ def _prepare_signals(
         table = (
             table.sort_values(
                 by=date_col,
-                ascending=True,
+                ascending=False,
                 kind="stable",
             )
             .reset_index(drop=True)

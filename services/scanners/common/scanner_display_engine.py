@@ -1,4 +1,4 @@
-
+# services/scanners/common/scanner_display_engine.py
 import pandas as pd
 
 
@@ -46,6 +46,5 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
         df[["ID", "Symbol", "Date", "Index Map"]]
         .reset_index(drop=True)
     )
-
 
 # --------------------------------------------------------------------------
