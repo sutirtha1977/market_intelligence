@@ -37,7 +37,7 @@ symbol_id,symbol,associated_indices,signal_date,signal_week_high,signal_week_low
 1054,INDIANHUME,,2026-08-17,412.0,355.7,392.55,341.12,65.31,64.79,64.16,56.86,69.36,392.1,329.67,359.0
 303,BANARBEADS,,2026-08-24,128.8,107.25,115.53,111.64,64.48,55.02,53.1,49.82,58.9,112.3,110.19,110.0
 1645,OAL,,2026-08-24,492.7,335.0,487.8,340.5,87.93,78.49,67.61,63.62,89.87,378.5,312.9,339.05
-2331,TECHM,"Nifty 100, Nifty 200, Nifty 50, Nifty 500, Nifty Conglomerate 50, Nifty India Digital, Nifty India FPI 150, Nifty IT, Nifty LargeMidcap 250, Nifty Services Sector, Nifty Total Market",2026-08-24,1642.0,1562.0,1627.44,1466.99,68.44,65.95,65.24,59.03,71.02,1571.01,1446.35,1571.0
+2331,TECHM,"Nifty 100, Nifty 200, Nifty 50, Nifty 500, Nifty Conglomerate 50, Nifty India Digital, Nifty India FPI 150, Nifty IT, Nifty LargeMidcap 250, Nifty Services Sector, Nifty Total Market",2026-08-24,821.0,781.0,813.72,733.5,68.44,65.95,65.24,59.03,71.02,785.51,723.18,785.5
 992,HOMEFIRST,"Nifty 500, Nifty MidSmallcap 400, Nifty Smallcap 250, Nifty Smallcap 500, Nifty Total Market",2026-08-31,1229.0,1151.9,1210.1,1160.75,72.08,60.5,59.0,58.37,58.4,1198.3,1150.62,1156.0
 1043,IMPAL,,2026-08-31,1135.0,1050.0,1114.6,1064.12,75.09,62.86,60.34,59.57,62.69,1097.5,1053.34,1055.0
 1885,RBLBANK,"Nifty 500, Nifty Housing, Nifty MidSmallcap 400, Nifty Private Bank, Nifty Smallcap 100, Nifty Smallcap 250, Nifty Smallcap 50, Nifty Smallcap 500, Nifty Total Market",2026-08-31,417.05,375.0,414.35,363.66,80.07,70.47,66.49,65.38,86.99,382.0,355.64,376.35
@@ -54,4 +54,4 @@ symbol_id,symbol,associated_indices,signal_date,signal_week_high,signal_week_low
 2513,VIJAYA,"Nifty 500, Nifty MidSmallcap 400, Nifty Smallcap 250, Nifty Smallcap 500, Nifty Total Market, Nifty500 Healthcare",2026-09-14,1569.0,1380.0,1558.9,1379.47,85.73,74.1,71.6,68.36,67.27,1499.92,1336.13,1440.0
 1270,KOTAKBANK,"Nifty 100, Nifty 200, Nifty 50, Nifty 500, Nifty Bank, Nifty Financial Services, Nifty Housing, Nifty India FPI 150, Nifty LargeMidcap 250, Nifty Private Bank, Nifty Services Sector, Nifty Total Market",2026-09-28,435.6,394.7,418.35,398.9,64.02,60.3,58.4,56.41,73.46,404.0,396.11,399.3
 2433,UEL,,2026-10-05,214.94,173.01,214.94,172.19,66.91,58.42,55.39,53.75,66.55,183.67,166.86,175.68
-2331,TECHM,"Nifty 100, Nifty 200, Nifty 50, Nifty 500, Nifty Conglomerate 50, Nifty India Digital, Nifty India FPI 150, Nifty IT, Nifty LargeMidcap 250, Nifty Services Sector, Nifty Total Market",2026-10-12,1797.0,1442.5,1775.32,1528.11,89.41,73.55,61.08,58.23,77.58,1501.68,1504.72,1486.2
+2331,TECHM,"Nifty 100, Nifty 200, Nifty 50, Nifty 500, Nifty Conglomerate 50, Nifty India Digital, Nifty India FPI 150, Nifty IT, Nifty LargeMidcap 250, Nifty Services Sector, Nifty Total Market",2026-10-12,898.5,721.25,887.66,764.05,89.41,73.55,61.08,58.23,77.59,750.84,752.36,743.1
