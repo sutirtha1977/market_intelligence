@@ -8,7 +8,8 @@ from services.scanners.common.scanner_runner import run_scanner
 
 from services.scanners.scanner_weekly.weekly_data_engine import data_engine
 from services.scanners.scanner_weekly.weekly_logic_engine import logic_engine
-from services.scanners.scanner_weekly.weekly_display_engine import display_engine
+# from services.scanners.scanner_weekly.weekly_display_engine import display_engine
+from services.scanners.common.scanner_display_engine import display_engine
 
 
 def weekly_entry_engine(

@@ -45,8 +45,8 @@ def data_engine(asset_type: str, start_date: str, end_date: str) -> pd.DataFrame
 
         WHERE p.timeframe = '1wk'
           AND p.date BETWEEN %(start)s AND %(end)s
-          --AND i.rs > 0
-          AND i.rs > i.rs_ma
+          AND i.rs > 0
+          --AND i.rs > i.rs_ma
           --AND i.rs_ma_rising = TRUE
     ),
 

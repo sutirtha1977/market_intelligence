@@ -33,6 +33,7 @@ def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
 
     signals = df[base_filter]
 
-    return signals.sort_values(["signal_date", "symbol"]).reset_index(drop=True)
+    # return signals.sort_values(["signal_date", "symbol"]).reset_index(drop=True)
+    return signals
 
 # --------------------------------------------------------------------------
