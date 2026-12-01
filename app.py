@@ -652,8 +652,8 @@ def render_content_box(menu):
             "India's national stock exchange indices",
             "graph-up-arrow"
         )
-        # from operations.nse_dashboard.nse_dashboard_engine import handle_index_overview_operations
-        # handle_index_overview_operations()
+        from operations.ops_nse.nse_ops import handle_index_overview_operations
+        handle_index_overview_operations()
 
     # elif menu == "scanner_operations":
     #     render_section_header(

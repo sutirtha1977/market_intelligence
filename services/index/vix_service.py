@@ -152,7 +152,7 @@ def update_vix_daily_data():
 # --------------------------------------------------------------------------
 def get_vix_last_n_days(n_days: int = 10) -> pd.DataFrame:
 
-    log(f"Fetching last {n_days} days of VIX data")
+    # log(f"Fetching last {n_days} days of VIX data")
 
     try:
         engine = get_engine()
@@ -181,7 +181,7 @@ def get_vix_last_n_days(n_days: int = 10) -> pd.DataFrame:
         # Optional: sort ascending for charts
         df = df.sort_values("date")
 
-        log(f"Fetched {len(df)} rows")
+        # log(f"Fetched {len(df)} rows")
 
         return df
 
@@ -191,7 +191,7 @@ def get_vix_last_n_days(n_days: int = 10) -> pd.DataFrame:
 # --------------------------------------------------------------------------
 def get_vix_last_n_days_new(cur, n_days: int = 10) -> pd.DataFrame:
 
-    log(f"Fetching last {n_days} days of VIX data")
+    # log(f"Fetching last {n_days} days of VIX data")
 
     try:
         query = """
@@ -223,7 +223,7 @@ def get_vix_last_n_days_new(cur, n_days: int = 10) -> pd.DataFrame:
         # Optional: sort ascending for charts
         df = df.sort_values("date")
 
-        log(f"Fetched {len(df)} rows")
+        # log(f"Fetched {len(df)} rows")
 
         return df
 

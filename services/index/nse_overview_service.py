@@ -3,7 +3,7 @@
 import pandas as pd
 from database.connection import get_db_connection_cm
 from config.logger import log
-from config.db_table import ASSET_TABLE_CONFIG
+from config.db_config import ASSET_TABLE_CONFIG
 
 # --------------------------------------------------------------------------
 def get_index_overview() -> pd.DataFrame:
