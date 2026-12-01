@@ -45,17 +45,14 @@ def data_engine(
             p.timeframe,
 
             -- PRICE DATA
-            p.open,
-            p.high,
-            p.low,
-            p.close,
-            p.adj_close,
+            p.open AS signal_week_open,
+            p.high AS signal_week_high,
+            p.low  AS signal_week_low,
+            -- PRICE USED FOR SMA CROSSOVER
+            COALESCE(p.adj_close, p.close) AS signal_week_close,
             p.volume,
             p.delv_pct,
             p.pct_price_change,
-
-            -- PRICE USED FOR SMA CROSSOVER
-            COALESCE(p.adj_close, p.close) AS signal_price,
 
             -- INDICATORS
             d.ema_3,
@@ -80,13 +77,6 @@ def data_engine(
             d.ema_rsi_9_3,
             d.ema_rsi_9_5,
             d.wma_rsi_9_21,
-
-            d.macd,
-            d.macd_signal,
-
-            d.bb_upper,
-            d.bb_middle,
-            d.bb_lower,
 
             d.rs,
             d.rs_ma,
@@ -132,7 +122,7 @@ def data_engine(
         AND previous_close <= previous_sma_20
 
         -- CURRENT DAY CLOSE ABOVE SMA 20
-        AND signal_price > sma_20
+        AND signal_week_close > sma_20
 
     ORDER BY signal_date DESC;
     """

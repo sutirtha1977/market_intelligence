@@ -21,17 +21,46 @@ def data_engine(asset_type: str, start_date: str, end_date: str) -> pd.DataFrame
             p.symbol_id,
             s.symbol,
             p.date AS signal_date,
+            p.timeframe,
 
-            -- canonical scanner schema
+            -- PRICE DATA
+            p.open AS signal_week_open,
             p.high AS signal_week_high,
             p.low  AS signal_week_low,
-            p.adj_close AS signal_week_close,
+            COALESCE(p.adj_close, p.close) AS signal_week_close,
+            p.volume,
+            p.delv_pct,
+            p.pct_price_change,
 
+            -- INDICATORS
+            i.ema_3,
+            i.ema_5,
+            i.ema_7,
+            i.ema_9,
+            i.ema_10,
+            
             i.sma_20,
+            i.sma_50,
+            i.sma_100,
+            i.sma_200,
+            
+            i.sma_10_vol,
+            i.sma_20_vol,
+            
             i.rsi_3,
             i.rsi_9,
+            i.rsi_14,
+            i.rsi_10_ema_21,
+            
             i.ema_rsi_9_3,
-            i.wma_rsi_9_21
+            i.ema_rsi_9_5,
+            i.wma_rsi_9_21,
+
+            i.rs,
+            i.rs_ma,
+            i.rs_slope,
+            i.rs_ma_rising,
+            i.rs_ma_falling
 
         FROM {price_table} p
 
