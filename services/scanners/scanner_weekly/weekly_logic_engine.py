@@ -5,13 +5,13 @@ def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
     if df.empty:
         return df
 
-    df = df.dropna(subset=[
-        "close_1w_ago",
-        "sma_20_2w_ago",
-        "min_low_4w_ago",
-        "ema_rsi_9_3",
-        "wma_rsi_9_21"
-    ])
+    # df = df.dropna(subset=[
+    #     "close_1w_ago",
+    #     "sma_20_2w_ago",
+    #     "min_low_4w_ago",
+    #     "ema_rsi_9_3",
+    #     "wma_rsi_9_21"
+    # ])
 
     # -------------------------------------------------
     # CONDITIONAL FILTER BASED ON ASSET TYPE
@@ -33,7 +33,6 @@ def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
 
     signals = df[base_filter]
 
-    # return signals.sort_values(["signal_date", "symbol"]).reset_index(drop=True)
     return signals
 
 # --------------------------------------------------------------------------

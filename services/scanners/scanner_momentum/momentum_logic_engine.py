@@ -7,10 +7,11 @@ def logic_engine(
     df: pd.DataFrame,
     asset_type: str
 ) -> pd.DataFrame:
-
-    df = df.copy()
-
-    df["daily_signal"] = (
+    
+    if df.empty:
+        return df
+    
+    base_filter = (
         (df["rsi_3"] > df["rsi_9"]) &
         (df["rsi_9"] / df["ema_rsi_9_3"] < 1.2) &
         (df["ema_rsi_9_3"] > df["wma_rsi_9_21"]) &
@@ -20,11 +21,13 @@ def logic_engine(
         (df["rs"] > df["rs_ma"]) &
         (df["rs_ma_rising"] == True)
     )
-    
+
     # only for India equity
     if asset_type == "yahoo_india_equity":
-        df = df[df["signal_week_close"] >= 100]
-        
-    return df[df["daily_signal"]]
+        base_filter = base_filter & (df["signal_week_close"] >= 100)
+
+    signals = df[base_filter]
+
+    return signals
 
 # --------------------------------------------------------------------------
