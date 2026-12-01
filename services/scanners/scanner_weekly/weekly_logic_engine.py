@@ -1,21 +1,14 @@
 # services/scanners/scanner_weekly/weekly_logic_engine.py
 import pandas as pd
 
-def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
+def logic_engine(
+    df: pd.DataFrame, 
+    asset_type: str
+) -> pd.DataFrame:
+
     if df.empty:
         return df
 
-    # df = df.dropna(subset=[
-    #     "close_1w_ago",
-    #     "sma_20_2w_ago",
-    #     "min_low_4w_ago",
-    #     "ema_rsi_9_3",
-    #     "wma_rsi_9_21"
-    # ])
-
-    # -------------------------------------------------
-    # CONDITIONAL FILTER BASED ON ASSET TYPE
-    # -------------------------------------------------
     base_filter = (
         (df["signal_week_close"] > df["sma_20"]) &
         (df["signal_week_low"] <= df["min_low_4w_ago"]) &
