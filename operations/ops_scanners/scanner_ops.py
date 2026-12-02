@@ -18,10 +18,7 @@ from core.widgets import (
 
 from services.scanners.scanner_weekly.weekly_scanner_entry import weekly_entry_engine
 from services.scanners.scanner_momentum.momentum_scanner_entry import momentum_entry_engine
-from services.scanners.backtest_future_breakdown.scanner_service_future_breakdown import (
-    scanner_backtest_future_breakdown,
-)
-
+from services.scanners.scanner_future_breakdown.future_breakdown_scanner_entry import future_breakdown_entry_engine
 
 # --------------------------------------------------------------------------
 # STYLE
@@ -226,7 +223,7 @@ SCANNERS = (
         description="Future breakdown setup.",
         params=scanner_params(),
         run=partial(
-            scanner_backtest_future_breakdown,
+            future_breakdown_entry_engine,
             scanner_name="future_breakdown",
         ),
         button="Run Future Breakdown",

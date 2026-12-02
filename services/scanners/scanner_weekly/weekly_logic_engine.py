@@ -17,7 +17,8 @@ def logic_engine(
         (df["rsi_3"] > df["rsi_9"]) &
         (df["rsi_9"] > df["ema_rsi_9_3"]) &
         (df["ema_rsi_9_3"] > df["wma_rsi_9_21"]) &
-        (df["rsi_3"] > 50)
+        (df["rsi_3"] > 50) &
+        (df["pct_price_change"] < 10)
     )
 
     # only for India equity
