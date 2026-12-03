@@ -14,6 +14,7 @@ from database.equity.price import create_price_tables
 from database.equity.indicators import create_indicator_tables
 from database.equity.nse_tables import create_index_tables
 from database.equity.vix import create_vix_table
+from database.equity.scanner import create_scanner_tables
 
 
 def create_equity_database(drop_existing=False):
@@ -86,6 +87,14 @@ def create_equity_database(drop_existing=False):
         log("========== CREATING VIX TABLES ==========")
 
         create_vix_table(cur)
+        
+        # -------------------------------------------------
+        # SCANNER TABLES
+        # -------------------------------------------------
+
+        log("========== CREATING SCANNER TABLES ==========")
+
+        create_scanner_tables(cur)
 
         # -------------------------------------------------
         # COMMIT TRANSACTION

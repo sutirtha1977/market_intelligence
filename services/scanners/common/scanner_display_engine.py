@@ -5,7 +5,6 @@ import pandas as pd
 
 # --------------------------------------------------------------------------
 def display_engine(df: pd.DataFrame) -> pd.DataFrame:
-
     display_columns = [
         "ID",
         "Symbol",
