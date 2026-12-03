@@ -9,10 +9,10 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
         "ID",
         "Symbol",
         "Date",
-        "Signal Week Open",
         "Signal Week High",
         "Signal Week Low",
         "Signal Week Close",
+        "Signal Week Open",
         "Pct Price Change",
         "Index Map"
     ]
@@ -27,10 +27,10 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
     # --------------------------------------------------
     required_columns = [
         "associated_indices",
-        "signal_week_open",
         "signal_week_high",
         "signal_week_low",
         "signal_week_close",
+        "signal_week_open",
         "pct_price_change"
     ]
 
