@@ -1,8 +1,8 @@
+
 # operations/ops_scanners/scanner_ops.py
 
 from dataclasses import dataclass
 from datetime import datetime
-from functools import partial
 from typing import Any, Callable
 
 import pandas as pd
@@ -20,12 +20,18 @@ from services.scanners.scanner_weekly.weekly_scanner_entry import weekly_entry_e
 from services.scanners.scanner_momentum.momentum_scanner_entry import momentum_entry_engine
 from services.scanners.scanner_future_breakdown.future_breakdown_scanner_entry import future_breakdown_entry_engine
 
+
 # --------------------------------------------------------------------------
 # STYLE
 # --------------------------------------------------------------------------
 
 PAGE_STYLE = """
 <style>
+
+/* ---------------------------------------------------------
+   FULL WIDTH ACTION BUTTON
+--------------------------------------------------------- */
+
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .btn-col)
     [data-testid="stElementContainer"],
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .btn-col)
@@ -44,6 +50,33 @@ PAGE_STYLE = """
 [data-testid="stElementContainer"]:has(.btn-col) {
     display: none;
 }
+
+
+/* ---------------------------------------------------------
+   SCANNER CONDITIONS - SMALLER FONT
+--------------------------------------------------------- */
+
+.st-key-scanner_conditions [data-testid="stMarkdownContainer"] {
+    font-size: 0.78rem !important;
+    line-height: 1.35 !important;
+}
+
+.st-key-scanner_conditions [data-testid="stMarkdownContainer"] li,
+.st-key-scanner_conditions [data-testid="stMarkdownContainer"] p {
+    font-size: 0.78rem !important;
+    line-height: 1.35 !important;
+}
+
+.st-key-scanner_conditions ul {
+    padding-left: 1.2rem !important;
+    margin-top: 0.25rem !important;
+    margin-bottom: 0.25rem !important;
+}
+
+.st-key-scanner_conditions li {
+    margin-bottom: 0.2rem !important;
+}
+
 </style>
 """
 
@@ -73,6 +106,7 @@ def asset_param(weekly_only: bool = False) -> Param:
     """
 
     def build(label: str, key: str):
+
         choices = (
             list(ASSET_CHOICE_MAP)[:1]
             if weekly_only
@@ -97,6 +131,7 @@ def asset_param(weekly_only: bool = False) -> Param:
 def start_year_param() -> Param:
 
     def build(label: str, key: str):
+
         current_year = datetime.now().year
 
         return int(
@@ -120,6 +155,7 @@ def start_year_param() -> Param:
 def lookback_param(default: int = 2) -> Param:
 
     def build(label: str, key: str):
+
         return int(
             st.number_input(
                 label,
@@ -159,6 +195,7 @@ def scanner_params(weekly_only: bool = False) -> tuple[Param, ...]:
 
 @dataclass(frozen=True)
 class Scanner:
+
     key: str
     title: str
     icon: str
@@ -174,6 +211,11 @@ class Scanner:
 
 
 SCANNERS = (
+
+    # ------------------------------------------------------
+    # WEEKLY SCANNER
+    # ------------------------------------------------------
+
     Scanner(
         key="weekly",
         title="Weekly scanner",
@@ -184,19 +226,21 @@ SCANNERS = (
         button="Run Weekly Scanner",
         conditions=(
             "Relative Strength (RS) > 0",
-            "Relative Strength (RS) > RS Moving Average",
-            "Weekly Close ≥ 100 (India equities only)",
             "Weekly Close > SMA(20)",
             "Weekly Low ≤ Lowest Low of Previous 4 Weeks",
-            "SMA(20) is rising (Current SMA > SMA 2 Weeks Ago)",
+            "SMA(20) is rising – Current SMA(20) > SMA(20) from 2 weeks ago",
             "Weekly Close ≥ Previous Week Close",
             "RSI(3) > RSI(9)",
             "RSI(9) > EMA(RSI(9), 3)",
             "EMA(RSI(9), 3) > WMA(RSI(9), 21)",
             "Weekly RSI(3) > 50",
-            "Monthly RSI(3) > 50",
+            "Weekly Price Change < 10%",
         ),
     ),
+
+    # ------------------------------------------------------
+    # MOMENTUM SCANNER
+    # ------------------------------------------------------
 
     Scanner(
         key="momentum",
@@ -207,14 +251,23 @@ SCANNERS = (
         run=momentum_entry_engine,
         button="Run Momentum Scanner",
         conditions=(
-            "RSI(3) / RSI(9) ≥ 1.15",
+            "Previous Weekly Close ≤ Previous Weekly SMA(20)",
+            "Current Weekly Close > Current Weekly SMA(20)",
+            "RSI(3) > RSI(9)",
             "RSI(9) / EMA(RSI(9), 3) < 1.2",
-            "EMA(RSI(9), 3) ≥ WMA(RSI(9), 21)",
-            "RSI(3) < 60",
+            "EMA(RSI(9), 3) > WMA(RSI(9), 21)",
             "WMA(RSI(9), 21) between 30 and 50",
+            "RSI(10) EMA(21) < 90",
             "Relative Strength (RS) > 0",
+            "Relative Strength (RS) > Relative Strength Moving Average",
+            "Relative Strength Moving Average is rising",
+            "Weekly Close ≥ 100",
         ),
     ),
+
+    # ------------------------------------------------------
+    # FUTURE BREAKDOWN SCANNER
+    # ------------------------------------------------------
 
     Scanner(
         key="future_breakdown",
@@ -222,11 +275,15 @@ SCANNERS = (
         icon="graph-down-arrow",
         description="Future breakdown setup.",
         params=scanner_params(),
-        run=partial(
-            future_breakdown_entry_engine,
-            scanner_name="future_breakdown",
-        ),
+        run=future_breakdown_entry_engine,
         button="Run Future Breakdown",
+        conditions=(
+            "Previous Weekly RSI(9) > Previous Weekly WMA(RSI(9), 21)",
+            "Current Weekly RSI(9) < Current Weekly WMA(RSI(9), 21)",
+            "Current Weekly WMA(RSI(9), 21) < Previous Weekly WMA(RSI(9), 21)",
+            "Relative Strength (RS) < 0",
+            "Weekly Close ≥ 100 (India equity only)",
+        ),
     ),
 )
 
@@ -260,6 +317,7 @@ def _signals_frame(data: Any) -> pd.DataFrame | None:
     """
 
     if isinstance(data, tuple):
+
         if len(data) > 1:
             return data[1]
 
@@ -288,6 +346,7 @@ def _prepare_signals(
     )
 
     if date_col:
+
         table[date_col] = pd.to_datetime(
             table[date_col].astype(str).str.strip(),
             format="%d-%b-%Y",
@@ -316,18 +375,23 @@ def render_results(scanner: Scanner) -> None:
     data = st.session_state.get(scanner.results_key)
 
     if data is None:
+
         st.caption(
             "Set the parameters and run the scanner to see signals here."
         )
+
         return
 
     df = _signals_frame(data)
 
     if not isinstance(df, pd.DataFrame) or df.empty:
+
         st.info("The scan returned no signals.")
+
         return
 
     try:
+
         table, date_col = _prepare_signals(df)
 
         st.caption(f"{len(table):,} signals")
@@ -351,6 +415,7 @@ def render_results(scanner: Scanner) -> None:
         )
 
     except Exception as e:
+
         st.error(f"Could not prepare the signals table: {e}")
 
 
@@ -369,16 +434,28 @@ def render_scanner(scanner: Scanner) -> None:
     )
 
     with params_col, st.container(border=True):
-        
+
+        # --------------------------------------------------
+        # SCANNER CONDITIONS
+        # --------------------------------------------------
+
         if scanner.conditions:
+
             with st.expander("Scanner conditions"):
-                st.markdown(
-                    "\n".join(
-                        f"- {condition}"
-                        for condition in scanner.conditions
+
+                with st.container(key="scanner_conditions"):
+
+                    st.markdown(
+                        "\n".join(
+                            f"- {condition}"
+                            for condition in scanner.conditions
+                        )
                     )
-                )
-                
+
+        # --------------------------------------------------
+        # SCANNER PARAMETERS
+        # --------------------------------------------------
+
         values = {
             param.key: param.build(
                 param.label,
@@ -387,8 +464,12 @@ def render_scanner(scanner: Scanner) -> None:
             for param in scanner.params
         }
 
+        # --------------------------------------------------
+        # SCANNER EXECUTION
+        # --------------------------------------------------
 
         def task():
+
             st.session_state[scanner.results_key] = scanner.run(
                 **values
             )
@@ -400,6 +481,7 @@ def render_scanner(scanner: Scanner) -> None:
         st.divider()
 
         with st.container():
+
             st.markdown(
                 '<span class="btn-col"></span>',
                 unsafe_allow_html=True,
@@ -410,7 +492,12 @@ def render_scanner(scanner: Scanner) -> None:
                 task,
             )
 
+    # ------------------------------------------------------
+    # RESULTS
+    # ------------------------------------------------------
+
     with results_col, st.container(border=True):
+
         render_results(scanner)
 
 
@@ -426,6 +513,10 @@ def handle_scanner_backtest_operations():
         PAGE_STYLE,
         unsafe_allow_html=True,
     )
+
+    # ------------------------------------------------------
+    # SCANNER TABS
+    # ------------------------------------------------------
 
     choice = option_menu(
         menu_title=None,
@@ -444,3 +535,6 @@ def handle_scanner_backtest_operations():
     )
 
     render_scanner(selected_scanner)
+
+
+# --------------------------------------------------------------------------

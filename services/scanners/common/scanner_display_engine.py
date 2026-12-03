@@ -59,7 +59,7 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
             "signal_week_low": "Signal Week Low",
             "signal_week_close": "Signal Week Close",
             "pct_price_change": "Pct Price Change",
-            "associated_indices": "Index Map"
+            "associated_index": "Index Map"
         },
         inplace=True
     )
@@ -71,6 +71,5 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
         df[display_columns]
         .reset_index(drop=True)
     )
-
 
 # --------------------------------------------------------------------------
