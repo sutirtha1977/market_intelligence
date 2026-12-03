@@ -44,11 +44,10 @@ def handle_admin_operations():
     # Tabs
     tab_choice = option_menu(
         menu_title=None,
-        options=["YAHOO", "NSE", "SCANNERS", "DATABASE"],
+        options=["YAHOO", "NSE", "DATABASE"],
         icons=[
             "envelope-fill",
             "bar-chart-line-fill",
-            "search-heart",
             "database-fill"
         ],
         menu_icon="gear",
@@ -65,9 +64,6 @@ def handle_admin_operations():
 
     elif tab_choice == "NSE":
         load_nse()
-
-    elif tab_choice == "SCANNERS":
-        st.info("Scanners module is under development.")
 
     elif tab_choice == "DATABASE":
         load_database()
