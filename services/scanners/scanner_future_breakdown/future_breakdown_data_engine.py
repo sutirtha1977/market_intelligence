@@ -2,73 +2,131 @@
 
 import pandas as pd
 
+from config.db_config import ASSET_TABLE_CONFIG
 from database.connection import get_engine
+
 
 TIMEFRAME = "1wk"
 
+
 # --------------------------------------------------------------------------
-def data_engine(selected_year: int) -> pd.DataFrame:
+def data_engine(
+    asset_type: str,
+    start_date: str,
+    end_date: str
+) -> pd.DataFrame:
+
+    tables = ASSET_TABLE_CONFIG[asset_type]
+
+    symbol_table = tables["symbol"]
+    price_table = tables["price"]
+    indicator_table = tables["indicator"]
 
     engine = get_engine()
 
-    query = f"""
-    WITH base AS (
+    sql = f"""
+    WITH weekly_history AS (
+
         SELECT
             s.symbol,
             i.symbol_id,
             i.timeframe,
-            i.date,
-            p.high,
-            p.low,
-            i.rsi_9,
-            i.wma_rsi_9_21,
-            i.rs,
+            i.date AS signal_date,
 
-            LAG(i.rsi_9) OVER (
+            -- PRICE DATA
+            p.open AS signal_week_open,
+            p.high AS signal_week_high,
+            p.low AS signal_week_low,
+            COALESCE(p.adj_close, p.close) AS signal_week_close,
+            p.volume,
+            p.delv_pct,
+            p.pct_price_change,
+
+            -- INDICATORS
+            i.ema_3,
+            i.ema_5,
+            i.ema_7,
+            i.ema_9,
+            i.ema_10,
+
+            i.sma_20,
+            i.sma_50,
+            i.sma_100,
+            i.sma_200,
+
+            i.sma_10_vol,
+            i.sma_20_vol,
+
+            i.rsi_3,
+            i.rsi_9,
+            i.rsi_14,
+            i.rsi_10_ema_21,
+
+            i.ema_rsi_9_3,
+            i.ema_rsi_9_5,
+            i.wma_rsi_9_21,
+
+            i.rs,
+            i.rs_ma,
+            i.rs_slope,
+            i.rs_ma_rising,
+            i.rs_ma_falling,
+
+            -- PREVIOUS WEEK INDICATORS
+            LAG(i.rsi_9, 1) OVER (
                 PARTITION BY i.symbol_id, i.timeframe
                 ORDER BY i.date
             ) AS prev_rsi_9,
 
-            LAG(i.wma_rsi_9_21) OVER (
+            LAG(i.wma_rsi_9_21, 1) OVER (
                 PARTITION BY i.symbol_id, i.timeframe
                 ORDER BY i.date
-            ) AS prev_wma_rsi_9_21
+            ) AS prev_wma_rsi_9_21,
 
-        FROM yahoo_india_equity_symbols s
+            -- WEEKLY PRICE RANGE
+            ROUND(
+                (
+                    (
+                        (p.high - p.low)
+                        / NULLIF(p.low, 0)
+                    ) * 100
+                )::numeric,
+                2
+            ) AS signal_range_pct
 
-        JOIN yahoo_india_equity_indicators i
+        FROM {symbol_table} s
+
+        JOIN {indicator_table} i
             ON s.symbol_id = i.symbol_id
 
-        JOIN yahoo_india_equity_price p
+        JOIN {price_table} p
             ON i.symbol_id = p.symbol_id
             AND i.timeframe = p.timeframe
             AND i.date = p.date
 
-        WHERE
-            s.is_future = TRUE
-            AND i.timeframe = '{TIMEFRAME}'
-            AND EXTRACT(YEAR FROM i.date) = {selected_year}
+        WHERE s.is_future = TRUE
+          AND i.timeframe = '{TIMEFRAME}'
+          AND i.date BETWEEN %(start)s AND %(end)s
     )
 
-    SELECT
-        date,
-        symbol,
-
-        ROUND(
-            (
-                ((high - low) / NULLIF(low,0)) * 100
-            )::numeric,
-            2
-        ) AS signal_range_pct,
-
-        prev_rsi_9,
-        prev_wma_rsi_9_21,
-        rsi_9,
-        wma_rsi_9_21,
-        rs
-
-    FROM base
-    ORDER BY date,symbol
+    SELECT *
+    FROM weekly_history
+    ORDER BY signal_date, symbol;
     """
 
-    return pd.read_sql(query, engine)
+    df = pd.read_sql(
+        sql,
+        engine,
+        params={
+            "start": start_date,
+            "end": end_date
+        }
+    )
+
+    # --------------------------------------------------
+    # SAFETY GUARD
+    # --------------------------------------------------
+    if df is None or df.empty:
+        return pd.DataFrame()
+
+    return df
