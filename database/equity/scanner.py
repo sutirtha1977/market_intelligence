@@ -26,6 +26,7 @@ def create_scanner_tables(cur):
             signal_week_close REAL,
 
             pct_price_change REAL,
+            associated_index TEXT NOT NULL,
 
             PRIMARY KEY (
                 asset_type,
