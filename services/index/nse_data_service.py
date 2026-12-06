@@ -9,6 +9,7 @@ import json
 import re
 from typing import Callable, Optional
 from tqdm import tqdm
+from psycopg2.extras import execute_values
 
 from config.constants import (
     NIFTY_INDEX_URLS,
@@ -112,79 +113,430 @@ def upsert_nifty_index_constituents():
         log(f"❌ Fatal error in NSE Index Constituents: {e}")
         raise
 # --------------------------------------------------------------------------
+# def upsert_nse_index_history():
+#     log("Starting NSE historical index upsert")
+#     try:
+#         with get_db_connection_cm() as conn:
+#             with conn.cursor() as cur:
+#                 cur.execute("SELECT symbol_id, symbol FROM nse_india_index_symbols WHERE is_active = TRUE")
+#                 symbol_map = {r[1]: r[0] for r in cur.fetchall()}
+#                 session = requests.Session()
+#                 for i, (symbol, symbol_id) in enumerate(symbol_map.items(), 1):
+#                     try:
+#                         payload = {
+#                             "cinfo": str(
+#                                 {"name": symbol, "startDate": START_DATE, "endDate": END_DATE, "indexName": symbol}
+#                             ).replace('"', "'")
+#                         }
+#                         r = session.post(NSE_IDX_API_URL, headers=NSE_IDX_HEADERS, json=payload, timeout=30)
+#                         r.raise_for_status()
+#                         outer = r.json()
+#                         raw = outer.get("d", "")
+
+#                         if not raw:
+#                             log(f"No data returned for {symbol}, skipping")
+#                             continue
+#                         raw_fixed = re.sub(r"}\s*{", "},{", raw.replace("\t", ","))
+#                         records = json.loads(raw_fixed)
+#                         df = pd.DataFrame(records)
+#                         if "HistoricalDate" not in df.columns:
+#                             log(f"{symbol} missing HistoricalDate column, skipping")
+#                             continue
+#                         df.rename(columns={
+#                             "HistoricalDate": "date",
+#                             "OPEN": "open",
+#                             "HIGH": "high",
+#                             "LOW": "low",
+#                             "CLOSE": "close",
+#                         }, inplace=True)
+#                         df["date"] = pd.to_datetime(df["date"], format="%d %b %Y", errors="coerce").dt.date
+#                         df = df[(df["date"].notna()) & (df["date"] <= pd.to_datetime(END_DATE).date())]
+#                         if df.empty:
+#                             log(f"No valid data after filtering for {symbol}, skipping")
+#                             continue
+#                         for c in ["open", "high", "low", "close"]:
+#                             df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0)
+#                         df["volume"] = 0
+#                         df = df.sort_values("date")
+#                         df["pct_price_change"] = df["close"].pct_change().replace([float("inf"), float("-inf")], 0.0)\
+#                             .fillna(0.0).mul(100).round(2).astype("float32")
+#                         for _, row in df.iterrows():
+#                             cur.execute(
+#                                 """
+#                                 INSERT INTO nse_india_index_price (
+#                                     symbol_id, timeframe, date, open, high, low, close, volume, pct_price_change
+#                                 )
+#                                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+#                                 ON CONFLICT (symbol_id, timeframe, date) DO UPDATE
+#                                 SET open = EXCLUDED.open,
+#                                     high = EXCLUDED.high,
+#                                     low = EXCLUDED.low,
+#                                     close = EXCLUDED.close,
+#                                     volume = EXCLUDED.volume,
+#                                     pct_price_change = EXCLUDED.pct_price_change
+#                                 """,
+#                                 (
+#                                     symbol_id, TIMEFRAME, row["date"], row["open"], row["high"],
+#                                     row["low"], row["close"], row["volume"], row["pct_price_change"]
+#                                 )
+#                             )
+#                     except Exception as e:
+#                         log(f"❌ Failed {symbol}: {type(e).__name__} - {e}")
+#                         log(traceback.format_exc())
+#     except Exception as e:
+#         log(f"❌ General error in NSE index history upsert: {e}")
+#     log("✅ NSE historical index upsert completed (check error logs for issues)")
+
 def upsert_nse_index_history():
     log("Starting NSE historical index upsert")
+
     try:
         with get_db_connection_cm() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT symbol_id, symbol FROM nse_india_index_symbols WHERE is_active = TRUE")
-                symbol_map = {r[1]: r[0] for r in cur.fetchall()}
-                session = requests.Session()
-                for i, (symbol, symbol_id) in enumerate(symbol_map.items(), 1):
-                    try:
-                        payload = {
-                            "cinfo": str(
-                                {"name": symbol, "startDate": START_DATE, "endDate": END_DATE, "indexName": symbol}
-                            ).replace('"', "'")
-                        }
-                        r = session.post(NSE_IDX_API_URL, headers=NSE_IDX_HEADERS, json=payload, timeout=30)
-                        r.raise_for_status()
-                        outer = r.json()
-                        raw = outer.get("d", "")
 
-                        if not raw:
-                            log(f"No data returned for {symbol}, skipping")
-                            continue
-                        raw_fixed = re.sub(r"}\s*{", "},{", raw.replace("\t", ","))
-                        records = json.loads(raw_fixed)
-                        df = pd.DataFrame(records)
-                        if "HistoricalDate" not in df.columns:
-                            log(f"{symbol} missing HistoricalDate column, skipping")
-                            continue
-                        df.rename(columns={
-                            "HistoricalDate": "date",
-                            "OPEN": "open",
-                            "HIGH": "high",
-                            "LOW": "low",
-                            "CLOSE": "close",
-                        }, inplace=True)
-                        df["date"] = pd.to_datetime(df["date"], format="%d %b %Y", errors="coerce").dt.date
-                        df = df[(df["date"].notna()) & (df["date"] <= pd.to_datetime(END_DATE).date())]
-                        if df.empty:
-                            log(f"No valid data after filtering for {symbol}, skipping")
-                            continue
-                        for c in ["open", "high", "low", "close"]:
-                            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0)
-                        df["volume"] = 0
-                        df = df.sort_values("date")
-                        df["pct_price_change"] = df["close"].pct_change().replace([float("inf"), float("-inf")], 0.0)\
-                            .fillna(0.0).mul(100).round(2).astype("float32")
-                        for _, row in df.iterrows():
-                            cur.execute(
-                                """
-                                INSERT INTO nse_india_index_price (
-                                    symbol_id, timeframe, date, open, high, low, close, volume, pct_price_change
-                                )
-                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                                ON CONFLICT (symbol_id, timeframe, date) DO UPDATE
-                                SET open = EXCLUDED.open,
-                                    high = EXCLUDED.high,
-                                    low = EXCLUDED.low,
-                                    close = EXCLUDED.close,
-                                    volume = EXCLUDED.volume,
-                                    pct_price_change = EXCLUDED.pct_price_change
-                                """,
-                                (
-                                    symbol_id, TIMEFRAME, row["date"], row["open"], row["high"],
-                                    row["low"], row["close"], row["volume"], row["pct_price_change"]
-                                )
+                cur.execute("""
+                    SELECT symbol_id, symbol
+                    FROM nse_india_index_symbols
+                    WHERE is_active = TRUE
+                """)
+
+                symbol_map = {
+                    row[1]: row[0]
+                    for row in cur.fetchall()
+                }
+
+                insert_sql = """
+                    INSERT INTO nse_india_index_price (
+                        symbol_id,
+                        timeframe,
+                        date,
+                        open,
+                        high,
+                        low,
+                        close,
+                        volume,
+                        pct_price_change
+                    )
+                    VALUES %s
+                    ON CONFLICT (symbol_id, timeframe, date)
+                    DO UPDATE SET
+                        open = EXCLUDED.open,
+                        high = EXCLUDED.high,
+                        low = EXCLUDED.low,
+                        close = EXCLUDED.close,
+                        volume = EXCLUDED.volume,
+                        pct_price_change = EXCLUDED.pct_price_change
+                """
+
+                with requests.Session() as session:
+
+                    for i, (symbol, symbol_id) in enumerate(
+                        symbol_map.items(), 1
+                    ):
+
+                        # Isolate each symbol's database operations.
+                        cur.execute("SAVEPOINT nse_index_symbol")
+
+                        try:
+                            log(
+                                f"Processing NSE index "
+                                f"{i}/{len(symbol_map)}: {symbol}"
                             )
-                    except Exception as e:
-                        log(f"❌ Failed {symbol}: {type(e).__name__} - {e}")
-                        log(traceback.format_exc())
+
+                            payload = {
+                                "cinfo": str({
+                                    "name": symbol,
+                                    "startDate": START_DATE,
+                                    "endDate": END_DATE,
+                                    "indexName": symbol
+                                }).replace('"', "'")
+                            }
+
+                            response = session.post(
+                                NSE_IDX_API_URL,
+                                headers=NSE_IDX_HEADERS,
+                                json=payload,
+                                timeout=30
+                            )
+
+                            response.raise_for_status()
+
+                            outer = response.json()
+
+                            # ------------------------------------------------
+                            # Parse NSE API response
+                            # ------------------------------------------------
+
+                            if isinstance(outer, list):
+                                records = outer
+
+                            elif isinstance(outer, dict):
+
+                                raw = outer.get("d", "")
+
+                                if isinstance(raw, list):
+                                    records = raw
+
+                                elif isinstance(raw, str):
+
+                                    raw = raw.strip()
+
+                                    if not raw:
+                                        log(
+                                            f"No data returned for "
+                                            f"{symbol}, skipping"
+                                        )
+                                        cur.execute(
+                                            "RELEASE SAVEPOINT nse_index_symbol"
+                                        )
+                                        continue
+
+                                    try:
+                                        records = json.loads(raw)
+
+                                    except json.JSONDecodeError:
+
+                                        # Handle concatenated JSON objects.
+                                        raw_fixed = re.sub(
+                                            r"}\s*{",
+                                            "},{",
+                                            raw
+                                        )
+
+                                        records = json.loads(
+                                            f"[{raw_fixed}]"
+                                        )
+
+                                else:
+                                    log(
+                                        f"Unexpected NSE response data "
+                                        f"for {symbol}: "
+                                        f"{type(raw).__name__}"
+                                    )
+                                    cur.execute(
+                                        "RELEASE SAVEPOINT nse_index_symbol"
+                                    )
+                                    continue
+
+                            else:
+                                log(
+                                    f"Unexpected NSE response format "
+                                    f"for {symbol}: "
+                                    f"{type(outer).__name__}"
+                                )
+                                cur.execute(
+                                    "RELEASE SAVEPOINT nse_index_symbol"
+                                )
+                                continue
+
+                            if not isinstance(records, list) or not records:
+                                log(
+                                    f"No valid historical records "
+                                    f"for {symbol}, skipping"
+                                )
+                                cur.execute(
+                                    "RELEASE SAVEPOINT nse_index_symbol"
+                                )
+                                continue
+
+                            # ------------------------------------------------
+                            # Convert response to DataFrame
+                            # ------------------------------------------------
+
+                            df = pd.DataFrame(records)
+
+                            required_columns = [
+                                "HistoricalDate",
+                                "OPEN",
+                                "HIGH",
+                                "LOW",
+                                "CLOSE"
+                            ]
+
+                            missing_columns = [
+                                col for col in required_columns
+                                if col not in df.columns
+                            ]
+
+                            if missing_columns:
+                                log(
+                                    f"{symbol} missing columns: "
+                                    f"{missing_columns}. "
+                                    f"Available columns: "
+                                    f"{df.columns.tolist()}"
+                                )
+                                cur.execute(
+                                    "RELEASE SAVEPOINT nse_index_symbol"
+                                )
+                                continue
+
+                            df.rename(
+                                columns={
+                                    "HistoricalDate": "date",
+                                    "OPEN": "open",
+                                    "HIGH": "high",
+                                    "LOW": "low",
+                                    "CLOSE": "close"
+                                },
+                                inplace=True
+                            )
+
+                            # ------------------------------------------------
+                            # Clean and validate historical data
+                            # ------------------------------------------------
+
+                            df["date"] = pd.to_datetime(
+                                df["date"],
+                                format="%d %b %Y",
+                                errors="coerce"
+                            ).dt.date
+
+                            end_date = pd.to_datetime(
+                                END_DATE
+                            ).date()
+
+                            df = df[
+                                df["date"].notna()
+                                & (df["date"] <= end_date)
+                            ].copy()
+
+                            if df.empty:
+                                log(
+                                    f"No valid historical data "
+                                    f"for {symbol}, skipping"
+                                )
+                                cur.execute(
+                                    "RELEASE SAVEPOINT nse_index_symbol"
+                                )
+                                continue
+
+                            for column in [
+                                "open",
+                                "high",
+                                "low",
+                                "close"
+                            ]:
+                                df[column] = pd.to_numeric(
+                                    df[column],
+                                    errors="coerce"
+                                )
+
+                            # Remove invalid OHLC records.
+                            df.dropna(
+                                subset=[
+                                    "open",
+                                    "high",
+                                    "low",
+                                    "close"
+                                ],
+                                inplace=True
+                            )
+
+                            if df.empty:
+                                log(
+                                    f"No valid OHLC records "
+                                    f"for {symbol}, skipping"
+                                )
+                                cur.execute(
+                                    "RELEASE SAVEPOINT nse_index_symbol"
+                                )
+                                continue
+
+                            df["volume"] = 0
+
+                            df.sort_values(
+                                "date",
+                                inplace=True
+                            )
+
+                            # Prevent duplicate conflict keys in one batch.
+                            df.drop_duplicates(
+                                subset=["date"],
+                                keep="last",
+                                inplace=True
+                            )
+
+                            # ------------------------------------------------
+                            # Calculate percentage price change
+                            # ------------------------------------------------
+
+                            df["pct_price_change"] = (
+                                df["close"]
+                                .pct_change()
+                                .replace(
+                                    [float("inf"), float("-inf")],
+                                    0.0
+                                )
+                                .fillna(0.0)
+                                .mul(100)
+                                .round(2)
+                            )
+
+                            # ------------------------------------------------
+                            # Prepare batch upsert
+                            # ------------------------------------------------
+
+                            values = [
+                                (
+                                    int(symbol_id),
+                                    TIMEFRAME,
+                                    row.date,
+                                    float(row.open),
+                                    float(row.high),
+                                    float(row.low),
+                                    float(row.close),
+                                    0,
+                                    float(row.pct_price_change)
+                                )
+                                for row in df.itertuples(index=False)
+                            ]
+
+                            if values:
+                                execute_values(
+                                    cur,
+                                    insert_sql,
+                                    values,
+                                    page_size=1000
+                                )
+
+                            log(
+                                f"✅ {symbol}: "
+                                f"{len(values)} historical records upserted"
+                            )
+
+                            cur.execute(
+                                "RELEASE SAVEPOINT nse_index_symbol"
+                            )
+
+                        except Exception as e:
+
+                            # Roll back only the current symbol.
+                            cur.execute(
+                                "ROLLBACK TO SAVEPOINT nse_index_symbol"
+                            )
+
+                            cur.execute(
+                                "RELEASE SAVEPOINT nse_index_symbol"
+                            )
+
+                            log(
+                                f"❌ Failed {symbol}: "
+                                f"{type(e).__name__} - {e}"
+                            )
+
+                            log(traceback.format_exc())
+
     except Exception as e:
-        log(f"❌ General error in NSE index history upsert: {e}")
-    log("✅ NSE historical index upsert completed (check error logs for issues)")
+        log(
+            f"❌ General error in NSE index history upsert: {e}"
+        )
+        log(traceback.format_exc())
+
+    log(
+        "✅ NSE historical index upsert completed "
+        "(check error logs for issues)"
+    )
+
 # --------------------------------------------------------------------------
 def upsert_nse_index_incremental():
     log("Starting NSE Index Price Data Update")
