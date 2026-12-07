@@ -764,7 +764,7 @@ def render_sidebar_menu():
                 },
 
                 "nav-link": {
-                    "font-size": "13px",
+                    "font-size": "15px",
                     "font-weight": "500",
                     "color": THEME["side_text"],
                     "text-align": "left",
