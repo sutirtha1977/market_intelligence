@@ -20,12 +20,6 @@ BHAVCOPY_EQ_DIR: Path = DATA_DIR / "equity_bhavcopy"
 BHAVCOPY_EQ_HIST_DIR: Path = BHAVCOPY_EQ_DIR / "historical"
 BHAVCOPY_EQ_DAILY_DIR: Path = BHAVCOPY_EQ_DIR / "daily"
 
-# ---------------- FNO Bhavcopy Directories ----------------
-BHAVCOPY_FNO_DIR: Path = DATA_DIR / "fno_bhavcopy"
-BHAVCOPY_FNO_HIST_DIR: Path = BHAVCOPY_FNO_DIR / "historical"
-BHAVCOPY_FNO_INCR_DIR: Path = BHAVCOPY_FNO_DIR / "incremental"
-BHAVCOPY_FNO_OLD_DIR: Path = BHAVCOPY_FNO_DIR / "old"
-
 # ---------------- Scanner Directories ----------------
 SCANNER_DIR: Path = DATA_DIR / "scanner_results"
 
@@ -49,12 +43,6 @@ FOLDERS_TO_ENSURE = [
     BHAVCOPY_EQ_DIR,
     BHAVCOPY_EQ_HIST_DIR,
     BHAVCOPY_EQ_DAILY_DIR,
-
-    # FNO Bhavcopy
-    BHAVCOPY_FNO_DIR,
-    BHAVCOPY_FNO_HIST_DIR,
-    BHAVCOPY_FNO_INCR_DIR,
-    BHAVCOPY_FNO_OLD_DIR,
 
     # Scanner
     SCANNER_DIR,

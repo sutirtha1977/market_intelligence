@@ -3,7 +3,8 @@
 import streamlit as st
 from streamlit_option_menu import option_menu
 from html import escape
-from datetime import datetime
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
 from core.styles import (
     CARD_SHADOW,
@@ -23,18 +24,21 @@ def color(key, fallback):
 
 
 THEME = {
-    "background": "#F5F7FB",
+    "background": color("app-bg", "#F1F5F9"),
     "surface": color("gray-0", "#FFFFFF"),
-    "sidebar_bg": color("gray-0", "#FFFFFF"),
     "primary": color("blue-60", "#2563EB"),
-    "primary_dark": color("blue-80", "#1E3A8A"),
-    "primary_light": color("primary-light", "#DBEAFE"),
     "text": color("text-primary", "#0F172A"),
     "text_secondary": color("text-secondary", "#475569"),
     "text_muted": color("text-muted", "#94A3B8"),
     "border": color("border-light", "#E2E8F0"),
     "card_shadow": CARD_SHADOW,
     "card_shadow_hover": CARD_SHADOW_HOVER,
+    # light sidebar palette
+    "side_top": "#FFFFFF",
+    "side_mid": color("gray-5", "#F8FAFC"),
+    "side_bottom": "#F1F5FF",
+    "side_text": color("text-secondary", "#475569"),
+    "side_muted": color("text-muted", "#94A3B8"),
 }
 
 # Each section gets its own accent: (main, dark, soft tint, gradient end)
@@ -57,6 +61,20 @@ def get_accent(menu):
 
 
 # ============================================================================
+# MARKET STATUS (NSE cash session, IST, Mon-Fri 09:15-15:30)
+# Exchange holidays are not considered here.
+# ============================================================================
+
+IST = ZoneInfo("Asia/Kolkata")
+
+
+def get_market_status():
+    now = datetime.now(IST)
+    is_open = now.weekday() < 5 and time(9, 15) <= now.time() <= time(15, 30)
+    return is_open, now
+
+
+# ============================================================================
 # GLOBAL CSS
 # ============================================================================
 
@@ -64,18 +82,23 @@ def get_app_css():
 
     return f"""
     <style>
-    @import url(
-        "https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css"
-    );
+    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+    @import url("https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css");
+
+    /* Compact base size */
+    html {{
+        font-size: 14px;
+    }}
 
     html, body, [data-testid="stAppViewContainer"] {{
-        font-family: {FONT_FAMILY};
+        font-family: 'Inter', {FONT_FAMILY};
         background: {THEME["background"]};
     }}
 
     [data-testid="stAppViewContainer"] {{
         background:
-            radial-gradient(900px 300px at 85% -80px, var(--accent-soft, #DBEAFE) 0%, transparent 70%),
+            radial-gradient(900px 320px at 90% -100px, var(--accent-soft, #DBEAFE) 0%, transparent 70%),
+            radial-gradient(700px 300px at -5% 110%, var(--accent-soft, #DBEAFE) 0%, transparent 70%),
             {THEME["background"]};
     }}
 
@@ -84,198 +107,300 @@ def get_app_css():
         content: "";
         position: fixed;
         inset: 0 0 auto 0;
-        height: 4px;
+        height: 3px;
         z-index: 1000;
-        background: linear-gradient(90deg, #2563EB 0%, #0D9488 40%, #7C3AED 75%, #F97316 100%);
+        background: linear-gradient(90deg, #2563EB 0%, #0D9488 35%, #7C3AED 70%, #F97316 100%);
     }}
 
-    [data-testid="stHeader"] {{
-        background: transparent;
-    }}
-
-    [data-testid="stMain"] {{
+    [data-testid="stHeader"], [data-testid="stMain"] {{
         background: transparent;
     }}
 
     [data-testid="stMainBlockContainer"] {{
-        max-width: 1440px;
-        padding: 2.5rem 2rem 3rem;
+        max-width: 1480px;
+        padding: 2rem 1.75rem 2.5rem;
     }}
 
-    /* ---------- Sidebar ---------- */
+    /* Headings used by pages */
+    [data-testid="stMainBlockContainer"] h3 {{
+        margin-top: 0.4rem;
+        padding-left: 0.6rem;
+        border-left: 3px solid var(--accent, #2563EB);
+        color: {THEME["text"]};
+        font-size: 1.02rem;
+        font-weight: 700;
+    }}
+
+    [data-testid="stMainBlockContainer"] h4 {{
+        color: {THEME["text_secondary"]};
+        font-size: 0.9rem;
+        font-weight: 650;
+    }}
+
+    ::-webkit-scrollbar {{ width: 8px; height: 8px; }}
+    ::-webkit-scrollbar-thumb {{ background: #CBD5E1; border-radius: 8px; }}
+    ::-webkit-scrollbar-thumb:hover {{ background: var(--accent, #2563EB); }}
+
+    /* ---------- Sidebar (light) ---------- */
 
     section[data-testid="stSidebar"] {{
-        background: {THEME["sidebar_bg"]};
+        background: linear-gradient(180deg, {THEME["side_top"]} 0%, {THEME["side_mid"]} 60%, {THEME["side_bottom"]} 100%);
         border-right: 1px solid {THEME["border"]};
     }}
 
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] p,
     [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {{
-        color: {THEME["text_secondary"]};
+        color: {THEME["side_text"]};
     }}
 
     [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {{
-        color: {THEME["text_muted"]};
-        font-size: 0.7rem;
+        color: {THEME["side_muted"]};
+        font-size: 0.64rem;
         font-weight: 700;
-        letter-spacing: 0.1em;
+        letter-spacing: 0.14em;
+        padding-left: 0.3rem;
     }}
 
     [data-testid="stSidebar"] hr {{
         border-color: {THEME["border"]};
     }}
 
+    [data-testid="stSidebarCollapseButton"] button {{
+        color: {THEME["side_muted"]};
+    }}
+
     .sidebar-card {{
+        position: relative;
         display: flex;
         align-items: center;
-        gap: 0.8rem;
-        padding: 0.9rem 1rem;
-        margin: 0.5rem 0 1.25rem;
+        gap: 0.7rem;
+        overflow: hidden;
+        padding: 0.8rem 0.9rem;
+        margin: 0.3rem 0 1rem;
         border: 1px solid {THEME["border"]};
         border-radius: 14px;
-        background: linear-gradient(135deg, #FFFFFF 0%, var(--accent-soft, #DBEAFE) 160%);
+        background: linear-gradient(135deg, #FFFFFF 0%, var(--accent-soft, #DBEAFE) 190%);
         box-shadow: {THEME["card_shadow"]};
+    }}
+
+    .sidebar-card::after {{
+        content: "";
+        position: absolute;
+        right: -30px;
+        top: -40px;
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        background: var(--accent, #2563EB);
+        opacity: 0.14;
+        filter: blur(18px);
     }}
 
     .sidebar-mark {{
         display: grid;
-        flex: 0 0 2.6rem;
-        width: 2.6rem;
-        height: 2.6rem;
+        flex: 0 0 2.3rem;
+        width: 2.3rem;
+        height: 2.3rem;
+        place-items: center;
+        border-radius: 11px;
+        color: #FFFFFF;
+        background: linear-gradient(135deg, var(--accent, #2563EB), var(--accent-end, #38BDF8));
+        box-shadow: 0 6px 14px var(--accent-shadow, rgba(37, 99, 235, 0.35));
+        font-size: 1.05rem;
+        z-index: 1;
+    }}
+
+    .sidebar-title {{
+        color: {THEME["text"]};
+        font-size: 1rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        line-height: 1.2;
+    }}
+
+    .sidebar-tagline {{
+        margin-top: 0.1rem;
+        color: {THEME["side_muted"]};
+        font-size: 0.66rem;
+        letter-spacing: 0.02em;
+    }}
+
+    .sidebar-status {{
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        margin-top: 0.8rem;
+        padding: 0.6rem 0.8rem;
+        border: 1px solid {THEME["border"]};
+        border-radius: 12px;
+        background: #FFFFFF;
+        box-shadow: {THEME["card_shadow"]};
+        color: {THEME["side_text"]};
+        font-size: 0.72rem;
+    }}
+
+    .sidebar-status b {{
+        color: {THEME["text"]};
+        font-weight: 650;
+    }}
+
+    .sidebar-status small {{
+        display: block;
+        color: {THEME["side_muted"]};
+        font-size: 0.64rem;
+    }}
+
+    .status-dot {{
+        flex: 0 0 auto;
+        width: 0.55rem;
+        height: 0.55rem;
+        border-radius: 50%;
+    }}
+
+    .status-dot.open {{
+        background: #22C55E;
+        box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+        animation: pulse 2s infinite;
+    }}
+
+    .status-dot.closed {{
+        background: #F43F5E;
+        box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.22);
+    }}
+
+    @keyframes pulse {{
+        0%   {{ box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5); }}
+        70%  {{ box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }}
+        100% {{ box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }}
+    }}
+
+    /* ---------- Section hero header ---------- */
+
+    .hero {{
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        overflow: hidden;
+        margin-bottom: 1.1rem;
+        padding: 0.95rem 1.2rem;
+        border-radius: 16px;
+        color: {THEME["text"]};
+        border: 1px solid {THEME["border"]};
+        background: linear-gradient(100deg, var(--accent-soft, #DBEAFE) 0%, #FFFFFF 62%);
+        box-shadow: {THEME["card_shadow"]};
+    }}
+
+    .hero::before {{
+        content: "";
+        position: absolute;
+        right: -50px;
+        top: -80px;
+        width: 240px;
+        height: 240px;
+        border-radius: 50%;
+        background: var(--accent, #2563EB);
+        opacity: 0.08;
+    }}
+
+    .hero::after {{
+        content: "";
+        position: absolute;
+        right: 150px;
+        bottom: -110px;
+        width: 200px;
+        height: 200px;
+        border-radius: 50%;
+        background: var(--accent-end, #38BDF8);
+        opacity: 0.10;
+    }}
+
+    .hero-icon {{
+        position: relative;
+        z-index: 1;
+        display: grid;
+        flex: 0 0 2.5rem;
+        width: 2.5rem;
+        height: 2.5rem;
         place-items: center;
         border-radius: 12px;
-        color: #FFFFFF;
         background: linear-gradient(135deg, var(--accent, #2563EB), var(--accent-end, #38BDF8));
         box-shadow: 0 6px 14px var(--accent-shadow, rgba(37, 99, 235, 0.3));
         font-size: 1.15rem;
     }}
 
-    .sidebar-title {{
-        color: {THEME["text"]};
-        font-size: 1.05rem;
-        font-weight: 800;
-        letter-spacing: 0.02em;
-        line-height: 1.2;
-    }}
-
-    .sidebar-tagline {{
-        margin-top: 0.15rem;
-        color: {THEME["text_secondary"]};
-        font-size: 0.72rem;
-    }}
-
-    /* ---------- Section header ---------- */
-
-    .section-card {{
-        position: relative;
-        display: flex;
-        align-items: center;
-        gap: 1.1rem;
-        overflow: hidden;
-        padding: 1.2rem 1.4rem;
-        border: 1px solid {THEME["border"]};
-        border-radius: 16px;
-        background:
-            linear-gradient(100deg, var(--accent-soft, #DBEAFE) 0%, #FFFFFF 55%),
-            {THEME["surface"]};
-        box-shadow: {THEME["card_shadow"]};
-        transition: box-shadow 160ms ease;
-    }}
-
-    .section-card::before {{
-        content: "";
-        position: absolute;
-        inset: 0 auto 0 0;
-        width: 5px;
-        background: linear-gradient(180deg, var(--accent, #2563EB), var(--accent-end, #38BDF8));
-    }}
-
-    .section-card:hover {{
-        box-shadow: {THEME["card_shadow_hover"]};
-    }}
-
-    .section-icon {{
-        display: grid;
-        flex: 0 0 3rem;
-        width: 3rem;
-        height: 3rem;
-        place-items: center;
-        border-radius: 14px;
-        background: #FFFFFF;
-        border: 1px solid var(--accent-soft, #DBEAFE);
-        box-shadow: 0 4px 12px var(--accent-shadow, rgba(37, 99, 235, 0.18));
-        font-size: 1.35rem;
-    }}
-
-    .section-icon i {{
-        color: var(--accent, #2563EB);
+    .hero-icon i {{
+        color: #FFFFFF;
         line-height: 1;
     }}
 
-    .section-text {{
+    .hero-text {{
+        position: relative;
+        z-index: 1;
         flex: 1 1 auto;
         min-width: 0;
     }}
 
-    .section-title {{
+    .hero-title {{
         margin: 0;
-        padding: 0;
         color: var(--accent-dark, {THEME["text"]});
-        font-size: 1.4rem;
+        font-size: 1.12rem;
         font-weight: 750;
+        letter-spacing: 0.05em;
         line-height: 1.25;
     }}
 
-    .section-subtitle {{
-        margin: 0.25rem 0 0;
+    .hero-sub {{
+        margin: 0.15rem 0 0;
         color: {THEME["text_secondary"]};
-        font-size: 0.87rem;
+        font-size: 0.78rem;
     }}
 
-    .section-chip {{
-        display: inline-flex;
+    .hero-chips {{
+        position: relative;
+        z-index: 1;
+        display: flex;
         flex: 0 0 auto;
+        gap: 0.4rem;
+    }}
+
+    .chip {{
+        display: inline-flex;
         align-items: center;
-        gap: 0.45rem;
-        padding: 0.35rem 0.8rem;
+        gap: 0.4rem;
+        padding: 0.28rem 0.7rem;
         border: 1px solid {THEME["border"]};
         border-radius: 999px;
         color: {THEME["text_secondary"]};
         background: #FFFFFF;
-        font-size: 0.76rem;
+        font-size: 0.7rem;
         font-weight: 600;
         white-space: nowrap;
     }}
 
-    .section-chip .dot {{
-        width: 0.5rem;
-        height: 0.5rem;
-        border-radius: 50%;
-        background: {color("green-50", "#22C55E")};
-        box-shadow: 0 0 0 3px {color("green-30", "#DCFCE7")};
+    .chip .status-dot {{
+        width: 0.45rem;
+        height: 0.45rem;
     }}
 
-    .section-divider {{
-        height: 1px;
-        margin: 1.1rem 0 1.5rem;
-        background: linear-gradient(90deg, var(--accent, #2563EB) 0%, {THEME["border"]} 30%, transparent 100%);
-        opacity: 0.8;
-    }}
-
-    /* ---------- Streamlit components (for the pages you build next) ---------- */
+    /* ---------- Streamlit components ---------- */
 
     .stButton > button, .stDownloadButton > button {{
+        padding: 0.35rem 0.95rem;
         border: 0;
-        border-radius: 10px;
+        border-radius: 9px;
         color: #FFFFFF;
         background: linear-gradient(135deg, var(--accent, #2563EB), var(--accent-end, #38BDF8));
         box-shadow: 0 4px 12px var(--accent-shadow, rgba(37, 99, 235, 0.25));
+        font-size: 0.8rem;
         font-weight: 600;
         transition: transform 120ms ease, box-shadow 120ms ease, filter 120ms ease;
     }}
 
     .stButton > button:hover, .stDownloadButton > button:hover {{
         color: #FFFFFF;
-        filter: brightness(1.06);
+        filter: brightness(1.07);
         transform: translateY(-1px);
         box-shadow: 0 8px 18px var(--accent-shadow, rgba(37, 99, 235, 0.3));
     }}
@@ -286,41 +411,69 @@ def get_app_css():
     }}
 
     [data-testid="stMetric"] {{
-        padding: 1rem 1.1rem;
+        position: relative;
+        overflow: hidden;
+        padding: 0.8rem 1rem;
         border: 1px solid {THEME["border"]};
-        border-top: 3px solid var(--accent, #2563EB);
         border-radius: 14px;
-        background: {THEME["surface"]};
+        background: linear-gradient(160deg, #FFFFFF 55%, var(--accent-soft, #DBEAFE) 220%);
         box-shadow: {THEME["card_shadow"]};
+        transition: box-shadow 150ms ease, transform 150ms ease;
+    }}
+
+    [data-testid="stMetric"]::before {{
+        content: "";
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 3px;
+        background: linear-gradient(90deg, var(--accent, #2563EB), var(--accent-end, #38BDF8));
+    }}
+
+    [data-testid="stMetric"]:hover {{
+        transform: translateY(-2px);
+        box-shadow: {THEME["card_shadow_hover"]};
     }}
 
     [data-testid="stMetricLabel"] {{
         color: {THEME["text_secondary"]};
+        font-size: 0.74rem;
         font-weight: 600;
+        letter-spacing: 0.02em;
     }}
 
     [data-testid="stMetricValue"] {{
         color: {THEME["text"]};
+        font-size: 1.45rem;
         font-weight: 750;
     }}
 
+    /* Pill tabs */
     .stTabs [data-baseweb="tab-list"] {{
-        gap: 0.25rem;
-        border-bottom: 1px solid {THEME["border"]};
+        display: inline-flex;
+        gap: 0.2rem;
+        padding: 0.22rem;
+        border: 1px solid {THEME["border"]};
+        border-radius: 11px;
+        background: #FFFFFF;
     }}
 
     .stTabs [data-baseweb="tab"] {{
+        height: auto;
+        padding: 0.35rem 0.85rem;
+        border-radius: 8px;
         color: {THEME["text_secondary"]};
+        font-size: 0.8rem;
         font-weight: 600;
     }}
 
     .stTabs [aria-selected="true"] {{
         color: var(--accent-dark, #1E3A8A);
+        background: var(--accent-soft, #DBEAFE);
     }}
 
-    .stTabs [data-baseweb="tab-highlight"] {{
-        background: var(--accent, #2563EB);
-        height: 3px;
+    .stTabs [data-baseweb="tab-highlight"],
+    .stTabs [data-baseweb="tab-border"] {{
+        display: none;
     }}
 
     [data-testid="stDataFrame"], [data-testid="stTable"] {{
@@ -328,6 +481,21 @@ def get_app_css():
         border: 1px solid {THEME["border"]};
         border-radius: 12px;
         box-shadow: {THEME["card_shadow"]};
+    }}
+
+    [data-testid="stExpander"] {{
+        overflow: hidden;
+        border: 1px solid {THEME["border"]};
+        border-radius: 12px;
+        background: #FFFFFF;
+    }}
+
+    [data-testid="stAlert"] {{
+        border-radius: 10px;
+    }}
+
+    [data-baseweb="input"], [data-baseweb="select"] > div {{
+        border-radius: 9px;
     }}
 
     [data-baseweb="input"]:focus-within, [data-baseweb="select"]:focus-within {{
@@ -338,30 +506,29 @@ def get_app_css():
     /* ---------- Footer ---------- */
 
     .footer-card {{
-        margin-top: 3rem;
-        padding: 0.9rem;
-        border: 1px solid {THEME["border"]};
-        border-radius: 12px;
+        margin-top: 2.5rem;
+        padding: 0.75rem;
+        border-top: 1px solid {THEME["border"]};
         color: {THEME["text_muted"]};
-        background: {THEME["surface"]};
         text-align: center;
-        font-size: 0.75rem;
+        font-size: 0.7rem;
     }}
 
-    @media (max-width: 640px) {{
+    .footer-card b {{
+        color: var(--accent, #2563EB);
+        font-weight: 700;
+    }}
+
+    @media (max-width: 760px) {{
         [data-testid="stMainBlockContainer"] {{
-            padding: 1.5rem 1rem 2rem;
+            padding: 1.5rem 0.9rem 2rem;
         }}
 
-        .section-card {{
-            padding: 0.9rem 1rem;
+        .hero {{
+            padding: 0.8rem 0.9rem;
         }}
 
-        .section-title {{
-            font-size: 1.15rem;
-        }}
-
-        .section-chip {{
+        .hero-chips {{
             display: none;
         }}
     }}
@@ -369,6 +536,7 @@ def get_app_css():
     @media (prefers-reduced-motion: reduce) {{
         * {{
             transition: none !important;
+            animation: none !important;
         }}
     }}
     </style>
@@ -389,7 +557,7 @@ def get_accent_css(menu):
         --accent-dark: {dark};
         --accent-soft: {soft};
         --accent-end: {end};
-        --accent-shadow: rgba({r}, {g}, {b}, 0.28);
+        --accent-shadow: rgba({r}, {g}, {b}, 0.35);
     }}
     </style>
     """
@@ -459,25 +627,28 @@ def render_section_header(
     safe_subtitle = escape(str(subtitle)) if subtitle else ""
     safe_icon = _icon_html(icon)
 
-    today = (
-        f"{datetime.now().astimezone().strftime('%A, %d %b %Y %Z')} "
-    )
+    is_open, now = get_market_status()
+    status_cls = "open" if is_open else "closed"
+    status_txt = "NSE Open" if is_open else "NSE Closed"
+    stamp = now.strftime("%a, %d %b %Y · %H:%M IST")
 
     st.html(f"""
-        <div class="section-card">
-            <div class="section-icon">{safe_icon}</div>
-            <div class="section-text">
-                <h2 class="section-title">{safe_title}</h2>
-                <p class="section-subtitle">{safe_subtitle}</p>
+        <div class="hero">
+            <div class="hero-icon">{safe_icon}</div>
+            <div class="hero-text">
+                <div class="hero-title" role="heading" aria-level="2">{safe_title}</div>
+                <div class="hero-sub">{safe_subtitle}</div>
             </div>
-            <div class="section-chip"><span class="dot"></span>{today}</div>
+            <div class="hero-chips">
+                <span class="chip"><span class="status-dot {status_cls}"></span>{status_txt}</span>
+                <span class="chip"><i class="bi bi-calendar3"></i>{stamp}</span>
+            </div>
         </div>
     """)
-    st.html('<div class="section-divider"></div>')
 
 
 # ============================================================================
-# SIDEBAR HEADER
+# SIDEBAR HEADER / STATUS
 # ============================================================================
 
 def render_sidebar_header():
@@ -488,6 +659,23 @@ def render_sidebar_header():
             <div>
                 <div class="sidebar-title">Analytics</div>
                 <div class="sidebar-tagline">Markets · Signals · Insights</div>
+            </div>
+        </div>
+    """)
+
+
+def render_sidebar_status():
+
+    is_open, now = get_market_status()
+    status_cls = "open" if is_open else "closed"
+    status_txt = "Market open" if is_open else "Market closed"
+
+    st.html(f"""
+        <div class="sidebar-status">
+            <span class="status-dot {status_cls}"></span>
+            <div>
+                <b>{status_txt}</b>
+                <small>NSE · {now.strftime('%H:%M')} IST</small>
             </div>
         </div>
     """)
@@ -566,40 +754,37 @@ def render_sidebar_menu():
             styles={
 
                 "container": {
-                    "padding": "0.4rem 0.2rem",
+                    "padding": "0.2rem 0",
                     "background-color": "transparent",
                 },
 
                 "icon": {
-                    "font-size": "17px",
+                    "font-size": "15px",
                     "color": "inherit",
                 },
 
                 "nav-link": {
-                    "font-size": "14px",
+                    "font-size": "13px",
                     "font-weight": "500",
-                    "color": THEME["text_secondary"],
+                    "color": THEME["side_text"],
                     "text-align": "left",
-                    "margin": "4px 0",
-                    "padding": "11px 14px",
+                    "margin": "3px 0",
+                    "padding": "9px 12px",
                     "border-radius": "10px",
                     "background-color": "transparent",
-                    "transition": "all 0.2s ease",
-                },
-
-                "nav-link-hover": {
-                    "background-color": accent_soft,
-                    "color": accent_dark,
+                    "--hover-color": accent_soft,
                 },
 
                 "nav-link-selected": {
                     "background": f"linear-gradient(135deg, {accent}, {accent_end})",
                     "color": "#FFFFFF",
                     "font-weight": "600",
-                    "box-shadow": f"0 6px 14px {accent}40",
+                    "box-shadow": f"0 6px 16px {accent}59",
                 },
             }
         )
+
+        render_sidebar_status()
 
     return menu_map.get(menu_choice, "home")
 
@@ -655,15 +840,6 @@ def render_content_box(menu):
         from operations.ops_nse.nse_ops import handle_index_overview_operations
         handle_index_overview_operations()
 
-    # elif menu == "scanner_operations":
-    #     render_section_header(
-    #         "TRADE SIGNALS",
-    #         "Automated trading signal detection",
-    #         "clock-history"
-    #     )
-    #     from operations.scanners.scanner_ops import handle_scanner_operations
-    #     handle_scanner_operations()
-
     elif menu == "scanner_operations":
         render_section_header(
             "TRADE SIGNALS",
@@ -705,11 +881,8 @@ def render_footer():
 
     st.html(f"""
         <div class="footer-card">
-            © {year} Analytics Platform
-            <br>
-            <span style="font-size:10px;">
-                Market Intelligence • Trading Analytics • Strategy Research
-            </span>
+            © {year} <b>Analytics Platform</b>
+            &nbsp;·&nbsp; Market Intelligence • Trading Analytics • Strategy Research
         </div>
     """)
 
