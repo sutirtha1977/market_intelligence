@@ -66,7 +66,6 @@ NIFTY_INDEX_URLS = {
     "Nifty Transportation & Logistics": "https://www.niftyindices.com/IndexConstituent/ind_niftytransportationandlogistics_list.csv",
     "Nifty Waves": "https://www.niftyindices.com/IndexConstituent/ind_niftyWaves_list.csv"
 }
-# ---------------- NSE URLs ----------------
 NSE_IDX_API_URL = (
     "https://www.niftyindices.com/"
     "BackPage/getHistoricaldatatabletoString"
@@ -95,3 +94,5 @@ NSE_IDX_CONS_HEADERS = {
     "Referer": "https://www.niftyindices.com/",
     "Accept": "*/*",
 }
+# ---------------- Charts ----------------
+DEFAULT_WATCHLIST = "My List"

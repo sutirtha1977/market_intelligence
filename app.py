@@ -693,7 +693,7 @@ def render_sidebar_menu():
         # "INDIA Equity",
         # "USA Equity",
         "NSE Indices",
-        # "Equity Signals",
+        "Charts",
         "Scanners",
         "Strategy Builder",
         "System Admin",
@@ -705,7 +705,7 @@ def render_sidebar_menu():
         # "bar-chart-fill",
         # "currency-dollar",
         "graph-up-arrow",
-        # "clock-history",
+        "clock-history",
         "search-heart-fill",
         "cpu-fill",
         "gear-fill",
@@ -717,7 +717,7 @@ def render_sidebar_menu():
         # "INDIA Equity": "india_equity",
         # "USA Equity": "usa_equity",
         "NSE Indices": "nse_index_overview",
-        # "Equity Signals": "scanner_operations",
+        "Charts": "chart_operations",
         "Scanners": "scanner_operations",
         "Strategy Builder": "playground",
         "System Admin": "admin_operations",
@@ -839,7 +839,16 @@ def render_content_box(menu):
         )
         from operations.ops_nse.nse_ops import handle_index_overview_operations
         handle_index_overview_operations()
-
+        
+    elif menu == "chart_operations":
+        render_section_header(
+            "CHARTS",
+            "Interactive charting and technical analysis",
+            "graph-up-arrow"
+        )
+    #     from operations.main_dashboard.equity_view import equity_view
+    #     equity_view(asset_key="yahoo_usa_equity", region_prefix="usa")
+    
     elif menu == "scanner_operations":
         render_section_header(
             "TRADE SIGNALS",
