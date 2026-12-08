@@ -25,7 +25,7 @@ def _to_local(raw):
 @st.cache_data(ttl=300, show_spinner=False)   # refresh every 5 minutes
 def _load_live_news(limit: int = NEWS_LIMIT) -> dict:
     # IMPORTANT: lazy import
-    from services.news_service import fetch_news
+    from services.common.news_service import fetch_news
 
     df = fetch_news("Markets", limit=limit)
     if df is None or df.empty:

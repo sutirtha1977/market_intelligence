@@ -1,4 +1,4 @@
-# services/news_service.py
+# services/common/news_service.py
 
 # Pure data service - no Streamlit imports, so it can be reused by jobs / APIs.
 

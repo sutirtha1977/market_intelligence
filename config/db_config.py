@@ -19,6 +19,7 @@ ASSET_CHOICE_MAP = {
     "Crypto": "yahoo_crypto",
     "Forex": "yahoo_forex",
 }
+PREFIXES = set(ASSET_CHOICE_MAP.values())
 # ----------------------------------------------------------------------------------------------
 SYMBOL_MAPPING = [
     ("YAHOO_INDIA_EQUITY", "yahoo_india_equity_symbols", ["symbol","name","series","exchange"]),
