@@ -7,7 +7,7 @@ from database.create_equity_database import create_equity_database
 # from database.create_fno_database import create_fno_database
 from services.equity.symbol_service import refresh_symbols
 from services.equity.utility_service import upsert_nse_holidays
-from services.index.future_service import refresh_india_equity_futures
+from services.nse.nse_future_service import refresh_india_equity_futures
 
 # --------------------------------------------------------------------------
 st.session_state.setdefault("db_message", None)

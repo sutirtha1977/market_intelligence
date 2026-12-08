@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from services.index.nse_overview_service import get_index_yearly_heatmap
+from services.nse.nse_overview_service import get_index_yearly_heatmap
 
 MONTHS = [calendar.month_abbr[i] for i in range(1, 13)]
 

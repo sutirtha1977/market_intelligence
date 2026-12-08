@@ -15,7 +15,7 @@ def html_to_data_uri(html: str) -> str:
 # --------------------------------------------------------------------------
 def render_rsi_view(timeframe):
 
-    from services.index.nse_overview_service import fetch_index_rsi_crossovers
+    from services.nse.nse_overview_service import fetch_index_rsi_crossovers
 
     df_30_50 = fetch_index_rsi_crossovers(30, 50, timeframe=timeframe)
     df_50_80 = fetch_index_rsi_crossovers(50, 80, timeframe=timeframe)

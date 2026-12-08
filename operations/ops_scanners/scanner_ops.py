@@ -505,7 +505,7 @@ def render_scanner(scanner: Scanner) -> None:
 # MAIN HANDLER
 # --------------------------------------------------------------------------
 
-def handle_scanner_backtest_operations():
+def handle_scanner_operations():
 
     style_selectbox()
 

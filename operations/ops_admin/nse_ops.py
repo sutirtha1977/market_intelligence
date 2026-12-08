@@ -52,22 +52,22 @@ BUTTON_STYLE = """
 # ---------------------------------------------------------------------------
 
 def _sync_constituents(_=None) -> None:
-    from services.index.nse_data_service import upsert_nifty_index_constituents
+    from services.nse.nse_data_service import upsert_nifty_index_constituents
     upsert_nifty_index_constituents()
 
 
 def _load_history(_=None) -> None:
-    from services.index.nse_data_service import upsert_nse_index_history
+    from services.nse.nse_data_service import upsert_nse_index_history
     upsert_nse_index_history()
 
 
 def _update_incremental(_=None) -> None:
-    from services.index.nse_data_service import upsert_nse_index_incremental
+    from services.nse.nse_data_service import upsert_nse_index_incremental
     upsert_nse_index_incremental()
 
 
 def _update_weekly_monthly(progress: Optional[ProgressCallback] = None) -> None:
-    from services.index.nse_data_service import update_weekly_monthly_for_all_symbols
+    from services.nse.nse_data_service import update_weekly_monthly_for_all_symbols
     update_weekly_monthly_for_all_symbols(
         asset_type="nse_india_index", progress_callback=progress
     )
@@ -79,17 +79,17 @@ def _refresh_indicators(progress: Optional[ProgressCallback] = None) -> None:
 
 
 def _update_srt(_=None) -> None:
-    from services.index.nse_data_service import update_nse_index_srt
+    from services.nse.nse_data_service import update_nse_index_srt
     update_nse_index_srt()
 
 
 def _update_vix(_=None) -> None:
-    from services.index.vix_service import update_vix_daily_data
+    from services.nse.nse_vix_service import update_vix_daily_data
     update_vix_daily_data()
 
 
 def _compute_vix_features(_=None) -> None:
-    from services.index.vix_service import compute_vix_features_talib
+    from services.nse.nse_vix_service import compute_vix_features_talib
     compute_vix_features_talib()
 
 

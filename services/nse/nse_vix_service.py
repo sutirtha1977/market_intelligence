@@ -1,4 +1,4 @@
-# services/index/vix_service.py
+# services/nse/nse_vix_service.py
 
 from database.connection import get_engine, get_db_connection_cm
 from config.logger import log

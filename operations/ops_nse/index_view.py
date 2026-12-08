@@ -5,7 +5,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from services.index.nse_overview_service import get_index_overview
+from services.nse.nse_overview_service import get_index_overview
 
 # --------------------------------------------------------------------------
 TYPE_ORDER = [

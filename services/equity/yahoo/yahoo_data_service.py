@@ -424,8 +424,8 @@ def get_equity_dashboard_data(
         return {}
 # --------------------------------------------------------------------------
 def get_market_data() -> Dict:
-    from services.index.vix_service import get_vix_last_n_days_new
-    from services.index.nse_data_service import get_index_srt, get_all_index_srt
+    from services.nse.nse_vix_service import get_vix_last_n_days_new
+    from services.nse.nse_data_service import get_index_srt, get_all_index_srt
 
     dashboard: Dict = {}
     try:
