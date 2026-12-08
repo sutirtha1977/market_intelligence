@@ -187,6 +187,7 @@ def upsert_nifty_index_constituents():
 #         log(f"❌ General error in NSE index history upsert: {e}")
 #     log("✅ NSE historical index upsert completed (check error logs for issues)")
 
+
 def upsert_nse_index_history():
     log("Starting NSE historical index upsert")
 
@@ -214,6 +215,7 @@ def upsert_nse_index_history():
                         high,
                         low,
                         close,
+                        adj_close,
                         volume,
                         pct_price_change
                     )
@@ -224,6 +226,7 @@ def upsert_nse_index_history():
                         high = EXCLUDED.high,
                         low = EXCLUDED.low,
                         close = EXCLUDED.close,
+                        adj_close = EXCLUDED.adj_close,
                         volume = EXCLUDED.volume,
                         pct_price_change = EXCLUDED.pct_price_change
                 """
@@ -442,7 +445,11 @@ def upsert_nse_index_history():
                                 )
                                 continue
 
+                            # NSE index data does not provide volume.
                             df["volume"] = 0
+
+                            # Adjusted close is the same as NSE close.
+                            df["adj_close"] = df["close"]
 
                             df.sort_values(
                                 "date",
@@ -481,12 +488,13 @@ def upsert_nse_index_history():
                                     int(symbol_id),
                                     TIMEFRAME,
                                     row.date,
-                                    float(row.open),
-                                    float(row.high),
-                                    float(row.low),
-                                    float(row.close),
+                                    float(str(row.open)),
+                                    float(str(row.high)),
+                                    float(str(row.low)),
+                                    float(str(row.close)),
+                                    float(str(row.adj_close)),
                                     0,
-                                    float(row.pct_price_change)
+                                    float(str(row.pct_price_change))
                                 )
                                 for row in df.itertuples(index=False)
                             ]
@@ -538,13 +546,132 @@ def upsert_nse_index_history():
     )
 
 # --------------------------------------------------------------------------
+# def upsert_nse_index_incremental():
+#     log("Starting NSE Index Price Data Update")
+#     os.makedirs(NSE_DIR, exist_ok=True)
+#     delete_files_in_folder(str(NSE_DIR))
+#     session = requests.Session()
+#     downloaded_files = 0
+#     latest_date = None
+#     tables = ASSET_TABLE_CONFIG["nse_india_index"]
+#     symbols_table = tables["symbol"]
+#     price_table = tables["price"]
+
+#     try:
+#         with get_db_connection_cm() as conn:
+#             with conn.cursor() as cur:
+#                 cur.execute(
+#                     f"SELECT MAX(date) FROM {price_table} WHERE timeframe = %s",
+#                     (TIMEFRAME,)
+#                 )
+#                 row = cur.fetchone()
+#                 latest_date = row[0] if row and row[0] else None
+#     except Exception as e:
+#         log(f"Failed to get latest date: {e}")
+#     current_date = latest_date + timedelta(days=1) if latest_date else FALLBACK_START_DATE
+#     end_date = date.today()
+#     if latest_date and latest_date >= end_date:
+#         log(f"NSE Index data already up-to-date | Latest date in DB: {latest_date}")
+#         return
+#     log(f"NSE Index sync window | From {current_date} → To {end_date}")
+#     while current_date <= end_date:
+#         date_str = current_date.strftime("%d%m%Y")
+#         url = NSE_DAILY_URL.format(date=date_str)
+#         try:
+#             response = session.get(url, headers=NSE_IDX_CONS_HEADERS, timeout=30)
+#             if response.status_code != 200:
+#                 log(f"HTTP {response.status_code} | {url}")
+#                 current_date += timedelta(days=1)
+#                 continue
+#             csv_text = response.content.decode("utf-8", errors="ignore")
+#             if "Index Name" not in csv_text:
+#                 log(f"No index data for {date_str} (likely holiday)")
+#                 current_date += timedelta(days=1)
+#                 continue
+#             file_path = os.path.join(NSE_DIR, f"nifty_index_{date_str}.csv")
+#             with open(file_path, "w", encoding="utf-8") as f:
+#                 f.write(csv_text)
+#             downloaded_files += 1
+#         except Exception as e:
+#             log(f"Request failed | {url} | {e}")
+#         current_date += timedelta(days=1)
+#     if downloaded_files == 0:
+#         log("No new NSE index files downloaded")
+#         return
+#     csv_files = sorted(f for f in os.listdir(NSE_DIR) if f.endswith(".csv"))
+#     try:
+#         with get_db_connection_cm() as conn:
+#             with conn.cursor() as cur:
+#                 cur.execute(f"SELECT symbol_id, name FROM {symbols_table}")
+#                 symbol_map = {name.strip().upper(): symbol_id for symbol_id, name in cur.fetchall()}
+#                 total_inserted = 0
+#                 all_skipped = set()
+#                 for file_name in csv_files:
+#                     file_path = os.path.join(NSE_DIR, file_name)
+#                     df = pd.read_csv(file_path)
+#                     df.columns = df.columns.str.strip()
+#                     df["Index Date"] = pd.to_datetime(df["Index Date"], dayfirst=True, errors="coerce").dt.date
+#                     df = df[df["Index Date"].notna()]
+#                     if df.empty:
+#                         continue
+#                     df["Index Name"] = df["Index Name"].astype(str).str.strip().str.upper()
+#                     numeric_cols = [
+#                         "Open Index Value", "High Index Value", "Low Index Value",
+#                         "Closing Index Value", "Change(%)", "Volume",
+#                     ]
+#                     for col in numeric_cols:
+#                         df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).round(2)
+#                     inserted = 0
+#                     skipped = set()
+#                     for _, r in df.iterrows():
+#                         idx_name = r["Index Name"]
+#                         if idx_name not in symbol_map:
+#                             skipped.add(idx_name)
+#                             continue
+#                         cur.execute(
+#                             f"""
+#                             INSERT INTO {price_table} (
+#                                 symbol_id, timeframe, date, open, high, low, close, volume, pct_price_change
+#                             )
+#                             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+#                             ON CONFLICT (symbol_id, timeframe, date)
+#                             DO UPDATE SET
+#                                 open = EXCLUDED.open,
+#                                 high = EXCLUDED.high,
+#                                 low = EXCLUDED.low,
+#                                 close = EXCLUDED.close,
+#                                 volume = EXCLUDED.volume,
+#                                 pct_price_change = EXCLUDED.pct_price_change
+#                             """,
+#                             (
+#                                 symbol_map[idx_name], TIMEFRAME, r["Index Date"],
+#                                 r["Open Index Value"], r["High Index Value"], r["Low Index Value"],
+#                                 r["Closing Index Value"], r["Volume"], r["Change(%)"]
+#                             )
+#                         )
+#                         inserted += 1
+#                     total_inserted += inserted
+#                     all_skipped.update(skipped)
+#                 cur.execute(f"SELECT COUNT(*) FROM {price_table}")
+#                 total_rows = (cur.fetchone() or [0])[0]
+#         log(f"NSE Index Price Data Update Completed | Inserted this run: {total_inserted} | Total rows: {total_rows}")
+#         if all_skipped:
+#             log(f"Skipped index names ({len(all_skipped)}): {', '.join(sorted(all_skipped))}")
+#         delete_files_in_folder(str(NSE_DIR))
+#     except Exception as e:
+#         log(f"❌ Fatal Error during NSE index incremental upsert: {e}")
+#         raise
+
 def upsert_nse_index_incremental():
     log("Starting NSE Index Price Data Update")
+
     os.makedirs(NSE_DIR, exist_ok=True)
     delete_files_in_folder(str(NSE_DIR))
+
     session = requests.Session()
     downloaded_files = 0
     latest_date = None
+
     tables = ASSET_TABLE_CONFIG["nse_india_index"]
     symbols_table = tables["symbol"]
     price_table = tables["price"]
@@ -553,106 +680,251 @@ def upsert_nse_index_incremental():
         with get_db_connection_cm() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    f"SELECT MAX(date) FROM {price_table} WHERE timeframe = %s",
+                    f"""
+                    SELECT MAX(date)
+                    FROM {price_table}
+                    WHERE timeframe = %s
+                    """,
                     (TIMEFRAME,)
                 )
+
                 row = cur.fetchone()
                 latest_date = row[0] if row and row[0] else None
+
     except Exception as e:
         log(f"Failed to get latest date: {e}")
-    current_date = latest_date + timedelta(days=1) if latest_date else FALLBACK_START_DATE
+
+    current_date = (
+        latest_date + timedelta(days=1)
+        if latest_date
+        else FALLBACK_START_DATE
+    )
+
     end_date = date.today()
+
     if latest_date and latest_date >= end_date:
-        log(f"NSE Index data already up-to-date | Latest date in DB: {latest_date}")
+        log(
+            f"NSE Index data already up-to-date | "
+            f"Latest date in DB: {latest_date}"
+        )
         return
-    log(f"NSE Index sync window | From {current_date} → To {end_date}")
+
+    log(
+        f"NSE Index sync window | "
+        f"From {current_date} → To {end_date}"
+    )
+
     while current_date <= end_date:
+
         date_str = current_date.strftime("%d%m%Y")
         url = NSE_DAILY_URL.format(date=date_str)
+
         try:
-            response = session.get(url, headers=NSE_IDX_CONS_HEADERS, timeout=30)
+            response = session.get(
+                url,
+                headers=NSE_IDX_CONS_HEADERS,
+                timeout=30
+            )
+
             if response.status_code != 200:
                 log(f"HTTP {response.status_code} | {url}")
                 current_date += timedelta(days=1)
                 continue
-            csv_text = response.content.decode("utf-8", errors="ignore")
+
+            csv_text = response.content.decode(
+                "utf-8",
+                errors="ignore"
+            )
+
             if "Index Name" not in csv_text:
-                log(f"No index data for {date_str} (likely holiday)")
+                log(
+                    f"No index data for {date_str} "
+                    f"(likely holiday)"
+                )
                 current_date += timedelta(days=1)
                 continue
-            file_path = os.path.join(NSE_DIR, f"nifty_index_{date_str}.csv")
+
+            file_path = os.path.join(
+                NSE_DIR,
+                f"nifty_index_{date_str}.csv"
+            )
+
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write(csv_text)
+
             downloaded_files += 1
+
         except Exception as e:
             log(f"Request failed | {url} | {e}")
+
         current_date += timedelta(days=1)
+
     if downloaded_files == 0:
         log("No new NSE index files downloaded")
         return
-    csv_files = sorted(f for f in os.listdir(NSE_DIR) if f.endswith(".csv"))
+
+    csv_files = sorted(
+        f for f in os.listdir(NSE_DIR)
+        if f.endswith(".csv")
+    )
+
     try:
         with get_db_connection_cm() as conn:
             with conn.cursor() as cur:
-                cur.execute(f"SELECT symbol_id, name FROM {symbols_table}")
-                symbol_map = {name.strip().upper(): symbol_id for symbol_id, name in cur.fetchall()}
+
+                cur.execute(
+                    f"""
+                    SELECT symbol_id, name
+                    FROM {symbols_table}
+                    """
+                )
+
+                symbol_map = {
+                    name.strip().upper(): symbol_id
+                    for symbol_id, name in cur.fetchall()
+                }
+
                 total_inserted = 0
                 all_skipped = set()
+
                 for file_name in csv_files:
-                    file_path = os.path.join(NSE_DIR, file_name)
+
+                    file_path = os.path.join(
+                        NSE_DIR,
+                        file_name
+                    )
+
                     df = pd.read_csv(file_path)
                     df.columns = df.columns.str.strip()
-                    df["Index Date"] = pd.to_datetime(df["Index Date"], dayfirst=True, errors="coerce").dt.date
+
+                    df["Index Date"] = pd.to_datetime(
+                        df["Index Date"],
+                        dayfirst=True,
+                        errors="coerce"
+                    ).dt.date
+
                     df = df[df["Index Date"].notna()]
+
                     if df.empty:
                         continue
-                    df["Index Name"] = df["Index Name"].astype(str).str.strip().str.upper()
+
+                    df["Index Name"] = (
+                        df["Index Name"]
+                        .astype(str)
+                        .str.strip()
+                        .str.upper()
+                    )
+
                     numeric_cols = [
-                        "Open Index Value", "High Index Value", "Low Index Value",
-                        "Closing Index Value", "Change(%)", "Volume",
+                        "Open Index Value",
+                        "High Index Value",
+                        "Low Index Value",
+                        "Closing Index Value",
+                        "Change(%)",
+                        "Volume",
                     ]
+
                     for col in numeric_cols:
-                        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).round(2)
+                        df[col] = (
+                            pd.to_numeric(
+                                df[col],
+                                errors="coerce"
+                            )
+                            .fillna(0)
+                            .round(2)
+                        )
+
                     inserted = 0
                     skipped = set()
+
                     for _, r in df.iterrows():
+
                         idx_name = r["Index Name"]
+
                         if idx_name not in symbol_map:
                             skipped.add(idx_name)
                             continue
+
                         cur.execute(
                             f"""
                             INSERT INTO {price_table} (
-                                symbol_id, timeframe, date, open, high, low, close, volume, pct_price_change
+                                symbol_id,
+                                timeframe,
+                                date,
+                                open,
+                                high,
+                                low,
+                                close,
+                                adj_close,
+                                volume,
+                                pct_price_change
                             )
-                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                            ON CONFLICT (symbol_id, timeframe, date)
+                            VALUES (
+                                %s, %s, %s, %s, %s,
+                                %s, %s, %s, %s, %s
+                            )
+                            ON CONFLICT (
+                                symbol_id,
+                                timeframe,
+                                date
+                            )
                             DO UPDATE SET
                                 open = EXCLUDED.open,
                                 high = EXCLUDED.high,
                                 low = EXCLUDED.low,
                                 close = EXCLUDED.close,
+                                adj_close = EXCLUDED.adj_close,
                                 volume = EXCLUDED.volume,
                                 pct_price_change = EXCLUDED.pct_price_change
                             """,
                             (
-                                symbol_map[idx_name], TIMEFRAME, r["Index Date"],
-                                r["Open Index Value"], r["High Index Value"], r["Low Index Value"],
-                                r["Closing Index Value"], r["Volume"], r["Change(%)"]
+                                symbol_map[idx_name],
+                                TIMEFRAME,
+                                r["Index Date"],
+                                r["Open Index Value"],
+                                r["High Index Value"],
+                                r["Low Index Value"],
+                                r["Closing Index Value"],
+                                r["Closing Index Value"],  # adj_close
+                                r["Volume"],
+                                r["Change(%)"]
                             )
                         )
+
                         inserted += 1
+
                     total_inserted += inserted
                     all_skipped.update(skipped)
-                cur.execute(f"SELECT COUNT(*) FROM {price_table}")
+
+                cur.execute(
+                    f"SELECT COUNT(*) FROM {price_table}"
+                )
+
                 total_rows = (cur.fetchone() or [0])[0]
-        log(f"NSE Index Price Data Update Completed | Inserted this run: {total_inserted} | Total rows: {total_rows}")
+
+        log(
+            f"NSE Index Price Data Update Completed | "
+            f"Inserted this run: {total_inserted} | "
+            f"Total rows: {total_rows}"
+        )
+
         if all_skipped:
-            log(f"Skipped index names ({len(all_skipped)}): {', '.join(sorted(all_skipped))}")
+            log(
+                f"Skipped index names ({len(all_skipped)}): "
+                f"{', '.join(sorted(all_skipped))}"
+            )
+
         delete_files_in_folder(str(NSE_DIR))
+
     except Exception as e:
-        log(f"❌ Fatal Error during NSE index incremental upsert: {e}")
+        log(
+            f"❌ Fatal Error during NSE index incremental upsert: {e}"
+        )
         raise
+
+    finally:
+        session.close()
+
 # --------------------------------------------------------------------------
 def update_nse_index_srt():
     log("Starting NSE Index SRT update")
