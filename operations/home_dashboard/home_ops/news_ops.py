@@ -94,7 +94,7 @@ def handle_news_section():
     updated = f' · Updated {news["fetched_at"]} IST' if news["fetched_at"] else ""
     st.markdown(
         '<div class="card">'
-        f'<div class="news-head"><h2>Market News</h2>'
+        f'<div class="news-head"><h2><i class="bi bi-newspaper"></i>Market News</h2>'
         f'<span class="news-meta">{html.escape(NEWS_SOURCE)}{updated}</span></div>'
         f'<div class="news-scroll">{"".join(rows)}</div>'
         '</div>',

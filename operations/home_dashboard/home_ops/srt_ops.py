@@ -79,7 +79,7 @@ def _tile_bg(v: float) -> str:
     if abs(d) < 1e-9:
         return COLOR_MAP["bg-surface"]
     base = COLOR_MAP["bullish"] if d > 0 else COLOR_MAP["bearish"]
-    return _rgba(base, 0.10 + 0.40 * min(abs(d) / SRT_FULL_SCALE, 1.0))
+    return _rgba(base, 0.14 + 0.46 * min(abs(d) / SRT_FULL_SCALE, 1.0))
 
 
 def _tile(row: dict) -> str:
@@ -88,8 +88,9 @@ def _tile(row: dict) -> str:
     tip = f'{html.escape(row["name"])} · {html.escape(_segment_title(row["segment"]))} · SRT {row["srt"]:.2f} · {when}'
     tip += " · stale" if stale else ""
     style = "" if stale else f'style="background:{_tile_bg(row["srt"])}"'
+    state = "" if stale else _state(row["srt"])      # CSS colors the left edge + value by state
     return (
-        f'<div class="srt-tile{" stale" if stale else ""}" {style} title="{tip}">'
+        f'<div class="srt-tile {state}{" stale" if stale else ""}" {style} title="{tip}">'
         f'<span class="n">{html.escape(_short(row["name"], row["segment"]))}</span>'
         f'<span class="v">{row["srt"]:.2f}</span></div>'
     )
@@ -99,12 +100,12 @@ def _chip(label: str, value: str, kind: str = "") -> str:
     return f'<span class="chip {kind}"><span class="k">{label}</span><span class="n">{value}</span></span>'
 
 
-def _rank_row(label: str, rows: List[dict]) -> str:
+def _rank_row(label: str, rows: List[dict], kind: str = "") -> str:
     chips = "".join(
         _chip(html.escape(_short(r["name"], r["segment"])), f'{r["srt"]:.2f}', _state(r["srt"]))
         for r in rows
     )
-    return f'<div class="srt-rank"><span class="rl">{label}</span><div class="chips">{chips}</div></div>'
+    return f'<div class="srt-rank {kind}"><span class="rl">{label}</span><div class="chips">{chips}</div></div>'
 
 
 def _segment_sort_key(segment: str):
@@ -158,8 +159,8 @@ def handle_srt_section():
     as_of = f'as of {latest.strftime("%d %b")}' if latest else ""
 
     ranked = sorted(fresh, key=lambda r: r["srt"], reverse=True)
-    leaders = _rank_row("Leaders", ranked[:LEADERS_N])
-    laggards = _rank_row("Laggards", list(reversed(ranked[-LEADERS_N:])))
+    leaders = _rank_row("Leaders", ranked[:LEADERS_N], "lead")
+    laggards = _rank_row("Laggards", list(reversed(ranked[-LEADERS_N:])), "lag")
 
     # Groups = the dataset's own segments; each sorted high -> low (stale tiles sink to the end)
     buckets = {}

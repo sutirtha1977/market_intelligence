@@ -28,13 +28,12 @@ def handle_home_operations():
 
     st.space("small")  # use st.write("") on older Streamlit
 
-    # Row 2: main analysis on the left, news as a side panel
+    # Row 2: main analysis on the left, news as a side panel.
+    # No st.container(border=True): each card draws its own border, shadow and accent line.
     main_col, side_col = st.columns([2.3, 1], gap="large")
 
     with main_col:
-        with st.container(border=True):
-            _safe("Signals", handle_srt_section)
+        _safe("Signals", handle_srt_section)
 
     with side_col:
-        with st.container(border=True):
-            _safe("News", handle_news_section)
+        _safe("News", handle_news_section)
