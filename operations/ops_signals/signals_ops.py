@@ -65,6 +65,18 @@ DISPLAY_COLUMNS = [
 
 ]
 
+SCANNER_DISPLAY_MAP = {
+    "weekly": "Weekly",
+    "momentum": "Momentum",
+    "future_breakdown": "Future Breakdown",
+}
+
+
+def _get_scanner_display_name(scanner_type):
+    return SCANNER_DISPLAY_MAP.get(
+        str(scanner_type).lower(),
+        scanner_type
+    )
 
 # =========================================================
 # CACHED DATA LOADER
@@ -302,11 +314,6 @@ def _prepare_signal_data(df):
         .astype(str)
     )
 
-    # df["asset_type"] = (
-    #     df["asset_type"]
-    #     .fillna("Unknown")
-    #     .astype(str)
-    # )
     df["asset_type"] = (
         df["asset_type"]
         .fillna("Unknown")
@@ -318,6 +325,7 @@ def _prepare_signal_data(df):
         df["scanner_type"]
         .fillna("Unknown")
         .astype(str)
+        .map(_get_scanner_display_name)
     )
 
     return df
