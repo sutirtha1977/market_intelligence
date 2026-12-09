@@ -7,16 +7,8 @@ from typing import Callable, Optional, Any
 import streamlit as st
 
 from config.logger import clear_log
-from core.styles import COLOR_MAP, FONT_FAMILY
-
-
-# ============================================================================
-# COLOR HELPERS
-# ============================================================================
-
-def get_color(key: str, fallback: str) -> str:
-    """Safely retrieve a color from the central color configuration."""
-    return COLOR_MAP.get(key, fallback)
+from core.styles import get_color
+from core.widgets import style_action_button as inject_button_styles
 
 
 # ============================================================================
@@ -28,83 +20,6 @@ def ensure_busy() -> None:
 
     if "busy" not in st.session_state:
         st.session_state.busy = False
-
-
-# ============================================================================
-# BUTTON STYLING
-# ============================================================================
-
-def inject_button_styles(
-    start: Optional[str] = None,
-    end: Optional[str] = None
-) -> None:
-    """Inject reusable button styling."""
-
-    start = start or get_color("blue-50", "#3B82F6")
-    end = end or get_color("blue-70", "#1D4ED8")
-
-    disabled_bg = get_color("gray-20", "#E2E8F0")
-    disabled_text = get_color("gray-70", "#475569")
-
-    st.markdown(
-        f"""
-        <style>
-
-        div.stButton > button {{
-            background: linear-gradient(
-                135deg,
-                {start},
-                {end}
-            ) !important;
-
-            border: none !important;
-            border-radius: 8px !important;
-
-            padding: 8px 18px !important;
-
-            font-family: {FONT_FAMILY} !important;
-            font-size: 13px !important;
-            font-weight: 600 !important;
-
-            color: white !important;
-
-            box-shadow:
-                0 2px 6px rgba(0,0,0,0.05),
-                0 8px 18px rgba(59,130,246,0.18);
-
-            transition: all 0.18s ease;
-        }}
-
-        div.stButton > button:hover {{
-            transform: translateY(-1px);
-
-            box-shadow:
-                0 4px 12px rgba(0,0,0,0.08),
-                0 12px 24px rgba(59,130,246,0.25);
-
-            filter: brightness(1.05);
-        }}
-
-        div.stButton > button:active {{
-            transform: translateY(0);
-        }}
-
-        div.stButton > button:focus-visible {{
-            outline: 2px solid {start} !important;
-            outline-offset: 3px;
-        }}
-
-        div.stButton > button:disabled {{
-            background: {disabled_bg} !important;
-            color: {disabled_text} !important;
-            box-shadow: none !important;
-            transform: none !important;
-        }}
-
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
 
 
 # ============================================================================

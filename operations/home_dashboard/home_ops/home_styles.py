@@ -111,13 +111,13 @@ _CSS = """
     @media (max-width: 900px) {.srt-groups {grid-template-columns:1fr;}}
 
     /* ---------- news ---------- */
-    .news-head {display:flex; justify-content:space-between; align-items:center; gap:8px;
+    .news-head {display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;
                 border-bottom:1px solid {{border-light}}; padding-bottom:10px; margin:2px 0 2px;}
     .news-head h2 {display:flex; align-items:center; gap:8px; margin:0; padding:0;
-                   color:{{text-primary}}; font-size:15px; font-weight:800;}
+                   color:{{text-primary}}; font-size:15px; font-weight:800; white-space:nowrap;}
     .news-head h2 i {display:grid; place-items:center; width:26px; height:26px; border-radius:8px; font-size:13px;
                      color:#fff; background:linear-gradient(135deg,var(--accent,{{blue-60}}),var(--accent-end,{{teal-50}}));}
-    .news-meta {font-size:10.5px; font-weight:600; color:{{text-secondary}}; text-align:right;}
+    .news-meta {font-size:10.5px; font-weight:600; color:{{text-secondary}}; text-align:right; max-width:100%;}
     .news-scroll {max-height:340px; overflow-y:auto; padding-right:6px;}
     .news-scroll::-webkit-scrollbar {width:6px;}
     .news-scroll::-webkit-scrollbar-thumb {background:{{gray-30}}; border-radius:6px;}

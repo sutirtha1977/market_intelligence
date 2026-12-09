@@ -7,57 +7,12 @@ from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 from core.styles import (
-    CARD_SHADOW,
-    CARD_SHADOW_HOVER,
-    COLOR_MAP,
     FONT_FAMILY,
+    THEME,
+    get_accent_css,
+    get_color as color,
+    get_section_accent as get_accent,
 )
-
-
-# ============================================================================
-# THEME HELPERS
-# ============================================================================
-
-def color(key, fallback):
-    """Safely retrieve a color from core.styles.COLOR_MAP."""
-    return COLOR_MAP.get(key, fallback)
-
-
-THEME = {
-    "background": color("app-bg", "#F1F5F9"),
-    "surface": color("gray-0", "#FFFFFF"),
-    "primary": color("blue-60", "#2563EB"),
-    "text": color("text-primary", "#0F172A"),
-    "text_secondary": color("text-secondary", "#475569"),
-    "text_muted": color("text-muted", "#94A3B8"),
-    "border": color("border-light", "#E2E8F0"),
-    "card_shadow": CARD_SHADOW,
-    "card_shadow_hover": CARD_SHADOW_HOVER,
-    # light sidebar palette
-    "side_top": "#FFFFFF",
-    "side_mid": color("gray-5", "#F8FAFC"),
-    "side_bottom": "#F1F5FF",
-    "side_text": color("text-secondary", "#475569"),
-    "side_muted": color("text-muted", "#94A3B8"),
-}
-
-# Each section gets its own accent: (main, dark, soft tint, gradient end)
-SECTION_ACCENTS = {
-    "home":                   ("#4F46E5", "#312E81", "#E0E7FF", "#818CF8"),
-    "global_overview":        ("#0891B2", "#164E63", "#CFFAFE", "#22D3EE"),
-    "usa_equity":             ("#E11D48", "#9F1239", "#FFE4E6", "#FB7185"),
-    "india_equity":           (color("blue-60", "#2563EB"),   color("blue-80", "#1E3A8A"),     "#DBEAFE", "#38BDF8"),
-    "nse_index_overview":     (color("teal-50", "#0D9488"),   color("teal-90", "#134E4A"),     "#CCFBF1", "#22D3EE"),
-    "derivative_dashboard":   (color("orange-70", "#EA580C"), color("orange-90", "#9A3412"),   "#FFEDD5", "#FB923C"),
-    "scanner_operations":     (color("green-70", "#16A34A"),  color("green-90", "#14532D"),    "#DCFCE7", "#10B981"),
-    "backtesting_operations": (color("yellow-70", "#D97706"), color("yellow-90", "#92400E"),   "#FEF3C7", "#FACC15"),
-    "playground":             (color("violet-70", "#7C3AED"), color("violet-90", "#4C1D95"),   "#EDE9FE", "#6366F1"),
-    "admin_operations":       (color("gray-70", "#475569"),   color("gray-90", "#0F172A"),     "#E2E8F0", "#94A3B8"),
-}
-
-
-def get_accent(menu):
-    return SECTION_ACCENTS.get(menu, SECTION_ACCENTS["india_equity"])
 
 
 # ============================================================================
@@ -538,26 +493,6 @@ def get_app_css():
             transition: none !important;
             animation: none !important;
         }}
-    }}
-    </style>
-    """
-
-
-def get_accent_css(menu):
-    """CSS variables that recolor the page for the active section."""
-
-    main, dark, soft, end = get_accent(menu)
-    shadow = main.lstrip("#")
-    r, g, b = (int(shadow[i:i + 2], 16) for i in (0, 2, 4))
-
-    return f"""
-    <style>
-    :root {{
-        --accent: {main};
-        --accent-dark: {dark};
-        --accent-soft: {soft};
-        --accent-end: {end};
-        --accent-shadow: rgba({r}, {g}, {b}, 0.35);
     }}
     </style>
     """

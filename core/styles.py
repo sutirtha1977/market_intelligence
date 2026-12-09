@@ -1,5 +1,8 @@
 # core/styles.py
 
+from typing import NamedTuple
+
+
 # ==========================================================
 # GLOBAL TYPOGRAPHY
 # ==========================================================
@@ -259,6 +262,82 @@ COLOR_MAP = {
         "linear-gradient(135deg, #DC2626 0%, #F97316 100%)"
     ),
 }
+
+
+class Accent(NamedTuple):
+    main: str
+    dark: str
+    soft: str
+    end: str
+
+
+THEME = {
+    "background": COLOR_MAP["app-bg"],
+    "surface": COLOR_MAP["gray-0"],
+    "primary": COLOR_MAP["blue-60"],
+    "text": COLOR_MAP["text-primary"],
+    "text_secondary": COLOR_MAP["text-secondary"],
+    "text_muted": COLOR_MAP["text-muted"],
+    "border": COLOR_MAP["border-light"],
+    "card_shadow": CARD_SHADOW,
+    "card_shadow_hover": CARD_SHADOW_HOVER,
+    "up": COLOR_MAP["bullish"],
+    "up_bg": COLOR_MAP["bullish-bg"],
+    "down": COLOR_MAP["bearish"],
+    "down_bg": COLOR_MAP["bearish-bg"],
+    "side_top": COLOR_MAP["white"],
+    "side_mid": COLOR_MAP["gray-5"],
+    "side_bottom": "#F1F5FF",
+    "side_text": COLOR_MAP["text-secondary"],
+    "side_muted": COLOR_MAP["text-muted"],
+}
+
+# Keep section accents together so both app entrypoints and reusable widgets
+# stay visually consistent.
+SECTION_ACCENTS: dict[str, Accent] = {
+    "home": Accent("#4F46E5", "#312E81", "#E0E7FF", "#818CF8"),
+    "global_overview": Accent("#0891B2", "#164E63", "#CFFAFE", "#22D3EE"),
+    "usa_equity": Accent("#E11D48", "#9F1239", "#FFE4E6", "#FB7185"),
+    "india_equity": Accent(COLOR_MAP["blue-60"], COLOR_MAP["blue-80"], "#DBEAFE", "#38BDF8"),
+    "nse_index_overview": Accent(COLOR_MAP["teal-50"], COLOR_MAP["teal-90"], "#CCFBF1", "#22D3EE"),
+    "derivative_dashboard": Accent(COLOR_MAP["orange-70"], COLOR_MAP["orange-90"], "#FFEDD5", "#FB923C"),
+    "signal_operations": Accent("#DB2777", "#831843", "#FCE7F3", "#F97316"),
+    "scanner_operations": Accent(COLOR_MAP["green-70"], COLOR_MAP["green-90"], "#DCFCE7", "#10B981"),
+    "backtesting_operations": Accent(COLOR_MAP["yellow-70"], COLOR_MAP["yellow-90"], "#FEF3C7", "#FACC15"),
+    "playground": Accent(COLOR_MAP["violet-70"], COLOR_MAP["violet-90"], "#EDE9FE", "#6366F1"),
+    "admin_operations": Accent(COLOR_MAP["gray-70"], COLOR_MAP["gray-90"], "#E2E8F0", "#94A3B8"),
+}
+
+DEFAULT_ACCENT = SECTION_ACCENTS["india_equity"]
+
+
+def get_color(key: str, fallback: str) -> str:
+    """Return a palette color, falling back when an optional key is absent."""
+    return COLOR_MAP.get(key, fallback)
+
+
+def get_section_accent(menu: str) -> Accent:
+    """Return a section accent or the standard equity accent."""
+    return SECTION_ACCENTS.get(menu, SECTION_ACCENTS["india_equity"])
+
+
+def get_accent_css(menu: str) -> str:
+    """Build root CSS variables for the active section accent."""
+    main, dark, soft, end = get_section_accent(menu)
+    red, green, blue = (int(main[index:index + 2], 16) for index in (1, 3, 5))
+
+    return f"""
+    <style>
+    :root {{
+        --accent: {main};
+        --accent-dark: {dark};
+        --accent-soft: {soft};
+        --accent-end: {end};
+        --accent-shadow: rgba({red}, {green}, {blue}, 0.35);
+    }}
+    </style>
+    """
+
 
 # ==========================================================
 # END OF DESIGN SYSTEM
