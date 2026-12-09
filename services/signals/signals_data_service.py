@@ -1,6 +1,4 @@
 
-# services/signals/signals_data_service.py
-
 import pandas as pd
 
 from psycopg2 import sql
@@ -52,6 +50,10 @@ POSITION_WITHIN = "Within Weekly Range"
 POSITION_BELOW = "Below Weekly Low"
 POSITION_UNAVAILABLE = "Unavailable"
 
+SMA_ABOVE = "Above Daily SMA 20"
+SMA_BELOW = "Below Daily SMA 20"
+SMA_UNAVAILABLE = "SMA Unavailable"
+
 
 # =========================================================
 # CLASSIFY CURRENT PRICE POSITION
@@ -77,11 +79,16 @@ def _classify_price_position(df: pd.DataFrame) -> pd.DataFrame:
         errors="coerce"
     )
 
+    daily_sma = pd.to_numeric(
+        df["daily_sma_20"],
+        errors="coerce"
+    )
+
     # -----------------------------------------------------
-    # VALIDATION
+    # VALIDATE SIGNAL WEEK RANGE
     # -----------------------------------------------------
 
-    valid = (
+    valid_range = (
         close.notna()
         & week_high.notna()
         & week_low.notna()
@@ -89,27 +96,57 @@ def _classify_price_position(df: pd.DataFrame) -> pd.DataFrame:
     )
 
     # -----------------------------------------------------
-    # CLASSIFICATION
+    # CLASSIFY PRICE POSITION
     # -----------------------------------------------------
 
     df["price_position"] = POSITION_UNAVAILABLE
 
     df.loc[
-        valid & (close > week_high),
+        valid_range & (close > week_high),
         "price_position"
     ] = POSITION_ABOVE
 
     df.loc[
-        valid & (close < week_low),
+        valid_range & (close < week_low),
         "price_position"
     ] = POSITION_BELOW
 
     df.loc[
-        valid
+        valid_range
         & (close >= week_low)
         & (close <= week_high),
         "price_position"
     ] = POSITION_WITHIN
+
+    # -----------------------------------------------------
+    # CLASSIFY WITHIN-RANGE PRICE AGAINST DAILY SMA 20
+    #
+    # Close >= SMA20 : Above Daily SMA 20
+    # Close < SMA20  : Below Daily SMA 20
+    #
+    # SMA unavailable is retained separately.
+    # -----------------------------------------------------
+
+    df["daily_sma_position"] = "Not Applicable"
+
+    within_range = (
+        df["price_position"] == POSITION_WITHIN
+    )
+
+    df.loc[
+        within_range,
+        "daily_sma_position"
+    ] = SMA_UNAVAILABLE
+
+    df.loc[
+        within_range & daily_sma.notna() & (close >= daily_sma),
+        "daily_sma_position"
+    ] = SMA_ABOVE
+
+    df.loc[
+        within_range & daily_sma.notna() & (close < daily_sma),
+        "daily_sma_position"
+    ] = SMA_BELOW
 
     # -----------------------------------------------------
     # DISTANCE FROM SIGNAL WEEK HIGH
@@ -186,8 +223,7 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
                     if table_config is None:
 
                         log(
-                            f"⚠️ Unsupported asset_type: "
-                            f"{asset_type}"
+                            f"Unsupported asset_type: {asset_type}"
                         )
 
                         continue
@@ -197,27 +233,30 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
                     indicator_table = table_config["indicator_table"]
 
                     log(
-                        f"▶ Fetching scanner data | "
+                        f"Fetching scanner data | "
                         f"asset_type={asset_type}"
                     )
 
                     # =====================================
                     # MAIN QUERY
+                    #
+                    # Fetch:
+                    # 1. Latest daily close
+                    # 2. Latest daily SMA 20
+                    # 3. Latest weekly SMA 20
+                    #
+                    # No latest weekly OHLC query.
                     # =====================================
 
                     query = sql.SQL("""
 
                         SELECT
 
-                            -- =================================
                             -- SYMBOL INFORMATION
-                            -- =================================
 
                             sym.symbol AS symbol_name,
 
-                            -- =================================
                             -- SIGNAL INFORMATION
-                            -- =================================
 
                             s.asset_type,
                             s.scanner_type,
@@ -233,65 +272,33 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
                             s.pct_price_change,
                             s.associated_index,
 
-                            -- =================================
-                            -- LATEST DAILY PRICE
-                            -- =================================
+                            -- LATEST DAILY CLOSE
 
                             dp.date AS daily_date,
-                            dp.open AS daily_open,
-                            dp.high AS daily_high,
-                            dp.low AS daily_low,
                             dp.close AS daily_close,
-                            dp.volume AS daily_volume,
-                            dp.pct_price_change AS daily_pct_change,
 
-                            -- =================================
-                            -- LATEST DAILY INDICATORS
-                            -- =================================
+                            -- LATEST DAILY SMA 20
 
                             di.sma_20 AS daily_sma_20,
 
-                            -- =================================
-                            -- LATEST WEEKLY PRICE
-                            -- =================================
-
-                            wp.date AS weekly_date,
-                            wp.open AS weekly_open,
-                            wp.high AS weekly_high,
-                            wp.low AS weekly_low,
-                            wp.close AS weekly_close,
-                            wp.volume AS weekly_volume,
-                            wp.pct_price_change AS weekly_pct_change,
-
-                            -- =================================
-                            -- LATEST WEEKLY INDICATORS
-                            -- =================================
+                            -- LATEST WEEKLY SMA 20
 
                             wi.sma_20 AS weekly_sma_20
 
                         FROM scanner_signals s
 
-                        -- =====================================
                         -- SYMBOL TABLE
-                        -- =====================================
 
                         LEFT JOIN {} sym
                             ON sym.symbol_id = s.symbol_id
 
-                        -- =====================================
                         -- LATEST DAILY PRICE
-                        -- =====================================
 
                         LEFT JOIN LATERAL (
 
                             SELECT
                                 date,
-                                open,
-                                high,
-                                low,
-                                close,
-                                volume,
-                                pct_price_change
+                                close
 
                             FROM {}
 
@@ -305,9 +312,7 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
 
                         ) dp ON TRUE
 
-                        -- =====================================
                         -- LATEST DAILY INDICATORS
-                        -- =====================================
 
                         LEFT JOIN LATERAL (
 
@@ -326,36 +331,8 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
 
                         ) di ON TRUE
 
-                        -- =====================================
-                        -- LATEST WEEKLY PRICE
-                        -- =====================================
-
-                        LEFT JOIN LATERAL (
-
-                            SELECT
-                                date,
-                                open,
-                                high,
-                                low,
-                                close,
-                                volume,
-                                pct_price_change
-
-                            FROM {}
-
-                            WHERE
-                                symbol_id = s.symbol_id
-                                AND timeframe = '1wk'
-
-                            ORDER BY date DESC
-
-                            LIMIT 1
-
-                        ) wp ON TRUE
-
-                        -- =====================================
                         -- LATEST WEEKLY INDICATORS
-                        -- =====================================
+                        -- ONLY SMA 20 IS FETCHED
 
                         LEFT JOIN LATERAL (
 
@@ -385,7 +362,6 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
                         sql.Identifier(symbol_table),
                         sql.Identifier(price_table),
                         sql.Identifier(indicator_table),
-                        sql.Identifier(price_table),
                         sql.Identifier(indicator_table),
 
                     )
@@ -403,7 +379,7 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
                     )
 
                     log(
-                        f"✅ Fetched {len(rows)} scanner records "
+                        f"Fetched {len(rows)} scanner records "
                         f"for {asset_type}"
                     )
 
@@ -445,7 +421,7 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
         df = _classify_price_position(df)
 
         # =============================================
-        # SORT ALL SIGNALS DESCENDING
+        # SORT ALL SIGNALS
         # =============================================
 
         df = df.sort_values(
@@ -470,10 +446,20 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
             .to_dict()
         )
 
+        sma_counts = (
+            df.loc[
+                df["price_position"] == POSITION_WITHIN,
+                "daily_sma_position"
+            ]
+            .value_counts()
+            .to_dict()
+        )
+
         log(
-            f"✅ Scanner data enrichment completed | "
+            f"Scanner data enrichment completed | "
             f"total={len(df)} | "
-            f"positions={position_counts}"
+            f"positions={position_counts} | "
+            f"within_range_sma={sma_counts}"
         )
 
         return df
@@ -481,10 +467,7 @@ def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
     except Exception as e:
 
         log(
-            f"❌ Failed to fetch enriched scanner signals: {e}"
+            f"Failed to fetch enriched scanner signals: {e}"
         )
 
         raise
-
-
-# =========================================================
