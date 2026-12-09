@@ -94,9 +94,3 @@ NSE_IDX_CONS_HEADERS = {
     "Referer": "https://www.niftyindices.com/",
     "Accept": "*/*",
 }
-# ---------------- Charts ----------------
-DEFAULT_WATCHLIST = "My List"
-TIMEFRAMES = {"D": "1d", "W": "1wk", "M": "1mo"}
-TF_LABELS = {"D": "1d", "W": "1wk", "M": "1mo"}
-# How many bars to load per timeframe
-BARS = {"D": 1500, "W": 600, "M": 300}
