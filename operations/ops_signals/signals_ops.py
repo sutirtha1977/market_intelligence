@@ -5,7 +5,7 @@ import pandas as pd
 from services.signals.signals_data_service import (
     fetch_scanner_signals_with_latest_data,
 )
-
+from config.db_config import ASSET_CHOICE_MAP
 
 # =========================================================
 # CONSTANTS
@@ -118,6 +118,13 @@ def _apply_filter(
 
     return df
 
+def _get_asset_display_name(asset_type):
+    reverse_map = {
+        table_name: display_name
+        for display_name, table_name in ASSET_CHOICE_MAP.items()
+    }
+
+    return reverse_map.get(asset_type, asset_type)
 
 # =========================================================
 # NORMALIZE AND VALIDATE CLASSIFICATION DATA
@@ -295,10 +302,16 @@ def _prepare_signal_data(df):
         .astype(str)
     )
 
+    # df["asset_type"] = (
+    #     df["asset_type"]
+    #     .fillna("Unknown")
+    #     .astype(str)
+    # )
     df["asset_type"] = (
         df["asset_type"]
         .fillna("Unknown")
         .astype(str)
+        .map(_get_asset_display_name)
     )
 
     df["scanner_type"] = (
