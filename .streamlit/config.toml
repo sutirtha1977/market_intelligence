@@ -8,6 +8,7 @@ borderColor = "#E2E8F0"
 font = "sans-serif"
 headingFont = "sans-serif"
 codeFont = "monospace"
+baseFontSize = 17
 baseRadius = "0.75rem"
 buttonRadius = "0.625rem"
 showWidgetBorder = true

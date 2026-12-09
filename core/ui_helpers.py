@@ -118,18 +118,18 @@ def action_button(
                     gap: 4px;
                 }}
                 .market-operation-title {{
-                    font-size: 15px;
+                    font-size: 16px;
                     font-weight: 650;
                     line-height: 1.3;
                 }}
                 .market-operation-label {{
                     color: #334155;
-                    font-size: 13px;
+                    font-size: 14px;
                     font-weight: 600;
                 }}
                 .market-operation-hint {{
                     color: #64748b;
-                    font-size: 12px;
+                    font-size: 13px;
                 }}
                 @keyframes market-operation-spin {{
                     to {{ transform: rotate(360deg); }}

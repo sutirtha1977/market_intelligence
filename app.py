@@ -40,9 +40,9 @@ def get_app_css():
     @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
     @import url("https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css");
 
-    /* Compact base size */
+    /* Slightly larger base size for readability */
     html {{
-        font-size: 14px;
+        font-size: 15px;
     }}
 
     html, body, [data-testid="stAppViewContainer"] {{

@@ -65,7 +65,7 @@ def _xaxis(**extra) -> dict:
 
         tickfont=dict(
             family=FONT_FAMILY,
-            size=10,
+            size=11,
             color=P["tick"]
         ),
 
@@ -95,7 +95,7 @@ def _yaxis(**extra) -> dict:
         showline=True,
         linecolor=P["axis_line"],
         linewidth=0.5,
-        tickfont=dict(family=FONT_FAMILY, size=10, color=P["tick"]),
+        tickfont=dict(family=FONT_FAMILY, size=11, color=P["tick"]),
         **extra,
     )
 
@@ -111,7 +111,7 @@ def _label(text: str, y_ref: str) -> dict:
         xanchor="left",
         yanchor="top",
         showarrow=False,
-        font=dict(family=FONT_FAMILY, size=9, color=P["panel_label"]),
+        font=dict(family=FONT_FAMILY, size=10, color=P["panel_label"]),
     )
 
 # --------------------------------------------------------------------------
@@ -203,7 +203,7 @@ def prepare_stock_chart_figure(
             y=float(reference_line["value"]),
             line=dict(color=P["ref_line"], width=1.0, dash="dot"),
             annotation_text=reference_line.get("label", "Ref"),
-            annotation_font=dict(family=FONT_FAMILY, size=9, color=P["ref_line"]),
+            annotation_font=dict(family=FONT_FAMILY, size=10, color=P["ref_line"]),
             annotation_position="top left",
             row=1, col=1,
         )
@@ -300,10 +300,10 @@ def prepare_stock_chart_figure(
     _title_color = P["title_text"]
     _tick_color  = P["tick"]
     title_html = (
-        f"<span style='font-family:{FONT_FAMILY};font-size:12px;"
+        f"<span style='font-family:{FONT_FAMILY};font-size:13px;"
         f"font-weight:600;letter-spacing:0.07em;"
         f"color:{_title_color}'>{label}</span>"
-        f"<span style='font-family:{FONT_FAMILY};font-size:11px;"
+        f"<span style='font-family:{FONT_FAMILY};font-size:12px;"
         f"color:{_tick_color}'>&nbsp;&nbsp;</span>"
     )
 
@@ -329,7 +329,7 @@ def prepare_stock_chart_figure(
         ),
         font=dict(
             family=FONT_FAMILY,
-            size=10,
+            size=11,
             color=P["tick"]
         ),
         margin=dict(l=8, r=68, t=44, b=16),
@@ -345,7 +345,7 @@ def prepare_stock_chart_figure(
             bordercolor=P["hover_border"],
             font=dict(
                 family=FONT_FAMILY,
-                size=10,
+                size=11,
                 color=P["hover_text"]
             ),
             namelength=-1,

@@ -12,7 +12,7 @@ FONT_FAMILY = (
     "'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif"
 )
 
-FONT_SIZE = "13px"
+FONT_SIZE = "14px"
 
 CARD_SHADOW = "0 6px 18px rgba(15, 23, 42, 0.08)"
 

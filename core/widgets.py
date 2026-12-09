@@ -126,7 +126,7 @@ def get_horizontal_tab_styles(font_size: str = FONT_SIZE, accent=None) -> dict:
         },
         "nav": {"gap": "4px"},
         "nav-link": {
-            "font-size": _px(font_size, -2),
+            "font-size": _px(font_size, -1),
             "font-family": FONT_FAMILY,
             "font-weight": "500",
             "letter-spacing": "0.2px",
@@ -160,7 +160,7 @@ def get_horizontal_internal_tab_styles(accent=None) -> dict:
         },
         "nav": {"gap": "6px"},
         "nav-link": {
-            "font-size": "12px",
+            "font-size": "13px",
             "font-family": FONT_FAMILY,
             "font-weight": "500",
             "padding": "6px 12px",
@@ -300,7 +300,7 @@ def _css_parts() -> dict:
     [data-testid="stRadio"] label > div:first-child {{ display: none; }}  /* hide the dot */
     [data-testid="stRadio"] label p {{
         font-family: {FONT_FAMILY};
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 500;
         color: {C['text-secondary']};
     }}
@@ -380,7 +380,7 @@ def _css_parts() -> dict:
     }}
     [data-testid="stWidgetLabel"] p {{
         font-family: {FONT_FAMILY};
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 600;
         letter-spacing: .2px;
         color: {C['text-secondary']};
@@ -411,7 +411,7 @@ def _css_parts() -> dict:
     }}
     [data-testid="stProgress"] p {{
         font-family: {FONT_FAMILY};
-        font-size: 12px;
+        font-size: 13px;
         color: {C['text-secondary']};
     }}
     """
