@@ -630,7 +630,7 @@ def render_sidebar_menu():
         "NSE Indices",
         "Scanner Signals",
         "Scanners",
-        "Strategy Builder",
+        "Backtesting Engine",
         "System Admin",
     ]
 
@@ -654,7 +654,7 @@ def render_sidebar_menu():
         "NSE Indices": "nse_index_overview",
         "Scanner Signals": "signal_operations",
         "Scanners": "scanner_operations",
-        "Strategy Builder": "playground",
+        "Backtesting Engine": "backtesting_operations",
         "System Admin": "admin_operations",
     }
 
@@ -793,14 +793,14 @@ def render_content_box(menu):
         from operations.ops_scanners.scanner_ops import handle_scanner_operations
         handle_scanner_operations()
 
-    elif menu == "playground":
+    elif menu == "backtesting_operations":
         render_section_header(
-            "STRATEGY BUILDER",
-            "Experiment with custom strategies",
+            "BACKTESTING ENGINE",
+            "Test and validate trading strategies",
             "cpu"
         )
-        from operations.ops_strategy.strategy_ops import handle_scanner_backtest_operations
-        handle_scanner_backtest_operations()
+        from operations.ops_backtest.backtest_ops import handle_backtest_operations
+        handle_backtest_operations()
 
     elif menu == "admin_operations":
         render_section_header(

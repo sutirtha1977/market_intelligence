@@ -1,4 +1,4 @@
-# operations/ops_strategy/strategy_ops.py
+# operations/ops_backtest/backtest_ops.py
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -16,7 +16,7 @@ from core.widgets import (
     style_selectbox,
 )
 
-from services.strategy.scanner_backtest.scanner_backtest import scanner_backtest
+from services.backtest.scanner_backtest.backtest_scanner_entry import backtest_entry_engine
 # from services.strategy.backtest_momentum.scanner_service_momentum import (
 #     scanner_backtest_momentum,
 # )
@@ -187,7 +187,7 @@ SCANNERS = (
         icon="calendar-week",
         description="To be decided.",
         params=scanner_params(weekly_only=True),
-        run=scanner_backtest,
+        run=backtest_entry_engine,
         button="Backtest Strategy 1",
         conditions=(
             "Price > 100",
@@ -415,7 +415,7 @@ def render_scanner(scanner: Scanner) -> None:
 # MAIN HANDLER
 # --------------------------------------------------------------------------
 
-def handle_scanner_backtest_operations():
+def handle_backtest_operations():
 
     style_selectbox()
 
