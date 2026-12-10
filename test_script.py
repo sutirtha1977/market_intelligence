@@ -1,22 +1,21 @@
 
 import yfinance as yf
 import pandas as pd
-from datetime import datetime, timedelta
 
 # --------------------------------------------------
 # CONFIGURATION
 # --------------------------------------------------
 
 SYMBOL = "^NSEI"
-INTERVAL = "1wk"
+INTERVAL = "1d"
 START_DATE = "2025-01-01"
 
 # --------------------------------------------------
-# DOWNLOAD WEEKLY DATA
+# DOWNLOAD DAILY DATA
 # --------------------------------------------------
 
 print("=" * 70)
-print("YAHOO FINANCE WEEKLY DATA TEST")
+print("YAHOO FINANCE DAILY DATA TEST")
 print("=" * 70)
 
 print(f"Symbol   : {SYMBOL}")
@@ -43,7 +42,7 @@ try:
         raise SystemExit(1)
 
     # --------------------------------------------------
-    # NORMALIZE
+    # NORMALIZE DATAFRAME
     # --------------------------------------------------
 
     df = df.reset_index()
@@ -68,10 +67,10 @@ try:
     )
 
     # --------------------------------------------------
-    # DISPLAY LATEST DATA
+    # DISPLAY LATEST 15 DAILY RECORDS
     # --------------------------------------------------
 
-    print("\nLATEST 15 WEEKLY RECORDS")
+    print("\nLATEST 15 DAILY RECORDS")
     print("-" * 70)
 
     print(
@@ -79,20 +78,21 @@ try:
     )
 
     # --------------------------------------------------
-    # LATEST WEEK
+    # LATEST DAILY CANDLE
     # --------------------------------------------------
 
     latest = df.iloc[-1]
 
-    print("\nLATEST WEEKLY CANDLE")
+    print("\nLATEST DAILY CANDLE")
     print("-" * 70)
 
-    print(f"Date   : {latest['Date']}")
-    print(f"Open   : {latest['Open']}")
-    print(f"High   : {latest['High']}")
-    print(f"Low    : {latest['Low']}")
-    print(f"Close  : {latest['Close']}")
-    print(f"Volume : {latest['Volume']}")
+    print(f"Date     : {latest['Date']}")
+    print(f"Open     : {latest['Open']}")
+    print(f"High     : {latest['High']}")
+    print(f"Low      : {latest['Low']}")
+    print(f"Close    : {latest['Close']}")
+    print(f"Adj Close: {latest['Adj Close']}")
+    print(f"Volume   : {latest['Volume']}")
 
     # --------------------------------------------------
     # DATA VALIDATION
@@ -101,28 +101,14 @@ try:
     print("\nDATA VALIDATION")
     print("-" * 70)
 
-    print(f"Total weekly records : {len(df)}")
-    print(f"First date           : {df['Date'].min()}")
-    print(f"Last date            : {df['Date'].max()}")
-    print(f"Missing Close values : {df['Close'].isna().sum()}")
+    print(f"Total daily records : {len(df)}")
+    print(f"First date          : {df['Date'].min()}")
+    print(f"Last date           : {df['Date'].max()}")
+    print(f"Missing Close       : {df['Close'].isna().sum()}")
 
-    print("\nSUCCESS: Yahoo weekly download completed.")
-
-    # --------------------------------------------------
-    # SAVE CSV
-    # --------------------------------------------------
-
-    filename = "nifty_weekly_test.csv"
-
-    df.to_csv(
-        filename,
-        index=False
-    )
-
-    print(f"\nCSV saved: {filename}")
+    print("\nSUCCESS: Yahoo daily download completed.")
 
 except Exception as e:
 
     print("\nYAHOO DOWNLOAD FAILED")
     print(str(e))
-
