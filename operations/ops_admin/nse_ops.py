@@ -30,19 +30,170 @@ st.session_state.setdefault("nse_progress", None)
 # [icon, title + description, status, button]
 ROW_COLUMNS = [0.5, 4, 2.4, 1.6]
 
-# Makes every button inside the tabs fill its column, so all buttons share one
-# width regardless of label length.
-BUTTON_STYLE = """
+# Modern pipeline-board styling.
+#  * KPI cards on top, rows as cards with a status-coloured left edge
+#  * status chips, step badges, pill tabs, gradient progress bar
+#  * every button inside the tabs fills its column (one width for all)
+STYLE = """
 <style>
+:root {
+    --brand: #4F46E5;
+    --brand-2: #7C3AED;
+    --brand-soft: #EEF2FF;
+    --ink: #0F172A;
+    --muted: #64748B;
+    --line: #E5E7EB;
+    --ok: #059669;
+    --ok-soft: #D1FAE5;
+    --bad: #DC2626;
+    --bad-soft: #FEE2E2;
+}
+
+/* ---------- KPI cards ---------- */
+.kpi-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 14px;
+}
+.kpi {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--k, var(--brand));
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .06);
+}
+.kpi-blue   { --k: #2563EB; }
+.kpi-green  { --k: #059669; }
+.kpi-red    { --k: #DC2626; }
+.kpi-violet { --k: #7C3AED; }
+.kpi-label {
+    font-size: .82rem; font-weight: 600;
+    letter-spacing: .6px; text-transform: uppercase;
+    color: var(--muted);
+}
+.kpi-value {
+    margin-top: 4px;
+    font-size: 1.8rem; font-weight: 800;
+    color: var(--k, var(--ink));
+    line-height: 1.15;
+}
+.kpi-bar {
+    margin-top: 10px; height: 6px;
+    background: #E2E8F0; border-radius: 999px; overflow: hidden;
+}
+.kpi-bar > span {
+    display: block; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #2563EB, #7C3AED);
+}
+
+/* ---------- operation rows ---------- */
+[class*="st-key-row_"] {
+    padding: .7rem 1rem;
+    margin-bottom: .5rem;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-left: 4px solid #CBD5E1;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .05);
+    transition: box-shadow .2s ease, transform .2s ease;
+}
+[class*="st-key-row_"]:hover {
+    box-shadow: 0 8px 20px rgba(15, 23, 42, .10);
+    transform: translateY(-1px);
+}
+[class*="st-key-row_done_"]   { border-left-color: var(--ok); }
+[class*="st-key-row_failed_"] { border-left-color: var(--bad); background: #FFFBFB; }
+
+.row-title { font-size: 1.05rem; font-weight: 700; color: var(--ink); line-height: 1.25; }
+.row-desc  { font-size: .9rem; color: var(--muted); margin-top: 2px; }
+
+/* step badge */
+.badge {
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    font-size: .95rem; font-weight: 800;
+}
+.badge-idle   { background: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; }
+.badge-done   { background: linear-gradient(135deg, #059669, #34D399); color: #FFFFFF;
+                box-shadow: 0 4px 10px rgba(5, 150, 105, .35); }
+.badge-failed { background: linear-gradient(135deg, #DC2626, #F87171); color: #FFFFFF;
+                box-shadow: 0 4px 10px rgba(220, 38, 38, .35); }
+
+/* status chip */
+.chip {
+    display: inline-block;
+    padding: 4px 12px; border-radius: 999px;
+    font-size: .82rem; font-weight: 600; white-space: nowrap;
+}
+.chip-idle   { background: #F1F5F9; color: #64748B; }
+.chip-done   { background: var(--ok-soft); color: #047857; }
+.chip-failed { background: var(--bad-soft); color: #B91C1C; }
+
+/* ---------- tabs ---------- */
+[data-testid="stTabs"] [data-baseweb="tab-list"] {
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
+}
+[data-testid="stTabs"] button[role="tab"] {
+    padding: .5rem 1.1rem;
+    border-radius: 10px 10px 0 0;
+    color: var(--muted);
+}
+[data-testid="stTabs"] button[role="tab"] p { font-weight: 600; font-size: 1rem; }
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+    height: 3px;
+    background: linear-gradient(90deg, var(--brand), var(--brand-2));
+}
+
+/* ---------- buttons: one width, outlined rows + filled "Run all" ---------- */
 [data-testid="stTabs"] .stElementContainer:has(.stButton),
 [data-testid="stTabs"] .stButton {
     width: 100% !important;
 }
 [data-testid="stTabs"] .stButton > button {
     width: 100% !important;
-    min-height: 2.5rem;
+    min-height: 2.8rem;
     white-space: nowrap;
+    border-radius: 10px;
+    background: #FFFFFF;
+    border: 1px solid #C7D2FE;
+    color: var(--brand);
+    font-weight: 600;
+    transition: all .15s ease;
 }
+[data-testid="stTabs"] .stButton > button p { color: inherit; font-size: .95rem; font-weight: 600; }
+[data-testid="stTabs"] .stButton > button:hover {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+}
+[data-testid="stTabs"] .st-key-run_all .stButton > button {
+    background: linear-gradient(135deg, var(--brand), var(--brand-2));
+    border: none;
+    color: #FFFFFF;
+    box-shadow: 0 6px 16px rgba(79, 70, 229, .35);
+}
+[data-testid="stTabs"] .st-key-run_all .stButton > button:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+/* ---------- progress, alerts, expander ---------- */
+[data-testid="stProgress"] [role="progressbar"] { border-radius: 999px; }
+[data-testid="stProgress"] [role="progressbar"] > div {
+    background: linear-gradient(90deg, var(--brand), var(--brand-2)) !important;
+    border-radius: 999px;
+}
+[data-testid="stAlert"] { border-radius: 12px; font-size: 1rem; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size: .9rem; }
+[data-testid="stProgress"] p { font-size: .9rem; }
+[data-testid="stExpander"] { border-radius: 10px; }
 </style>
 """
 
@@ -249,13 +400,6 @@ def _state_of(op: Operation) -> str:
     return "done" if run["finished_at"].date() == date.today() else "idle"
 
 
-STATE_ICON = {
-    "done": ":green[:material/check_circle:]",
-    "failed": ":red[:material/error:]",
-    "idle": ":gray[:material/radio_button_unchecked:]",
-}
-
-
 def _status_text(op: Operation) -> str:
     run = st.session_state.nse_runs.get(op.key)
     state = _state_of(op)
@@ -267,16 +411,30 @@ def _status_text(op: Operation) -> str:
     return f"{label} {run['finished_at']:%H:%M} · {run['seconds']:.1f}s"
 
 
-def _render_row(op: Operation, area: DeltaGenerator) -> None:
+def _badge_html(state: str, step: Optional[int]) -> str:
+    glyph = {"done": "✓", "failed": "!"}.get(state, str(step) if step else "•")
+    return f'<div class="badge badge-{state}">{glyph}</div>'
+
+
+def _render_row(op: Operation, area: DeltaGenerator, step: Optional[int] = None) -> None:
     """Draw one operation row and run it behind the transparent blocker."""
-    with st.container(border=True):
+    state = _state_of(op)
+
+    # The state is part of the key so the card can be coloured by status.
+    with st.container(key=f"row_{state}_{op.key}"):
         icon_col, text_col, status_col, action_col = st.columns(
             ROW_COLUMNS, vertical_alignment="center"
         )
-        icon_col.markdown(f"### {STATE_ICON[_state_of(op)]}")
-        text_col.markdown(f"**{op.title}**")
-        text_col.caption(op.description)
-        status_col.caption(_status_text(op))
+        icon_col.markdown(_badge_html(state, step), unsafe_allow_html=True)
+        text_col.markdown(
+            f'<div class="row-title">{op.title}</div>'
+            f'<div class="row-desc">{op.description}</div>',
+            unsafe_allow_html=True,
+        )
+        status_col.markdown(
+            f'<span class="chip chip-{state}">{_status_text(op)}</span>',
+            unsafe_allow_html=True,
+        )
         with action_col:
             result = action_button(
                 op.button,
@@ -303,17 +461,35 @@ def _render_summary_metrics() -> None:
     ]
     last = max(times) if times else None
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Daily steps updated today", f"{done} of {len(DAILY)}")
-    m2.metric("Failed", failed)
-    m3.metric("Last activity", f"{last:%H:%M}" if last else "None yet")
+    pct = int(100 * done / len(DAILY)) if DAILY else 0
+    failed_tone = "red" if failed else "green"
+    last_text = f"{last:%H:%M}" if last else "None yet"
+
+    st.markdown(
+        '<div class="kpi-row">'
+        '<div class="kpi kpi-blue">'
+        '<div class="kpi-label">Daily steps updated today</div>'
+        f'<div class="kpi-value">{done} of {len(DAILY)}</div>'
+        f'<div class="kpi-bar"><span style="width:{pct}%"></span></div>'
+        '</div>'
+        f'<div class="kpi kpi-{failed_tone}">'
+        '<div class="kpi-label">Failed</div>'
+        f'<div class="kpi-value">{failed}</div>'
+        '</div>'
+        '<div class="kpi kpi-violet">'
+        '<div class="kpi-label">Last activity</div>'
+        f'<div class="kpi-value">{last_text}</div>'
+        '</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def handle_nse_operations() -> None:
     # st.subheader("NSE index data")
     # st.caption("Update index prices, indicators and VIX data.")
 
-    st.markdown(BUTTON_STYLE, unsafe_allow_html=True)
+    st.markdown(STYLE, unsafe_allow_html=True)
 
     _render_summary_metrics()
 
@@ -332,17 +508,18 @@ def handle_nse_operations() -> None:
         _, head, _, action = st.columns(ROW_COLUMNS, vertical_alignment="center")
         head.caption("Steps run top to bottom. Each step needs the one before it.")
         with action:
-            result = action_button(
-                "Run all steps",
-                lambda: _run_all_daily_operations(run_area),
-                clear_logs_before=False,
-                transparent_overlay=True,
-            )
+            with st.container(key="run_all"):
+                result = action_button(
+                    "Run all steps",
+                    lambda: _run_all_daily_operations(run_area),
+                    clear_logs_before=False,
+                    transparent_overlay=True,
+                )
         if result is not None:
             st.rerun()
 
-        for op in DAILY:
-            _render_row(op, run_area)
+        for number, op in enumerate(DAILY, start=1):
+            _render_row(op, run_area, step=number)
 
     with one_time_tab:
         st.caption("Setup and backfill tasks. These are rarely needed.")

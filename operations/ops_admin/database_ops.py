@@ -17,10 +17,64 @@ st.session_state.setdefault("db_dates_df", None)
 # split, so all buttons share one position and width.
 CARD_COLUMNS = [3.2, 1.2]
 
-# Any column that contains the .btn-col marker gets full-width, equal-height
-# buttons, whatever markup action_button produces.
+# Each card has its own accent colour (set through the container key).
+# The accent drives the left edge, the icon badge and the action button.
 CARD_STYLE = """
 <style>
+/* ---------- card accents (container key -> colour) ---------- */
+.st-key-card_setup    { --accent: #2563EB; }   /* blue   */
+.st-key-card_symbols  { --accent: #0D9488; }   /* teal   */
+.st-key-card_futures  { --accent: #D97706; }   /* amber  */
+.st-key-card_calendar { --accent: #7C3AED; }   /* violet */
+
+/* ---------- card ---------- */
+[class*="st-key-card_"] {
+    padding: 1rem 1.25rem;
+    margin-bottom: .6rem;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-left: 4px solid var(--accent, #2563EB);
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, .06);
+    transition: box-shadow .2s ease, transform .2s ease;
+}
+[class*="st-key-card_"]:hover {
+    box-shadow: 0 10px 26px rgba(15, 23, 42, .11);
+    transform: translateY(-1px);
+}
+
+/* ---------- card header ---------- */
+.card-head { display: flex; align-items: center; gap: 12px; }
+.card-head .badge {
+    flex: 0 0 44px;
+    width: 44px; height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 11px;
+    font-size: 1.25rem;
+    background: linear-gradient(
+        135deg,
+        var(--accent, #2563EB),
+        color-mix(in srgb, var(--accent, #2563EB) 55%, #FFFFFF)
+    );
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
+}
+.card-head .title { font-size: 1.15rem; font-weight: 700; color: #0F172A; line-height: 1.25; }
+.card-head .desc  { font-size: .95rem; color: #64748B; margin-top: 2px; }
+
+/* ---------- section label ---------- */
+.sec-label {
+    display: flex; align-items: center; gap: 10px;
+    margin: 1.1rem 0 .55rem;
+    font-size: .85rem; font-weight: 700;
+    letter-spacing: 1.2px; text-transform: uppercase;
+    color: #475569;
+}
+.sec-label::after {
+    content: ""; flex: 1; height: 1px;
+    background: linear-gradient(90deg, #CBD5E1, transparent);
+}
+
+/* ---------- action buttons: full width, equal height, accent gradient ---------- */
 [data-testid="stColumn"]:has(.btn-col) [data-testid="stElementContainer"],
 [data-testid="stColumn"]:has(.btn-col) [data-testid="stButton"],
 [data-testid="stColumn"]:has(.btn-col) .stButton,
@@ -30,13 +84,40 @@ CARD_STYLE = """
 [data-testid="stColumn"]:has(.btn-col) button {
     width: 100% !important;
     min-width: 100% !important;
-    height: 2.75rem;
+    height: 3rem;
     justify-content: center;
     white-space: nowrap;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(
+        135deg,
+        var(--accent, #2563EB),
+        color-mix(in srgb, var(--accent, #2563EB) 70%, #000000)
+    );
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
+    transition: filter .15s ease, transform .15s ease, box-shadow .15s ease;
 }
+[data-testid="stColumn"]:has(.btn-col) button,
+[data-testid="stColumn"]:has(.btn-col) button p {
+    color: #FFFFFF;
+    font-size: 1rem;
+    font-weight: 600;
+}
+[data-testid="stColumn"]:has(.btn-col) button:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 20px color-mix(in srgb, var(--accent, #2563EB) 40%, transparent);
+}
+[data-testid="stColumn"]:has(.btn-col) button:active { transform: translateY(0); }
 [data-testid="stElementContainer"]:has(.btn-col) {
     display: none;
 }
+
+/* ---------- checkbox / alerts ---------- */
+[class*="st-key-card_"] [data-testid="stCheckbox"] p {
+    font-size: .95rem; font-weight: 600; color: #334155;
+}
+[data-testid="stAlert"] { border-radius: 12px; font-size: 1rem; }
 </style>
 """
 
@@ -44,9 +125,22 @@ CARD_STYLE = """
 def button_column_marker() -> None:
     st.markdown('<span class="btn-col"></span>', unsafe_allow_html=True)
 # --------------------------------------------------------------------------
-def card_header(title: str, description: str) -> None:
-    st.markdown(f"**{title}**")
-    st.caption(description)
+def section_label(text: str) -> None:
+    st.markdown(f'<div class="sec-label">{text}</div>', unsafe_allow_html=True)
+# --------------------------------------------------------------------------
+def card_header(title: str, description: str, icon: str = "🗄️") -> None:
+    st.markdown(
+        f"""
+        <div class="card-head">
+            <div class="badge">{icon}</div>
+            <div>
+                <div class="title">{title}</div>
+                <div class="desc">{description}</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 # --------------------------------------------------------------------------
 def operation_create_database(options_slot):
     with options_slot:
@@ -149,26 +243,28 @@ def handle_database_operations():
 
     message_placeholder = st.empty()
 
-    st.markdown("##### Setup")
-    with st.container(border=True):
+    section_label("Setup")
+    with st.container(key="card_setup"):
         text_col, action_col = st.columns(CARD_COLUMNS, vertical_alignment="center")
         with text_col:
             card_header(
                 "Initialize equity database",
-                "Create the required equity database tables and indexes."
+                "Create the required equity database tables and indexes.",
+                icon="🛠️"
             )
             options_slot = st.container()
         with action_col:
             button_column_marker()
             operation_create_database(options_slot)
 
-    st.markdown("##### Reference data")
-    with st.container(border=True):
+    section_label("Reference data")
+    with st.container(key="card_symbols"):
         text_col, action_col = st.columns(CARD_COLUMNS, vertical_alignment="center")
         with text_col:
             card_header(
                 "Symbols",
-                "Refresh the market symbols used by the application."
+                "Refresh the market symbols used by the application.",
+                icon="🔤"
             )
         with action_col:
             button_column_marker()
@@ -176,7 +272,7 @@ def handle_database_operations():
     # ---------------------------------------------------------
     # FUTURES
     # ---------------------------------------------------------
-    with st.container(border=True):
+    with st.container(key="card_futures"):
 
         text_col, action_col = st.columns(
             CARD_COLUMNS,
@@ -186,18 +282,20 @@ def handle_database_operations():
         with text_col:
             card_header(
                 "Futures",
-                "Synchronize NSE F&O eligible individual equity securities."
+                "Synchronize NSE F&O eligible individual equity securities.",
+                icon="📈"
             )
 
         with action_col:
             button_column_marker()
             operation_refresh_futures()
-    with st.container(border=True):
+    with st.container(key="card_calendar"):
         text_col, action_col = st.columns(CARD_COLUMNS, vertical_alignment="center")
         with text_col:
             card_header(
                 "NSE calendar",
-                "Synchronize the NSE exchange holiday calendar."
+                "Synchronize the NSE exchange holiday calendar.",
+                icon="📅"
             )
         with action_col:
             button_column_marker()
