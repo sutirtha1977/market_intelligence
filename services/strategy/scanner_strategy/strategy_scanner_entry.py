@@ -1,22 +1,22 @@
-# services/backtest/scanner_backtest/backtest_scanner_entry.py
+# services/strategy/scanner_strategy/strategy_scanner_entry.py
 
 from datetime import date
 
 import pandas as pd
 
-from services.backtest.common.scanner_runner import run_scanner
+from services.strategy.common.strategy_runner import run_scanner
 from services.scanners.common.scanner_display_engine import display_engine
 
-from services.backtest.scanner_backtest.backtest_data_engine import data_logic
-from services.backtest.scanner_backtest.backtest_logic_engine import scanner_logic
+from services.strategy.scanner_strategy.strategy_data_engine import data_logic
+from services.strategy.scanner_strategy.strategy_logic_engine import scanner_logic
 
 
 
-def backtest_entry_engine(
+def strategy_entry_engine(
     asset_type: str = "yahoo_india_equity",
     start_year: int | None = None,
     lookback_years: int = 5,
-    scanner_name="backtest",
+    scanner_name="strategy",
 ) -> pd.DataFrame:
 
     return run_scanner(

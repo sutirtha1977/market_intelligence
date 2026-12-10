@@ -10,10 +10,6 @@ from config.paths import SCANNER_DIR
 
 from services.equity.cleanup_service import delete_files_in_folder
 
-# from services.scanners.common.scanner_signal_store import (
-#     save_scanner_signals
-# )
-
 
 def run_scanner(
     asset_type: str,
@@ -140,18 +136,6 @@ def run_scanner(
                     f"Year: {year} | "
                     f"Rows: {len(signals)}"
                 )
-
-                # --------------------------------------------------
-                # SAVE SIGNALS TO POSTGRESQL
-                # --------------------------------------------------
-
-                # saved_count = save_scanner_signals(
-                #     df=signals,
-                #     asset_type=asset_type,
-                #     scanner_type=scanner_name
-                # )
-
-                # total_saved += saved_count
 
                 # --------------------------------------------------
                 # KEEP CURRENT YEAR SIGNALS FOR UI
