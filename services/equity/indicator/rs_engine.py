@@ -1,10 +1,9 @@
-# services/equity/indicator/rs_engine.py
 
 from typing import Callable, Optional
 
-import pandas as pd
 import numpy as np
-from tqdm import tqdm
+import pandas as pd
+
 from sqlalchemy import text
 
 from database.connection import get_engine, get_db_connection_cm
@@ -14,30 +13,25 @@ from config.constants import FREQUENCIES
 
 
 # ==========================================================================
-# CONFIG
+# CONFIGURATION
 # ==========================================================================
-# Pine default:
-# length = 123
+
 LOOKBACK = 123
-
-# Pine:
-# lengthRSMA = 50
 RS_MA_LEN = 50
-
-# Pine:
-# ta.rising(..., 3)
 TREND_BARS = 3
-
-# Pine:
-# base = 5
 RS_SLOPE_PERIOD = 5
 
-BATCH_SIZE = 5000
+# Database write batch size
+BATCH_SIZE = 10000
+
+# Progress callback frequency
+PROGRESS_UPDATES = 100
 
 
 # ==========================================================================
-# GET INDEX ID
+# INDEX ID
 # ==========================================================================
+
 def get_index_id(engine, symbol_table):
 
     query = text(f"""
@@ -48,80 +42,409 @@ def get_index_id(engine, symbol_table):
     """)
 
     with engine.connect() as conn:
-        df = pd.read_sql(query, conn)
+        result = conn.execute(query).scalar()
 
-    if df.empty:
-        raise Exception("❌ Index not found")
+    if result is None:
+        raise Exception("Index not found")
 
-    return int(df.iloc[0]["symbol_id"])
+    return int(result)
 
 
 # ==========================================================================
-# PINE RS FORMULA
-#
-# Pine:
-# res = base/base[length] /
-#       (index/index[length]) - 1
+# PINE RS CALCULATION
 # ==========================================================================
-def compute_rs_series(stock, index, length):
 
-    stock = pd.Series(stock, dtype="float64")
-    index = pd.Series(index, dtype="float64")
+def compute_rs_series(stock, index, length=LOOKBACK):
 
-    rs = (
+    return (
         (stock / stock.shift(length)) /
         (index / index.shift(length))
     ) - 1
 
-    return rs
+
+# ==========================================================================
+# VECTOR RISING / FALLING
+# ==========================================================================
+
+def calculate_trend_flags(df):
+
+    grouped = df.groupby(
+        "symbol_id",
+        sort=False,
+        observed=True
+    )["rs_ma"]
+
+    prev_1 = grouped.shift(1)
+    prev_2 = grouped.shift(2)
+    prev_3 = grouped.shift(3)
+
+    # Exact equivalent of the existing ta.rising(..., 3)
+    df["rs_ma_rising"] = (
+        (df["rs_ma"] > prev_1) &
+        (prev_1 > prev_2) &
+        (prev_2 > prev_3)
+    )
+
+    # Exact equivalent of the existing ta.falling(..., 3)
+    df["rs_ma_falling"] = (
+        (df["rs_ma"] < prev_1) &
+        (prev_1 < prev_2) &
+        (prev_2 < prev_3)
+    )
+
+    return df
 
 
 # ==========================================================================
-# EXACT PINE ta.rising(x, bars)
-#
-# ta.rising(x, 3):
-#
-# x     > x[1]
-# x[1]  > x[2]
-# x[2]  > x[3]
+# VECTORIZED RS ENGINE
 # ==========================================================================
-def ta_rising(series, bars=3):
 
-    result = pd.Series(True, index=series.index)
+def calculate_all_symbols(stock_df, index_df):
 
-    for i in range(bars):
+    if stock_df.empty or index_df.empty:
+        return pd.DataFrame()
 
-        result &= (
-            series.shift(i) >
-            series.shift(i + 1)
+    # ----------------------------------------------------------------------
+    # 1. CLEAN STOCK DATA
+    # ----------------------------------------------------------------------
+
+    stock_df = stock_df.sort_values(
+        ["symbol_id", "date"],
+        kind="mergesort"
+    )
+
+    stock_df = stock_df.drop_duplicates(
+        subset=["symbol_id", "date"],
+        keep="first"
+    )
+
+    # ----------------------------------------------------------------------
+    # 2. CLEAN INDEX DATA
+    # ----------------------------------------------------------------------
+
+    index_df = index_df.sort_values(
+        "date",
+        kind="mergesort"
+    )
+
+    index_df = index_df.drop_duplicates(
+        subset=["date"],
+        keep="first"
+    )
+
+    # ----------------------------------------------------------------------
+    # 3. SINGLE GLOBAL INNER JOIN
+    # ----------------------------------------------------------------------
+
+    merged = stock_df.merge(
+        index_df,
+        on="date",
+        how="inner",
+        sort=False
+    )
+
+    if merged.empty:
+        return pd.DataFrame()
+
+    # ----------------------------------------------------------------------
+    # 4. REMOVE INVALID PRICES
+    # ----------------------------------------------------------------------
+
+    merged = merged.dropna(
+        subset=[
+            "stock_close",
+            "index_close"
+        ]
+    )
+
+    if merged.empty:
+        return pd.DataFrame()
+
+    # Ensure continuous integer index for rolling calculations
+    merged = merged.reset_index(drop=True)
+
+    # ----------------------------------------------------------------------
+    # 5. PRESERVE EXISTING MINIMUM HISTORY REQUIREMENT
+    # ----------------------------------------------------------------------
+
+    min_bars_needed = (
+        LOOKBACK +
+        RS_MA_LEN +
+        TREND_BARS +
+        RS_SLOPE_PERIOD
+    )
+
+    symbol_counts = merged.groupby(
+        "symbol_id",
+        sort=False,
+        observed=True
+    ).size()
+
+    valid_symbols = symbol_counts[
+        symbol_counts >= min_bars_needed
+    ].index
+
+    merged = merged[
+        merged["symbol_id"].isin(valid_symbols)
+    ].copy()
+
+    if merged.empty:
+        return pd.DataFrame()
+
+    merged = merged.reset_index(drop=True)
+
+    # ----------------------------------------------------------------------
+    # 6. VECTORIZED RS
+    #
+    # RS = (Stock / Stock[123]) /
+    #      (Index / Index[123]) - 1
+    # ----------------------------------------------------------------------
+
+    grouped = merged.groupby(
+        "symbol_id",
+        sort=False,
+        observed=True
+    )
+
+    stock_prev = grouped["stock_close"].shift(LOOKBACK)
+    index_prev = grouped["index_close"].shift(LOOKBACK)
+
+    merged["rs"] = (
+        (merged["stock_close"] / stock_prev) /
+        (merged["index_close"] / index_prev)
+    ) - 1
+
+    # ----------------------------------------------------------------------
+    # 7. VECTORIZED RS MOVING AVERAGE
+    #
+    # Pine: ta.sma(res, 50)
+    # ----------------------------------------------------------------------
+
+    rs_rolling = (
+        merged.groupby(
+            "symbol_id",
+            sort=False,
+            observed=True
+        )["rs"]
+        .rolling(
+            window=RS_MA_LEN,
+            min_periods=RS_MA_LEN
         )
+        .mean()
+    )
 
-    return result
+    merged["rs_ma"] = (
+        rs_rolling
+        .reset_index(level=0, drop=True)
+    )
+
+    # ----------------------------------------------------------------------
+    # 8. VECTORIZED RS SLOPE
+    #
+    # Pine:
+    # atan((rs - rs[5]) / 5)
+    # ----------------------------------------------------------------------
+
+    rs_prev = (
+        merged.groupby(
+            "symbol_id",
+            sort=False,
+            observed=True
+        )["rs"]
+        .shift(RS_SLOPE_PERIOD)
+    )
+
+    merged["rs_slope"] = np.arctan(
+        (merged["rs"] - rs_prev) /
+        RS_SLOPE_PERIOD
+    )
+
+    # ----------------------------------------------------------------------
+    # 9. RISING / FALLING FLAGS
+    # ----------------------------------------------------------------------
+
+    merged = calculate_trend_flags(merged)
+
+    # ----------------------------------------------------------------------
+    # 10. REMOVE EARLY NAN / INVALID REGION
+    # ----------------------------------------------------------------------
+
+    merged = merged.replace(
+        [np.inf, -np.inf],
+        np.nan
+    )
+
+    merged = merged.dropna(
+        subset=[
+            "rs",
+            "rs_ma",
+            "rs_slope"
+        ]
+    )
+
+    if merged.empty:
+        return pd.DataFrame()
+
+    # ----------------------------------------------------------------------
+    # 11. FINAL OUTPUT
+    # ----------------------------------------------------------------------
+
+    return merged[[
+        "symbol_id",
+        "date",
+        "rs",
+        "rs_ma",
+        "rs_slope",
+        "rs_ma_rising",
+        "rs_ma_falling"
+    ]].copy()
 
 
 # ==========================================================================
-# EXACT PINE ta.falling(x, bars)
+# DATABASE BULK UPSERT
 # ==========================================================================
-def ta_falling(series, bars=3):
 
-    result = pd.Series(True, index=series.index)
+def save_rs_results(
+    final_df,
+    indicators_table,
+    timeframe,
+    progress_callback=None
+):
 
-    for i in range(bars):
+    if final_df.empty:
+        return
 
-        result &= (
-            series.shift(i) <
-            series.shift(i + 1)
+    # ----------------------------------------------------------------------
+    # CONVERT TO DATABASE PRECISION
+    # ----------------------------------------------------------------------
+
+    save_df = final_df.copy()
+
+    save_df["rs"] = save_df["rs"].round(2)
+    save_df["rs_ma"] = save_df["rs_ma"].round(2)
+    save_df["rs_slope"] = save_df["rs_slope"].round(2)
+
+    # ----------------------------------------------------------------------
+    # PREPARE SQL
+    # ----------------------------------------------------------------------
+
+    upsert_query = f"""
+        INSERT INTO {indicators_table} (
+            symbol_id,
+            timeframe,
+            date,
+            rs,
+            rs_ma,
+            rs_slope,
+            rs_ma_rising,
+            rs_ma_falling
         )
+        VALUES (
+            %s, %s, %s,
+            %s, %s, %s,
+            %s, %s
+        )
+        ON CONFLICT (
+            symbol_id,
+            timeframe,
+            date
+        )
+        DO UPDATE SET
 
-    return result
+            rs = EXCLUDED.rs,
+            rs_ma = EXCLUDED.rs_ma,
+            rs_slope = EXCLUDED.rs_slope,
+
+            rs_ma_rising =
+                EXCLUDED.rs_ma_rising,
+
+            rs_ma_falling =
+                EXCLUDED.rs_ma_falling
+    """
+
+    # ----------------------------------------------------------------------
+    # CONVERT DATAFRAME TO TUPLES
+    # ----------------------------------------------------------------------
+
+    data = [
+        (
+            int(row.symbol_id),
+            timeframe,
+            row.date,
+            float(row.rs),
+            float(row.rs_ma),
+            float(row.rs_slope),
+            bool(row.rs_ma_rising),
+            bool(row.rs_ma_falling)
+        )
+        for row in save_df.itertuples(index=False)
+    ]
+
+    total_rows = len(data)
+
+    total_batches = (
+        total_rows + BATCH_SIZE - 1
+    ) // BATCH_SIZE
+
+    # ----------------------------------------------------------------------
+    # BATCH UPSERT
+    # ----------------------------------------------------------------------
+
+    with get_db_connection_cm() as conn:
+
+        cur = conn.cursor()
+
+        try:
+
+            if progress_callback:
+                progress_callback(
+                    timeframe,
+                    "Saving RS",
+                    0,
+                    total_batches
+                )
+
+            for batch_number, start in enumerate(
+                range(0, total_rows, BATCH_SIZE),
+                start=1
+            ):
+
+                batch = data[
+                    start:start + BATCH_SIZE
+                ]
+
+                cur.executemany(
+                    upsert_query,
+                    batch
+                )
+
+                if progress_callback:
+                    progress_callback(
+                        timeframe,
+                        "Saving RS",
+                        batch_number,
+                        total_batches
+                    )
+
+            conn.commit()
+
+        except Exception:
+            conn.rollback()
+            raise
+
+        finally:
+            cur.close()
 
 
 # ==========================================================================
 # MAIN ENGINE
 # ==========================================================================
+
 def run_rs_engine(
     asset_type,
-    progress_callback: Optional[Callable[[str, str, int, int], None]] = None,
+    progress_callback: Optional[
+        Callable[[str, str, int, int], None]
+    ] = None
 ):
 
     engine = get_engine()
@@ -131,6 +454,7 @@ def run_rs_engine(
     # ----------------------------------------------------------------------
     # INDEX MAPPING
     # ----------------------------------------------------------------------
+
     INDEX_MAPPING = {
         "yahoo_india_equity": "yahoo_india_index",
         "nse_india_index": "yahoo_india_index",
@@ -141,14 +465,13 @@ def run_rs_engine(
 
     if not index_asset_type:
         raise Exception(
-            f"❌ No index mapping defined for {asset_type}"
+            f"No index mapping defined for {asset_type}"
         )
 
     index_cfg = ASSET_TABLE_CONFIG[index_asset_type]
-    
+
     PRICE = cfg["price"]
     INDICATORS = cfg["indicator"]
-
     INDEX_PRICE = index_cfg["price"]
 
     nifty_id = get_index_id(
@@ -156,43 +479,56 @@ def run_rs_engine(
         index_cfg["symbol"]
     )
 
-    # ======================================================================
+    # ----------------------------------------------------------------------
     # TIMEFRAME LOOP
-    # ======================================================================
+    # ----------------------------------------------------------------------
+
     for timeframe in FREQUENCIES:
 
         log(
-            f"🚀 Computing RS for "
+            f"Computing RS: "
             f"{asset_type} | {timeframe}"
         )
 
         try:
 
-            # ------------------------------------------------------------------
-            # STOCK DATA
-            # ------------------------------------------------------------------
+            # --------------------------------------------------------------
+            # STOCK QUERY
+            # --------------------------------------------------------------
+
             stock_query = text(f"""
                 SELECT
                     symbol_id,
                     date,
                     COALESCE(adj_close, close) AS stock_close
+
                 FROM {PRICE}
+
                 WHERE timeframe = :timeframe
+
                 ORDER BY symbol_id, date
             """)
 
-            # ------------------------------------------------------------------
-            # INDEX DATA
-            # ------------------------------------------------------------------
+            # --------------------------------------------------------------
+            # INDEX QUERY
+            # --------------------------------------------------------------
+
             index_query = text(f"""
                 SELECT
                     date,
                     COALESCE(adj_close, close) AS index_close
+
                 FROM {INDEX_PRICE}
+
                 WHERE symbol_id = :nifty_id
                   AND timeframe = :timeframe
+
                 ORDER BY date
             """)
+
+            # --------------------------------------------------------------
+            # FETCH DATA
+            # --------------------------------------------------------------
 
             with engine.connect() as conn:
 
@@ -213,327 +549,94 @@ def run_rs_engine(
                     }
                 )
 
-            # ------------------------------------------------------------------
-            # CLEAN INDEX
-            # ------------------------------------------------------------------
-            index_df = (
-                index_df
-                .sort_values("date")
-                .drop_duplicates("date")
+            total_symbols = (
+                stock_df["symbol_id"].nunique()
+                if not stock_df.empty
+                else 0
             )
 
-            results = []
-
-            # ==================================================================
-            # SYMBOL LOOP
-            # ==================================================================
-            total_symbols = stock_df["symbol_id"].nunique()
-            completed_symbols = 0
-
-            def report_progress(phase: str, completed: int, total: int) -> None:
-                if progress_callback:
-                    progress_callback(timeframe, phase, completed, total)
-
             if progress_callback:
-                report_progress("Computing RS", 0, total_symbols)
-
-            for symbol_id, g in stock_df.groupby(
-                "symbol_id",
-                sort=False
-            ):
-
-                g = (
-                    g
-                    .sort_values("date")
-                    .drop_duplicates("date")
+                progress_callback(
+                    timeframe,
+                    "Computing RS",
+                    0,
+                    1
                 )
 
-                # --------------------------------------------------------------
-                # EXACT TV STYLE ALIGNMENT
-                #
-                # TradingView aligns bars naturally.
-                # Use INNER JOIN.
-                # --------------------------------------------------------------
-                merged = g.merge(
-                    index_df,
-                    on="date",
-                    how="inner"
-                )
+            # --------------------------------------------------------------
+            # VECTOR CALCULATIONS
+            # --------------------------------------------------------------
 
-                if merged.empty:
-                    completed_symbols += 1
-                    report_progress("Computing RS", completed_symbols, total_symbols)
-                    continue
+            final_df = calculate_all_symbols(
+                stock_df,
+                index_df
+            )
 
-                # --------------------------------------------------------------
-                # REMOVE INVALID
-                # --------------------------------------------------------------
-                merged = merged.dropna(
-                    subset=[
-                        "stock_close",
-                        "index_close"
-                    ]
-                )
-
-                if merged.empty:
-                    completed_symbols += 1
-                    report_progress("Computing RS", completed_symbols, total_symbols)
-                    continue
-
-                # --------------------------------------------------------------
-                # NEED ENOUGH HISTORY
-                # --------------------------------------------------------------
-                min_bars_needed = (
-                    LOOKBACK +
-                    RS_MA_LEN +
-                    TREND_BARS +
-                    RS_SLOPE_PERIOD
-                )
-
-                if len(merged) < min_bars_needed:
-                    completed_symbols += 1
-                    report_progress("Computing RS", completed_symbols, total_symbols)
-                    continue
-
-                # ==============================================================
-                # RS
-                # Pine:
-                #
-                # res = base/base[length] /
-                #       (index/index[length]) - 1
-                # ==============================================================
-                merged["rs"] = compute_rs_series(
-                    merged["stock_close"],
-                    merged["index_close"],
-                    LOOKBACK
-                )
-
-                # ==============================================================
-                # RS SMA
-                #
-                # Pine:
-                # sma_res = ta.sma(res, lengthRSMA)
-                # ==============================================================
-                merged["rs_ma"] = (
-                    merged["rs"]
-                    .rolling(
-                        window=RS_MA_LEN,
-                        min_periods=RS_MA_LEN
-                    )
-                    .mean()
-                )
-
-                # ==============================================================
-                # PINE RS TREND
-                #
-                # Pine:
-                #
-                # y0 = res - res[base]
-                # angle0 = math.atan(y0 / base)
-                # ==============================================================
-                merged["rs_slope"] = np.arctan(
-                    (
-                        merged["rs"] -
-                        merged["rs"].shift(
-                            RS_SLOPE_PERIOD
-                        )
-                    ) / RS_SLOPE_PERIOD
-                )
-
-                # ==============================================================
-                # PINE ta.rising(sma_res, 3)
-                # ==============================================================
-                merged["rs_ma_rising"] = ta_rising(
-                    merged["rs_ma"],
-                    TREND_BARS
-                )
-
-                # ==============================================================
-                # PINE ta.falling(sma_res, 3)
-                # ==============================================================
-                merged["rs_ma_falling"] = ta_falling(
-                    merged["rs_ma"],
-                    TREND_BARS
-                )
-
-                # --------------------------------------------------------------
-                # REMOVE EARLY NAN REGION
-                # --------------------------------------------------------------
-                merged = merged.dropna(
-                    subset=[
-                        "rs",
-                        "rs_ma",
-                        "rs_slope"
-                    ]
-                ).copy()
-
-                if merged.empty:
-                    completed_symbols += 1
-                    report_progress("Computing RS", completed_symbols, total_symbols)
-                    continue
-
-                # --------------------------------------------------------------
-                # FINAL COLUMNS
-                # --------------------------------------------------------------
-                results.append(
-                    merged[[
-                        "symbol_id",
-                        "date",
-
-                        "rs",
-                        "rs_ma",
-                        "rs_slope",
-
-                        "rs_ma_rising",
-                        "rs_ma_falling"
-                    ]]
-                )
-                completed_symbols += 1
-                report_progress("Computing RS", completed_symbols, total_symbols)
-
-            # ==================================================================
-            # FINAL DF
-            # ==================================================================
-            if not results:
+            if final_df.empty:
 
                 log(
-                    f"❌ No RS generated "
-                    f"[{timeframe}]"
+                    f"No RS generated: "
+                    f"{asset_type} [{timeframe}]"
                 )
-                if total_symbols == 0:
-                    report_progress("Computing RS", 1, 1)
+
+                if progress_callback:
+                    progress_callback(
+                        timeframe,
+                        "Computing RS",
+                        1,
+                        1
+                    )
 
                 continue
 
-            final_df = pd.concat(
-                results,
-                ignore_index=True
-            )
+            # --------------------------------------------------------------
+            # LOG RESULTS
+            # --------------------------------------------------------------
 
-            # ------------------------------------------------------------------
-            # CLEAN
-            # ------------------------------------------------------------------
-            final_df = final_df.replace(
-                [np.inf, -np.inf],
-                np.nan
-            )
-
-            final_df = final_df.dropna(
-                subset=[
-                    "rs",
-                    "rs_ma"
-                ]
+            log(
+                f"RS rows: "
+                f"{asset_type} [{timeframe}] "
+                f"= {len(final_df)}"
             )
 
             log(
-                f"📊 FINAL ROWS "
-                f"[{timeframe}]: {len(final_df)}"
+                f"RS symbols processed: "
+                f"{asset_type} [{timeframe}] "
+                f"= {final_df['symbol_id'].nunique()} "
+                f"/ {total_symbols}"
             )
 
-            # ==================================================================
-            # UPSERT
-            # ==================================================================
-            with get_db_connection_cm() as conn:
+            # --------------------------------------------------------------
+            # DATABASE UPSERT
+            # --------------------------------------------------------------
 
-                cur = conn.cursor()
+            save_rs_results(
+                final_df=final_df,
+                indicators_table=INDICATORS,
+                timeframe=timeframe,
+                progress_callback=progress_callback
+            )
 
-                data = [
-                    (
-                        int(r.symbol_id),
-
-                        timeframe,
-
-                        r.date,
-
-                        round(float(r.rs), 2)
-                        # float(r.rs)
-                        if pd.notna(r.rs)
-                        else None,
-
-                        round(float(r.rs_ma), 2)
-                        # float(r.rs_ma)
-                        if pd.notna(r.rs_ma)
-                        else None,
-
-                        round(float(r.rs_slope), 2)
-                        # float(r.rs_slope)
-                        if pd.notna(r.rs_slope)
-                        else None,
-
-                        bool(r.rs_ma_rising)
-                        if pd.notna(r.rs_ma_rising)
-                        else None,
-
-                        bool(r.rs_ma_falling)
-                        if pd.notna(r.rs_ma_falling)
-                        else None
-                    )
-                    for r in final_df.itertuples()
-                ]
-
-                # --------------------------------------------------------------
-                # BATCH UPSERT
-                # --------------------------------------------------------------
-                total_batches = (len(data) + BATCH_SIZE - 1) // BATCH_SIZE
-                report_progress("Saving RS", 0, total_batches)
-
-                for completed_batches, i in enumerate(tqdm(
-                    range(0, len(data), BATCH_SIZE),
-                    disable=progress_callback is not None,
-                ), start=1):
-
-                    cur.executemany(f"""
-                        INSERT INTO {INDICATORS} (
-
-                            symbol_id,
-                            timeframe,
-                            date,
-
-                            rs,
-                            rs_ma,
-                            rs_slope,
-
-                            rs_ma_rising,
-                            rs_ma_falling
-
-                        )
-                        VALUES (
-                            %s,%s,%s,
-                            %s,%s,%s,
-                            %s,%s
-                        )
-
-                        ON CONFLICT (
-                            symbol_id,
-                            timeframe,
-                            date
-                        )
-
-                        DO UPDATE SET
-
-                            rs = EXCLUDED.rs,
-                            rs_ma = EXCLUDED.rs_ma,
-                            rs_slope = EXCLUDED.rs_slope,
-
-                            rs_ma_rising =
-                                EXCLUDED.rs_ma_rising,
-
-                            rs_ma_falling =
-                                EXCLUDED.rs_ma_falling
-
-                    """, data[i:i + BATCH_SIZE])
-                    report_progress("Saving RS", completed_batches, total_batches)
-
-                conn.commit()
+            if progress_callback:
+                progress_callback(
+                    timeframe,
+                    "Computing RS",
+                    1,
+                    1
+                )
 
             log(
-                f"✅ DONE "
+                f"RS completed: "
                 f"{asset_type} [{timeframe}]"
             )
 
         except Exception as e:
 
             log(
-                f"🔥 FAILED "
+                f"RS FAILED: "
                 f"{asset_type} [{timeframe}] : {e}"
             )
+
+            # Preserve existing behavior:
+            # continue processing subsequent timeframes.
+            continue
