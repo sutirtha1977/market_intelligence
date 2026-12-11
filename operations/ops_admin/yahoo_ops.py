@@ -165,7 +165,7 @@ def operation_price_data(progress_placeholder):
                 "Symbols",
                 value="ALL",
                 key="yahoo_symbols",
-                help="Enter symbols to update: ALL or comma-separated (e.g., RELIANCE,TCS,INFY)."
+                help="Enter symbols to update: ALL or comma-separated."
             ).strip()
 
         with date_col:
@@ -179,26 +179,24 @@ def operation_price_data(progress_placeholder):
 
         st.divider()
 
+        # Numerical progress only — no graphical progress bar
+        progress_text = {}
+
+        def update_progress(timeframe, completed, total):
+
+            if timeframe not in progress_text:
+                progress_text[timeframe] = st.empty()
+
+            progress_text[timeframe].caption(
+                f"**{timeframe}** — {completed:,} / {total:,} symbols processed"
+            )
+
         def task():
 
             clear_log()
 
             try:
                 log(f"Yahoo update: {asset_type} {symbols}")
-
-                progress_placeholder.progress(
-                    0.0,
-                    text="Preparing Yahoo update..."
-                )
-
-                def update_progress(timeframe, completed, total):
-
-                    progress = completed / total if total else 1.0
-
-                    progress_placeholder.progress(
-                        progress,
-                        text=f"Timeframe {timeframe}: {completed}/{total} symbols"
-                    )
 
                 failed = insert_yahoo_price_data(
                     asset_type=asset_type,
@@ -217,7 +215,8 @@ def operation_price_data(progress_placeholder):
                     )
 
             except Exception as e:
-                st.session_state.yahoo_message = f"Error: {e}"
+                st.session_state.yahoo_message = f"ERROR: {e}"
+                raise
 
         action_button(
             "Update Price Data",
@@ -227,9 +226,162 @@ def operation_price_data(progress_placeholder):
 
 
 # --------------------------------------------------------------------------
+# def operation_indicators(progress_placeholder):
+
+#     indicator_col, rs_col = st.columns(2, gap="large")
+
+#     # ==============================================================
+#     # TECHNICAL INDICATORS
+#     # ==============================================================
+
+#     with indicator_col:
+
+#         with st.container(key="card_indicators"):
+
+#             section_header(
+#                 "Technical Indicators",
+#                 "Recalculate technical indicators for the selected asset type.",
+#                 icon="📈"
+#             )
+
+#             asset_label, asset_type = get_asset_choice(
+#                 "yahoo_indicator_asset"
+#             )
+
+#             st.divider()
+
+#             progress_bars = {}
+
+#             def update_indicator_progress(
+#                 timeframe,
+#                 completed,
+#                 total
+#             ):
+
+#                 if timeframe not in progress_bars:
+#                     progress_bars[timeframe] = st.empty()
+
+#                 progress = (
+#                     min(completed / total, 1.0)
+#                     if total > 0 else 0.0
+#                 )
+
+#                 progress_bars[timeframe].progress(
+#                     progress,
+#                     text=(
+#                         f"{timeframe} | "
+#                         f"{completed:,} / {total:,} symbols processed"
+#                     )
+#                 )
+
+#             def indicator_task():
+
+#                 try:
+
+#                     log(f"Refreshing indicators for {asset_type}")
+
+#                     refresh_indicators(
+#                         asset_types=[asset_type],
+#                         progress_callback=update_indicator_progress,
+#                     )
+
+#                     st.session_state.yahoo_message = (
+#                         f"{asset_label} Indicators update successful."
+#                     )
+
+#                 except Exception as e:
+
+#                     st.session_state.yahoo_message = f"ERROR: {e}"
+#                     raise
+
+#             action_button(
+#                 "Refresh Indicators",
+#                 indicator_task,
+#                 transparent_overlay=True
+#             )
+
+#     # ==============================================================
+#     # RELATIVE STRENGTH
+#     # ==============================================================
+
+#     with rs_col:
+
+#         with st.container(key="card_rs"):
+
+#             section_header(
+#                 "Relative Strength",
+#                 "Calculate Relative Strength for India Equity.",
+#                 icon="⚡"
+#             )
+
+#             rs_asset_type = ASSET_CHOICE_MAP["INDIA Equity"]
+
+#             st.text_input(
+#                 "Asset type",
+#                 value="INDIA Equity",
+#                 disabled=True,
+#                 key="yahoo_rs_asset"
+#             )
+
+#             st.divider()
+
+#             rs_progress_bars = {}
+
+#             def update_rs_progress(
+#                 timeframe,
+#                 phase,
+#                 completed,
+#                 total
+#             ):
+
+#                 if timeframe not in rs_progress_bars:
+#                     rs_progress_bars[timeframe] = st.empty()
+
+#                 progress = (
+#                     min(completed / total, 1.0)
+#                     if total > 0 else 0.0
+#                 )
+
+#                 rs_progress_bars[timeframe].progress(
+#                     progress,
+#                     text=(
+#                         f"{timeframe} | {phase} | "
+#                         f"{completed:,} / {total:,} symbols processed"
+#                     )
+#                 )
+
+#             def rs_task():
+
+#                 try:
+
+#                     from services.equity.indicator.rs_engine import (
+#                         run_rs_engine
+#                     )
+
+#                     log(f"Starting RS computation for {rs_asset_type}")
+
+#                     run_rs_engine(
+#                         asset_type=rs_asset_type,
+#                         progress_callback=update_rs_progress,
+#                     )
+
+#                     st.session_state.yahoo_message = (
+#                         "India Equity Relative Strength update successful."
+#                     )
+
+#                 except Exception as e:
+
+#                     st.session_state.yahoo_message = f"ERROR: {e}"
+#                     raise
+
+#             action_button(
+#                 "Update Relative Strength",
+#                 rs_task,
+#                 transparent_overlay=True
+#             )
+
 def operation_indicators(progress_placeholder):
 
-    # Two side-by-side operations
     indicator_col, rs_col = st.columns(2, gap="large")
 
     # ==============================================================
@@ -252,28 +404,32 @@ def operation_indicators(progress_placeholder):
 
             st.divider()
 
+            # Numerical progress only
+            progress_text = {}
+
+            def update_indicator_progress(
+                timeframe,
+                completed,
+                total
+            ):
+
+                if timeframe not in progress_text:
+                    progress_text[timeframe] = st.empty()
+
+                progress_text[timeframe].caption(
+                    f"**{timeframe}** — "
+                    f"{completed:,} / {total:,} symbols processed"
+                )
+
             def indicator_task():
 
                 try:
+
                     log(f"Refreshing indicators for {asset_type}")
-
-                    progress_placeholder.progress(
-                        0.0,
-                        text="Preparing indicator refresh..."
-                    )
-
-                    def update_progress(timeframe, completed, total):
-
-                        progress = completed / total if total else 1.0
-
-                        progress_placeholder.progress(
-                            progress,
-                            text=f"Timeframe {timeframe}: {completed}/{total} symbols"
-                        )
 
                     refresh_indicators(
                         asset_types=[asset_type],
-                        progress_callback=update_progress,
+                        progress_callback=update_indicator_progress,
                     )
 
                     st.session_state.yahoo_message = (
@@ -281,7 +437,9 @@ def operation_indicators(progress_placeholder):
                     )
 
                 except Exception as e:
+
                     st.session_state.yahoo_message = f"ERROR: {e}"
+                    raise
 
             action_button(
                 "Refresh Indicators",
@@ -314,35 +472,37 @@ def operation_indicators(progress_placeholder):
 
             st.divider()
 
+            # Numerical progress only
+            rs_progress_text = {}
+
+            def update_rs_progress(
+                timeframe,
+                phase,
+                completed,
+                total
+            ):
+
+                if timeframe not in rs_progress_text:
+                    rs_progress_text[timeframe] = st.empty()
+
+                rs_progress_text[timeframe].caption(
+                    f"**{timeframe}** — {phase} — "
+                    f"{completed:,} / {total:,} symbols processed"
+                )
+
             def rs_task():
 
                 try:
-                    from services.equity.indicator.rs_engine import run_rs_engine
+
+                    from services.equity.indicator.rs_engine import (
+                        run_rs_engine
+                    )
 
                     log(f"Starting RS computation for {rs_asset_type}")
 
-                    progress_placeholder.progress(
-                        0.0,
-                        text="Preparing RS update..."
-                    )
-
-                    def update_progress(
-                        timeframe,
-                        phase,
-                        completed,
-                        total
-                    ):
-
-                        progress = completed / total if total else 0.0
-
-                        progress_placeholder.progress(
-                            progress,
-                            text=f"Timeframe {timeframe} - {phase}: {completed}/{total}"
-                        )
-
                     run_rs_engine(
                         asset_type=rs_asset_type,
-                        progress_callback=update_progress,
+                        progress_callback=update_rs_progress,
                     )
 
                     st.session_state.yahoo_message = (
@@ -350,13 +510,16 @@ def operation_indicators(progress_placeholder):
                     )
 
                 except Exception as e:
+
                     st.session_state.yahoo_message = f"ERROR: {e}"
+                    raise
 
             action_button(
                 "Update Relative Strength",
                 rs_task,
                 transparent_overlay=True
             )
+
 
 
 # --------------------------------------------------------------------------
