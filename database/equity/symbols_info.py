@@ -2,18 +2,11 @@
 from psycopg2 import sql
 
 from config.logger import log
+from database.equity.symbols import SYMBOL_TABLES
 
 
 # =========================================================
 # SYMBOL INFO TABLE CONFIGURATION
-# =========================================================
-
-SYMBOL_INFO_TABLE = "yahoo_india_equity_symbols_info"
-SYMBOL_TABLE = "yahoo_india_equity_symbols"
-
-
-# =========================================================
-# COLUMN CONFIGURATION
 # =========================================================
 
 SYMBOL_INFO_COLUMNS = {
@@ -65,23 +58,32 @@ SYMBOL_INFO_COLUMNS = {
 
 
 # =========================================================
-# CREATE / UPDATE SYMBOL INFO TABLE
+# GET SYMBOL INFO TABLE NAME
 # =========================================================
 
-def create_symbol_info_table(cur):
+def get_symbol_info_table_name(symbol_table: str) -> str:
 
-    table_id = sql.Identifier(SYMBOL_INFO_TABLE)
-    symbol_table_id = sql.Identifier(SYMBOL_TABLE)
+    return f"{symbol_table}_info"
+
+
+# =========================================================
+# CREATE / UPDATE INDIVIDUAL SYMBOL INFO TABLE
+# =========================================================
+
+def create_symbol_info_table(cur, symbol_table: str):
+
+    info_table = get_symbol_info_table_name(symbol_table)
+
+    table_id = sql.Identifier(info_table)
+    symbol_table_id = sql.Identifier(symbol_table)
 
     constraint_id = sql.Identifier(
-        f"fk_{SYMBOL_INFO_TABLE}_symbol"
+        f"fk_{info_table}_symbol"
     )
 
     try:
 
-        log(
-            f"📦 Creating symbol info table: {SYMBOL_INFO_TABLE}"
-        )
+        log(f"📦 Creating symbol info table: {info_table}")
 
         # -------------------------------------------------
         # COLUMN DEFINITIONS
@@ -151,9 +153,7 @@ def create_symbol_info_table(cur):
                 CREATE INDEX IF NOT EXISTS {}
                 ON {} (industry);
             """).format(
-                sql.Identifier(
-                    f"idx_{SYMBOL_INFO_TABLE}_industry"
-                ),
+                sql.Identifier(f"idx_{info_table}_industry"),
                 table_id
             )
         )
@@ -167,20 +167,19 @@ def create_symbol_info_table(cur):
                 CREATE INDEX IF NOT EXISTS {}
                 ON {} (sector);
             """).format(
-                sql.Identifier(
-                    f"idx_{SYMBOL_INFO_TABLE}_sector"
-                ),
+                sql.Identifier(f"idx_{info_table}_sector"),
                 table_id
             )
         )
 
-        log(
-            f"✅ Symbol info table ready: {SYMBOL_INFO_TABLE}"
-        )
+        log(f"✅ Symbol info table ready: {info_table}")
 
     except Exception as e:
 
-        log(f"❌ Failed creating symbol info table: {e}")
+        log(
+            f"❌ Failed creating symbol info table "
+            f"{info_table}: {e}"
+        )
         raise
 
 
@@ -194,7 +193,14 @@ def create_symbol_info_tables(cur):
 
         log("========== SYMBOL INFO TABLE SETUP START ==========")
 
-        create_symbol_info_table(cur)
+        for symbol_table in SYMBOL_TABLES:
+
+            log(f"Processing symbol table: {symbol_table}")
+
+            create_symbol_info_table(
+                cur=cur,
+                symbol_table=symbol_table
+            )
 
         log("🚀 All symbol info tables created successfully")
 
