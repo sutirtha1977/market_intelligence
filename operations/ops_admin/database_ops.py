@@ -5,10 +5,9 @@ from config.logger import log, clear_log
 from core.ui_helpers import action_button, show_message
 from database.create_equity_database import create_equity_database
 # from database.create_fno_database import create_fno_database
-from services.equity.symbol_service import refresh_symbols
+from services.symbol.symbol_service import refresh_symbols, refresh_yahoo_symbol_info
 from services.equity.utility_service import upsert_nse_holidays
 from services.nse.nse_future_service import refresh_india_equity_futures
-from services.equity.symbol_service import refresh_yahoo_symbol_info
 
 # --------------------------------------------------------------------------
 st.session_state.setdefault("db_message", None)

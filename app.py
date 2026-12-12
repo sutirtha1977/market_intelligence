@@ -624,7 +624,7 @@ def render_sidebar_menu():
 
     menu_options = [
         "Home",
-        # "Global Trends",
+        "Equity Overview",
         # "INDIA Equity",
         # "USA Equity",
         "NSE Indices",
@@ -636,8 +636,8 @@ def render_sidebar_menu():
 
     icons = [
         "house-fill",
+        "bar-chart-fill",
         # "globe",
-        # "bar-chart-fill",
         # "currency-dollar",
         "graph-up-arrow",
         "clock-history",
@@ -648,7 +648,7 @@ def render_sidebar_menu():
 
     menu_map = {
         "Home": "home",
-        # "Global Trends": "global_overview",
+        "Equity Overview": "symbol_operations",
         # "INDIA Equity": "india_equity",
         # "USA Equity": "usa_equity",
         "NSE Indices": "nse_index_overview",
@@ -739,14 +739,14 @@ def render_content_box(menu):
         from operations.home_dashboard.home_view import handle_home_operations
         handle_home_operations()
 
-    # elif menu == "global_overview":
-    #     render_section_header(
-    #         "GLOBAL TRENDS",
-    #         "International market trends and correlations",
-    #         "globe"
-    #     )
-    #     from operations.global_dashboard.global_overview_ops import handle_dashboard_ops
-    #     handle_dashboard_ops()
+    elif menu == "symbol_operations":
+        render_section_header(
+            "Equity Overview",
+            "International market trends and correlations",
+            "globe"
+        )
+        from operations.ops_symbols.symbols_ops import handle_symbols_operations
+        handle_symbols_operations()
 
     # elif menu == "india_equity":
     #     render_section_header(
