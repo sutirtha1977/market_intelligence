@@ -5,7 +5,6 @@ import pandas as pd
 from config.db_config import ASSET_TABLE_CONFIG
 from database.connection import get_engine
 
-
 # --------------------------------------------------------------------------
 def data_engine(
     asset_type: str,

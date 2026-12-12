@@ -71,19 +71,49 @@ def data_logic(
                 {index_select},
 
                 p.date AS signal_date,
+                p.timeframe,
+                
+                p.high AS signal_week_high,
+                p.low AS signal_week_low,
+                p.open AS signal_week_open,
+                COALESCE(p.adj_close, p.close)
+                    AS signal_week_close,
+                p.volume,
+                p.delv_pct,
+                p.pct_price_change,
 
-                p.high AS daily_high,
-                p.low AS daily_low,
-                p.open AS daily_open,
-                p.adj_close AS daily_close,
-                p.volume AS daily_volume,
+                -- --------------------------------------------------
+                -- INDICATORS
+                -- --------------------------------------------------
 
-                i.sma_20 AS daily_sma_20,
+                i.ema_3,
+                i.ema_5,
+                i.ema_7,
+                i.ema_9,
+                i.ema_10,
+
+                i.sma_20,
+                i.sma_50,
+                i.sma_100,
+                i.sma_200,
+
+                i.sma_10_vol,
+                i.sma_20_vol,
 
                 i.rsi_3,
                 i.rsi_9,
+                i.rsi_14,
+                i.rsi_10_ema_21,
+
                 i.ema_rsi_9_3,
-                i.wma_rsi_9_21
+                i.ema_rsi_9_5,
+                i.wma_rsi_9_21,
+
+                i.rs,
+                i.rs_ma,
+                i.rs_slope,
+                i.rs_ma_rising,
+                i.rs_ma_falling
 
             FROM {price_table} p
 
