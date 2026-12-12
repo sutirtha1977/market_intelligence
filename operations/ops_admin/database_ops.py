@@ -8,6 +8,7 @@ from database.create_equity_database import create_equity_database
 from services.equity.symbol_service import refresh_symbols
 from services.equity.utility_service import upsert_nse_holidays
 from services.nse.nse_future_service import refresh_india_equity_futures
+from services.equity.symbol_service import refresh_yahoo_symbol_info
 
 # --------------------------------------------------------------------------
 st.session_state.setdefault("db_message", None)
@@ -37,11 +38,11 @@ CARD_STYLE = """
     border-left: 4px solid var(--accent, #2563EB);
     border-radius: 14px;
     box-shadow: 0 4px 14px rgba(15, 23, 42, .06);
-    transition: box-shadow .2s ease, transform .2s ease;
+    transition: box-shadow .2s ease;
 }
+
 [class*="st-key-card_"]:hover {
     box-shadow: 0 10px 26px rgba(15, 23, 42, .11);
-    transform: translateY(-1px);
 }
 
 /* ---------- card header ---------- */
@@ -172,7 +173,8 @@ def operation_create_database(options_slot):
             raise
     action_button(
         "Create Equity Database",
-        task
+        task,
+        transparent_overlay=True
     )
 
 # --------------------------------------------------------------------------
@@ -190,7 +192,8 @@ def operation_refresh_symbols():
 
     action_button(
         "Refresh Symbols",
-        task
+        task,
+        transparent_overlay=True
     )
 # --------------------------------------------------------------------------
 def operation_refresh_futures():
@@ -219,7 +222,8 @@ def operation_refresh_futures():
 
     action_button(
         "Refresh Futures",
-        task
+        task,
+        transparent_overlay=True
     )
 # --------------------------------------------------------------------------
 def operation_update_calendar():
@@ -232,7 +236,8 @@ def operation_update_calendar():
             st.session_state.db_message = f"ERROR {e}"
     action_button(
         "Update Exchange Calendar",
-        task
+        task,
+        transparent_overlay=True
     )
 
 # --------------------------------------------------------------------------
@@ -245,24 +250,26 @@ def operation_update_symbols_info():
 
             log("Starting Symbols Info refresh")
 
-            # TODO: Replace with actual symbols info refresh function.
-            log("Symbols Info refresh function is not implemented yet")
+            refresh_yahoo_symbol_info()
+
+            log("Symbols Info refresh completed successfully")
 
             st.session_state.db_message = (
-                "Symbols Info update function is pending implementation."
+                "Symbols Info updated successfully."
             )
 
         except Exception as e:
 
             log(f"Symbols Info refresh failed: {e}", level="error")
 
-            st.session_state.db_message = f"ERROR {e}"
+            st.session_state.db_message = f"ERROR: {e}"
 
             raise
 
     action_button(
         "Update Symbols Info",
-        task
+        task,
+        transparent_overlay=True
     )
 
 # --------------------------------------------------------------------------
