@@ -1,4 +1,6 @@
-#database/equity/scanner.py
+
+# database/equity/scanner.py
+
 from config.logger import log
 
 
@@ -18,22 +20,24 @@ def create_scanner_tables(cur):
             symbol_id INTEGER NOT NULL,
             signal_date DATE NOT NULL,
 
-            timeframe TEXT NOT NULL,
+            signal_timeframe TEXT NOT NULL,
 
-            signal_week_open REAL,
-            signal_week_high REAL,
-            signal_week_low REAL,
-            signal_week_close REAL,
+            signal_open REAL,
+            signal_high REAL,
+            signal_low REAL,
+            signal_close REAL,
 
-            pct_price_change REAL,
-            associated_index TEXT NOT NULL,
+            signal_pct_price_change REAL,
+
+            marketcap BIGINT,
+            sector TEXT,
 
             PRIMARY KEY (
                 asset_type,
                 scanner_type,
                 symbol_id,
                 signal_date,
-                timeframe
+                signal_timeframe
             )
         );
         """)
@@ -48,7 +52,7 @@ def create_scanner_tables(cur):
         ON scanner_signals (
             asset_type,
             scanner_type,
-            timeframe,
+            signal_timeframe,
             signal_date DESC
         );
         """)
@@ -62,7 +66,7 @@ def create_scanner_tables(cur):
         CREATE INDEX IF NOT EXISTS idx_ss_symbol
         ON scanner_signals (
             symbol_id,
-            timeframe,
+            signal_timeframe,
             signal_date DESC
         );
         """)

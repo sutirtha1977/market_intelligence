@@ -1,3 +1,4 @@
+
 # services/scanners/scanner_future_breakdown/future_breakdown_logic_engine.py
 
 import pandas as pd
@@ -11,20 +12,34 @@ def logic_engine(
     asset_type: str
 ) -> pd.DataFrame:
 
-    if df.empty:
+    if df is None or df.empty:
         return df
 
+    # ---------------------------------------------------------
+    # FUTURE BREAKDOWN CONDITIONS
+    # ---------------------------------------------------------
+
     base_filter = (
+
         (df["prev_rsi_9"] > df["prev_wma_rsi_9_21"]) &
-        (df["rsi_9"] < df["wma_rsi_9_21"]) &
-        (df["wma_rsi_9_21"] < df["prev_wma_rsi_9_21"]) &
-        (df["rs"] < 0)
+
+        (df["signal_rsi_9"] < df["signal_wma_rsi_9_21"]) &
+
+        (
+            df["signal_wma_rsi_9_21"] <
+            df["prev_wma_rsi_9_21"]
+        ) &
+
+        (df["signal_rs"] < 0)
     )
 
-    # only for India equity
-    if asset_type == "yahoo_india_equity":
-        base_filter = base_filter & (df["signal_week_close"] >= 100)
+    # ---------------------------------------------------------
+    # RETURN QUALIFIED SIGNALS
+    # ---------------------------------------------------------
 
-    signals = df[base_filter]
+    signals = df.loc[base_filter].copy()
 
     return signals
+
+
+# --------------------------------------------------------------------------

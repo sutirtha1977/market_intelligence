@@ -152,7 +152,6 @@ INDICATOR_COLUMNS = {
     # =====================================================
     # OBV SIGNAL LINES
     # =====================================================
-    "obv_ema_21": "DOUBLE PRECISION",
     "obv_sma_21": "DOUBLE PRECISION",
 }
 
@@ -209,7 +208,6 @@ INDICATOR_COLUMN_REMARKS = {
 
     "obv": "On Balance Volume. Cumulative volume-based momentum indicator.",
 
-    "obv_ema_21": "21-period Exponential Moving Average of OBV.",
     "obv_sma_21": "21-period Simple Moving Average of OBV.",
 }
 

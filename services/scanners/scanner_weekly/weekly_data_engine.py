@@ -1,3 +1,4 @@
+
 # services/scanners/scanner_weekly/weekly_data_engine.py
 
 import pandas as pd
@@ -5,7 +6,7 @@ import pandas as pd
 from config.db_config import ASSET_TABLE_CONFIG
 from database.connection import get_engine
 
-# --------------------------------------------------------------------------
+
 def data_engine(
     asset_type: str,
     start_date: str,
@@ -18,88 +19,77 @@ def data_engine(
     price_table = tables["price"]
     indicator_table = tables["indicator"]
 
+    info_table = f"{symbol_table}_info"
+
     engine = get_engine()
 
-    # ----------------------------------------------------------------------
-    # SQL QUERY
-    # ----------------------------------------------------------------------
-
     sql = f"""
-    WITH associated_indices AS (
-
-        SELECT
-            c.symbol_id,
-
-            STRING_AGG(
-                DISTINCT idx.name,
-                ', ' ORDER BY idx.name
-            ) AS associated_index
-
-        FROM nse_india_index_constituents c
-
-        JOIN nse_india_index_symbols idx
-            ON idx.symbol_id = c.index_id
-
-        GROUP BY c.symbol_id
-    ),
-
-    weekly_history AS (
+    WITH weekly_history AS (
 
         SELECT
             p.symbol_id,
             s.symbol,
-            ai.associated_index as associated_index,
+
+            -- --------------------------------------------------
+            -- COMPANY INFORMATION
+            -- --------------------------------------------------
+
+            si."marketCap" AS marketcap,
+            si.sector AS sector,
+
+            -- --------------------------------------------------
+            -- SIGNAL INFORMATION
+            -- --------------------------------------------------
 
             p.date AS signal_date,
-            p.timeframe,
+            p.timeframe AS signal_timeframe,
 
             -- --------------------------------------------------
             -- PRICE DATA
             -- --------------------------------------------------
 
-            p.open AS signal_week_open,
-            p.high AS signal_week_high,
-            p.low AS signal_week_low,
+            p.open AS signal_open,
+            p.high AS signal_high,
+            p.low AS signal_low,
 
             COALESCE(p.adj_close, p.close)
-                AS signal_week_close,
+                AS signal_close,
 
-            p.volume,
-            p.delv_pct,
-            p.pct_price_change,
+            p.volume AS signal_volume,
+            p.delv_pct AS signal_delv_pct,
+            p.pct_price_change AS signal_pct_price_change,
 
             -- --------------------------------------------------
             -- INDICATORS
             -- --------------------------------------------------
 
-            i.ema_3,
-            i.ema_5,
-            i.ema_7,
-            i.ema_9,
-            i.ema_10,
+            i.ema_3 AS signal_ema_3,
+            i.ema_5 AS signal_ema_5,
+            i.ema_7 AS signal_ema_7,
+            i.ema_9 AS signal_ema_9,
+            i.ema_10 AS signal_ema_10,
 
-            i.sma_20,
-            i.sma_50,
-            i.sma_100,
-            i.sma_200,
+            i.sma_20 AS signal_sma_20,
+            i.sma_50 AS signal_sma_50,
+            i.sma_100 AS signal_sma_100,
+            i.sma_200 AS signal_sma_200,
 
-            i.sma_10_vol,
-            i.sma_20_vol,
+            i.sma_10_vol AS signal_sma_10_vol,
+            i.sma_20_vol AS signal_sma_20_vol,
 
-            i.rsi_3,
-            i.rsi_9,
-            i.rsi_14,
-            i.rsi_10_ema_21,
+            i.rsi_3 AS signal_rsi_3,
+            i.rsi_9 AS signal_rsi_9,
+            i.rsi_14 AS signal_rsi_14,
+            i.rsi_10_ema_21 AS signal_rsi_10_ema_21,
 
-            i.ema_rsi_9_3,
-            i.ema_rsi_9_5,
-            i.wma_rsi_9_21,
+            i.ema_rsi_9_3 AS signal_ema_rsi_9_3,
+            i.wma_rsi_9_21 AS signal_wma_rsi_9_21,
 
-            i.rs,
-            i.rs_ma,
-            i.rs_slope,
-            i.rs_ma_rising,
-            i.rs_ma_falling
+            i.rs AS signal_rs,
+            i.rs_ma AS signal_rs_ma,
+            i.rs_slope AS signal_rs_slope,
+            i.rs_ma_rising AS signal_rs_ma_rising,
+            i.rs_ma_falling AS signal_rs_ma_falling
 
         FROM {price_table} p
 
@@ -111,8 +101,8 @@ def data_engine(
         JOIN {symbol_table} s
             ON s.symbol_id = p.symbol_id
 
-        LEFT JOIN associated_indices ai
-            ON ai.symbol_id = p.symbol_id
+        LEFT JOIN {info_table} si
+            ON si.symbol_id = s.symbol_id
 
         WHERE p.timeframe = '1wk'
           AND p.date BETWEEN %(start)s AND %(end)s
@@ -131,7 +121,7 @@ def data_engine(
             -- PREVIOUS WEEK CLOSE
             -- --------------------------------------------------
 
-            LAG(wh.signal_week_close, 1)
+            LAG(wh.signal_close, 1)
                 OVER (
                     PARTITION BY wh.symbol_id
                     ORDER BY wh.signal_date
@@ -141,17 +131,18 @@ def data_engine(
             -- 2-WEEK SMA REFERENCE
             -- --------------------------------------------------
 
-            LAG(wh.sma_20, 2)
+            LAG(wh.signal_sma_20, 2)
                 OVER (
                     PARTITION BY wh.symbol_id
                     ORDER BY wh.signal_date
                 ) AS sma_20_2w_ago,
 
             -- --------------------------------------------------
-            -- ROLLING 4-WEEK LOW (EXCLUDING CURRENT WEEK)
+            -- ROLLING 4-WEEK LOW
+            -- EXCLUDING CURRENT WEEK
             -- --------------------------------------------------
 
-            MIN(wh.signal_week_low)
+            MIN(wh.signal_low)
                 OVER (
                     PARTITION BY wh.symbol_id
                     ORDER BY wh.signal_date
@@ -167,10 +158,6 @@ def data_engine(
     ORDER BY signal_date, symbol;
     """
 
-    # ----------------------------------------------------------------------
-    # EXECUTE QUERY
-    # ----------------------------------------------------------------------
-
     df = pd.read_sql(
         sql,
         engine,
@@ -179,10 +166,6 @@ def data_engine(
             "end": end_date
         }
     )
-
-    # ----------------------------------------------------------------------
-    # SAFETY GUARD
-    # ----------------------------------------------------------------------
 
     if df is None or df.empty:
         return pd.DataFrame()

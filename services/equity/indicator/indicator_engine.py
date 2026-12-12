@@ -462,9 +462,20 @@ def calculate_indicators(
     # 18. OBV
     # ==================================================
 
-    out["obv"] = talib.OBV(
+    obv = talib.OBV(
         price,
         volume
+    )
+
+    out["obv"] = obv
+
+    # --------------------------------------------------
+    # OBV SIGNAL LINE - SMA 21
+    # --------------------------------------------------
+
+    out["obv_sma_21"] = talib.SMA(
+        obv,
+        timeperiod=21
     )
 
     # ==================================================
@@ -635,7 +646,8 @@ def refresh_indicators(
                     "mfi_14",
                     "atr_14",
                     "atr_20",
-                    "obv"
+                    "obv",
+                    "obv_sma_21"
                 ]
 
                 insert_sql = build_upsert_sql(

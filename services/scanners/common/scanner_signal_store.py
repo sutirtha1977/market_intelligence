@@ -1,4 +1,6 @@
 
+# services/scanners/common/scanner_signal_engine.py
+
 import traceback
 
 import pandas as pd
@@ -32,16 +34,21 @@ def save_scanner_signals(
         )
         return 0
 
+    # --------------------------------------------------
+    # REQUIRED COLUMNS
+    # --------------------------------------------------
+
     required_columns = [
         "symbol_id",
         "signal_date",
-        "timeframe",
-        "signal_week_open",
-        "signal_week_high",
-        "signal_week_low",
-        "signal_week_close",
-        "pct_price_change",
-        "associated_index"
+        "signal_timeframe",
+        "signal_open",
+        "signal_high",
+        "signal_low",
+        "signal_close",
+        "signal_pct_price_change",
+        "marketcap",
+        "sector"
     ]
 
     missing_columns = [
@@ -58,7 +65,7 @@ def save_scanner_signals(
     try:
 
         # --------------------------------------------------
-        # Prepare DataFrame
+        # PREPARE DATAFRAME
         # --------------------------------------------------
 
         signals = df[required_columns].copy()
@@ -74,11 +81,12 @@ def save_scanner_signals(
         )
 
         numeric_columns = [
-            "signal_week_open",
-            "signal_week_high",
-            "signal_week_low",
-            "signal_week_close",
-            "pct_price_change"
+            "signal_open",
+            "signal_high",
+            "signal_low",
+            "signal_close",
+            "signal_pct_price_change",
+            "marketcap"
         ]
 
         for column in numeric_columns:
@@ -88,40 +96,41 @@ def save_scanner_signals(
             )
 
         # --------------------------------------------------
-        # Validate required fields
+        # VALIDATE REQUIRED FIELDS
         # --------------------------------------------------
 
         signals.dropna(
             subset=[
                 "symbol_id",
                 "signal_date",
-                "timeframe"
+                "signal_timeframe"
             ],
             inplace=True
         )
 
-        signals["symbol_id"] = signals["symbol_id"].astype(int)
-
-        signals["timeframe"] = (
-            signals["timeframe"].astype(str)
+        signals["symbol_id"] = (
+            signals["symbol_id"].astype(int)
         )
 
-        # associated_index is NOT NULL in database.
-        signals["associated_index"] = (
-            signals["associated_index"]
+        signals["signal_timeframe"] = (
+            signals["signal_timeframe"].astype(str)
+        )
+
+        signals["sector"] = (
+            signals["sector"]
             .fillna("")
             .astype(str)
         )
 
         # --------------------------------------------------
-        # Remove duplicate primary keys
+        # REMOVE DUPLICATE PRIMARY KEYS
         # --------------------------------------------------
 
         signals.drop_duplicates(
             subset=[
                 "symbol_id",
                 "signal_date",
-                "timeframe"
+                "signal_timeframe"
             ],
             keep="last",
             inplace=True
@@ -135,7 +144,7 @@ def save_scanner_signals(
             return 0
 
         # --------------------------------------------------
-        # Convert NaN / NaT to PostgreSQL NULL
+        # CONVERT NaN / NaT TO POSTGRESQL NULL
         # --------------------------------------------------
 
         def clean_value(value):
@@ -152,13 +161,14 @@ def save_scanner_signals(
                 scanner_type,
                 int(row.symbol_id),
                 row.signal_date,
-                row.timeframe,
-                clean_value(row.signal_week_open),
-                clean_value(row.signal_week_high),
-                clean_value(row.signal_week_low),
-                clean_value(row.signal_week_close),
-                clean_value(row.pct_price_change),
-                row.associated_index
+                row.signal_timeframe,
+                clean_value(row.signal_open),
+                clean_value(row.signal_high),
+                clean_value(row.signal_low),
+                clean_value(row.signal_close),
+                clean_value(row.signal_pct_price_change),
+                clean_value(row.marketcap),
+                row.sector
             ))
 
         # --------------------------------------------------
@@ -171,13 +181,14 @@ def save_scanner_signals(
                 scanner_type,
                 symbol_id,
                 signal_date,
-                timeframe,
-                signal_week_open,
-                signal_week_high,
-                signal_week_low,
-                signal_week_close,
-                pct_price_change,
-                associated_index
+                signal_timeframe,
+                signal_open,
+                signal_high,
+                signal_low,
+                signal_close,
+                signal_pct_price_change,
+                marketcap,
+                sector
             )
             VALUES %s
 
@@ -186,17 +197,19 @@ def save_scanner_signals(
                 scanner_type,
                 symbol_id,
                 signal_date,
-                timeframe
+                signal_timeframe
             )
 
             DO UPDATE SET
 
-                signal_week_open = EXCLUDED.signal_week_open,
-                signal_week_high = EXCLUDED.signal_week_high,
-                signal_week_low = EXCLUDED.signal_week_low,
-                signal_week_close = EXCLUDED.signal_week_close,
-                pct_price_change = EXCLUDED.pct_price_change,
-                associated_index = EXCLUDED.associated_index
+                signal_open = EXCLUDED.signal_open,
+                signal_high = EXCLUDED.signal_high,
+                signal_low = EXCLUDED.signal_low,
+                signal_close = EXCLUDED.signal_close,
+                signal_pct_price_change =
+                    EXCLUDED.signal_pct_price_change,
+                marketcap = EXCLUDED.marketcap,
+                sector = EXCLUDED.sector
         """
 
         with get_db_connection_cm() as conn:

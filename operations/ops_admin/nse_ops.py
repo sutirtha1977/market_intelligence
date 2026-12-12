@@ -1,10 +1,5 @@
 # operations/ops_admin/nse_ops.py
 
-#
-# Option B: pipeline board.
-# Every daily step is visible at once with its own status, and the whole
-# routine can be run in order with a single button.
-
 from __future__ import annotations
 
 import time
@@ -89,6 +84,7 @@ STYLE = """
 }
 
 /* ---------- operation rows ---------- */
+
 [class*="st-key-row_"] {
     padding: .7rem 1rem;
     margin-bottom: .5rem;
@@ -97,14 +93,22 @@ STYLE = """
     border-left: 4px solid #CBD5E1;
     border-radius: 14px;
     box-shadow: 0 3px 10px rgba(15, 23, 42, .05);
-    transition: box-shadow .2s ease, transform .2s ease;
+    transition: box-shadow .2s ease;
 }
+
 [class*="st-key-row_"]:hover {
     box-shadow: 0 8px 20px rgba(15, 23, 42, .10);
-    transform: translateY(-1px);
 }
-[class*="st-key-row_done_"]   { border-left-color: var(--ok); }
-[class*="st-key-row_failed_"] { border-left-color: var(--bad); background: #FFFBFB; }
+
+/* Status colours */
+.st-key-row_done {
+    border-left-color: var(--ok);
+}
+
+.st-key-row_failed {
+    border-left-color: var(--bad);
+    background: #FFFBFB;
+}
 
 .row-title { font-size: 1.05rem; font-weight: 700; color: var(--ink); line-height: 1.25; }
 .row-desc  { font-size: .9rem; color: var(--muted); margin-top: 2px; }

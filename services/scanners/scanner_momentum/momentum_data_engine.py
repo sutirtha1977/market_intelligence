@@ -20,6 +20,8 @@ def data_engine(
     price_table = tables["price"]
     indicator_table = tables["indicator"]
 
+    info_table = f"{symbol_table}_info"
+
     engine = get_engine()
 
     # ---------------------------------------------------------
@@ -29,170 +31,152 @@ def data_engine(
     price_filter = ""
 
     if asset_type == "yahoo_india_equity":
-        price_filter = "AND COALESCE(p.adj_close, p.close) >= 100"
-
-    # ---------------------------------------------------------
-    # DYNAMIC INDEX MAPPING
-    # ---------------------------------------------------------
-
-    index_mapping_cte = ""
-
-    index_mapping_join = ""
-
-    if asset_type == "yahoo_india_equity":
-
-        index_mapping_cte = """
-        associated_indices AS (
-
-            SELECT
-                c.symbol_id,
-
-                STRING_AGG(
-                    DISTINCT idx.name,
-                    ', ' ORDER BY idx.name
-                ) AS associated_index
-
-            FROM nse_india_index_constituents c
-
-            JOIN nse_india_index_symbols idx
-                ON idx.symbol_id = c.index_id
-
-            GROUP BY c.symbol_id
-        ),
-        """
-
-        index_mapping_join = """
-        LEFT JOIN associated_indices ai
-            ON ai.symbol_id = p.symbol_id
-        """
-
-    else:
-
-        index_mapping_cte = """
-        associated_indices AS (
-            SELECT
-                NULL::INTEGER AS symbol_id,
-                NULL::TEXT AS associated_index
-        ),
-        """
-
-        index_mapping_join = """
-        LEFT JOIN associated_indices ai
-            ON ai.symbol_id = p.symbol_id
+        price_filter = """
+            AND COALESCE(p.adj_close, p.close) >= 100
         """
 
     # ---------------------------------------------------------
-    # DAILY SMA 20 CROSSOVER QUERY
+    # OPTIMIZED WEEKLY SMA 20 CROSSOVER QUERY
     # ---------------------------------------------------------
 
     query = f"""
-    WITH
-    {index_mapping_cte}
+    SELECT
+        p.symbol_id,
+        s.symbol,
 
-    base AS (
+        -- ---------------------------------------------
+        -- COMPANY INFORMATION
+        -- ---------------------------------------------
+
+        si."marketCap" AS marketcap,
+        si.sector AS sector,
+
+        -- ---------------------------------------------
+        -- SIGNAL INFORMATION
+        -- ---------------------------------------------
+
+        p.date AS signal_date,
+        p.timeframe AS signal_timeframe,
+
+        -- ---------------------------------------------
+        -- PRICE DATA
+        -- ---------------------------------------------
+
+        p.open AS signal_open,
+        p.high AS signal_high,
+        p.low AS signal_low,
+
+        COALESCE(p.adj_close, p.close)
+            AS signal_close,
+
+        p.volume AS signal_volume,
+        p.delv_pct AS signal_delv_pct,
+        p.pct_price_change AS signal_pct_price_change,
+
+        -- ---------------------------------------------
+        -- INDICATORS
+        -- ---------------------------------------------
+
+        d.ema_3 AS signal_ema_3,
+        d.ema_5 AS signal_ema_5,
+        d.ema_7 AS signal_ema_7,
+        d.ema_9 AS signal_ema_9,
+        d.ema_10 AS signal_ema_10,
+
+        d.sma_20 AS signal_sma_20,
+        d.sma_50 AS signal_sma_50,
+        d.sma_100 AS signal_sma_100,
+        d.sma_200 AS signal_sma_200,
+
+        d.sma_10_vol AS signal_sma_10_vol,
+        d.sma_20_vol AS signal_sma_20_vol,
+
+        d.rsi_3 AS signal_rsi_3,
+        d.rsi_9 AS signal_rsi_9,
+        d.rsi_14 AS signal_rsi_14,
+        d.rsi_10_ema_21 AS signal_rsi_10_ema_21,
+
+        d.ema_rsi_9_3 AS signal_ema_rsi_9_3,
+        d.ema_rsi_9_5 AS signal_ema_rsi_9_5,
+        d.wma_rsi_9_21 AS signal_wma_rsi_9_21,
+
+        d.rs AS signal_rs,
+        d.rs_ma AS signal_rs_ma,
+        d.rs_slope AS signal_rs_slope,
+        d.rs_ma_rising AS signal_rs_ma_rising,
+        d.rs_ma_falling AS signal_rs_ma_falling,
+
+        -- ---------------------------------------------
+        -- PREVIOUS WEEK VALUES
+        -- ---------------------------------------------
+
+        prev.previous_close,
+        prev.previous_sma_20
+
+    FROM {price_table} p
+
+    JOIN {indicator_table} d
+        ON d.symbol_id = p.symbol_id
+       AND d.date = p.date
+       AND d.timeframe = '1wk'
+
+    JOIN {symbol_table} s
+        ON s.symbol_id = p.symbol_id
+
+    LEFT JOIN {info_table} si
+        ON si.symbol_id = s.symbol_id
+
+    -- ---------------------------------------------
+    -- FETCH IMMEDIATELY PREVIOUS WEEK
+    -- ---------------------------------------------
+
+    LEFT JOIN LATERAL (
 
         SELECT
-            p.symbol_id,
-            s.symbol,
-            ai.associated_index as associated_index,
+            COALESCE(pp.adj_close, pp.close)
+                AS previous_close,
 
-            p.date AS signal_date,
-            p.timeframe,
+            pd.sma_20 AS previous_sma_20
 
-            -- ---------------------------------------------
-            -- PRICE DATA
-            -- ---------------------------------------------
+        FROM {price_table} pp
 
-            p.open AS signal_week_open,
-            p.high AS signal_week_high,
-            p.low  AS signal_week_low,
+        JOIN {indicator_table} pd
+            ON pd.symbol_id = pp.symbol_id
+           AND pd.date = pp.date
+           AND pd.timeframe = '1wk'
 
-            COALESCE(p.adj_close, p.close)
-                AS signal_week_close,
+        WHERE pp.symbol_id = p.symbol_id
+          AND pp.timeframe = '1wk'
+          AND pp.date < p.date
 
-            p.volume,
-            p.delv_pct,
-            p.pct_price_change,
+        ORDER BY pp.date DESC
 
-            -- ---------------------------------------------
-            -- INDICATORS
-            -- ---------------------------------------------
+        LIMIT 1
 
-            d.ema_3,
-            d.ema_5,
-            d.ema_7,
-            d.ema_9,
-            d.ema_10,
+    ) prev ON TRUE
 
-            d.sma_20,
-            d.sma_50,
-            d.sma_100,
-            d.sma_200,
+    -- ---------------------------------------------
+    -- CURRENT WEEK FILTERS
+    -- ---------------------------------------------
 
-            d.sma_10_vol,
-            d.sma_20_vol,
+    WHERE p.timeframe = '1wk'
 
-            d.rsi_3,
-            d.rsi_9,
-            d.rsi_14,
-            d.rsi_10_ema_21,
+      AND p.date BETWEEN %(start)s AND %(end)s
 
-            d.ema_rsi_9_3,
-            d.ema_rsi_9_5,
-            d.wma_rsi_9_21,
+      {price_filter}
 
-            d.rs,
-            d.rs_ma,
-            d.rs_slope,
-            d.rs_ma_rising,
-            d.rs_ma_falling,
+      -- PREVIOUS WEEK VALUES
+      AND prev.previous_close IS NOT NULL
+      AND prev.previous_sma_20 IS NOT NULL
 
-            -- ---------------------------------------------
-            -- PREVIOUS DAY VALUES
-            -- ---------------------------------------------
+      -- PREVIOUS WEEK CLOSE <= PREVIOUS WEEK SMA 20
+      AND prev.previous_close <= prev.previous_sma_20
 
-            LAG(COALESCE(p.adj_close, p.close)) OVER (
-                PARTITION BY p.symbol_id
-                ORDER BY p.date
-            ) AS previous_close,
+      -- CURRENT WEEK CLOSE > CURRENT WEEK SMA 20
+      AND COALESCE(p.adj_close, p.close) > d.sma_20
 
-            LAG(d.sma_20) OVER (
-                PARTITION BY p.symbol_id
-                ORDER BY p.date
-            ) AS previous_sma_20
+    ORDER BY p.date DESC, s.symbol;
 
-        FROM {price_table} p
-
-        JOIN {indicator_table} d
-            ON d.symbol_id = p.symbol_id
-           AND d.date = p.date
-           AND d.timeframe = '1wk'
-
-        JOIN {symbol_table} s
-            ON s.symbol_id = p.symbol_id
-
-        {index_mapping_join}
-
-        WHERE p.timeframe = '1wk'
-          AND p.date BETWEEN %(start)s AND %(end)s
-          {price_filter}
-    )
-
-    SELECT *
-
-    FROM base
-
-    WHERE
-        previous_close IS NOT NULL
-        AND previous_sma_20 IS NOT NULL
-
-        -- PREVIOUS CLOSE BELOW OR EQUAL TO SMA 20
-        AND previous_close <= previous_sma_20
-
-        -- CURRENT CLOSE ABOVE SMA 20
-        AND signal_week_close > sma_20
-
-    ORDER BY signal_date DESC;
     """
 
     # ---------------------------------------------------------

@@ -1,33 +1,78 @@
+
 # services/scanners/scanner_momentum/momentum_logic_engine.py
 
 import pandas as pd
+
 
 # --------------------------------------------------------------------------
 def logic_engine(
     df: pd.DataFrame,
     asset_type: str
 ) -> pd.DataFrame:
-    
-    if df.empty:
+
+    if df is None or df.empty:
         return df
-    
-    base_filter = (
-        (df["rsi_3"] > df["rsi_9"]) &
-        (df["rsi_9"] / df["ema_rsi_9_3"] < 1.2) &
-        (df["ema_rsi_9_3"] > df["wma_rsi_9_21"]) &
-        (df["wma_rsi_9_21"].between(30, 50)) &
-        (df["rsi_10_ema_21"] < 90) &
-        (df["rs"] > 0) &
-        (df["rs"] > df["rs_ma"]) &
-        (df["rs_ma_rising"] == True)
+
+    # ---------------------------------------------------------
+    # RSI RATIO
+    # ---------------------------------------------------------
+
+    ema_rsi = df["signal_ema_rsi_9_3"]
+
+    rsi_ratio = (
+        df["signal_rsi_9"] /
+        ema_rsi.where(ema_rsi != 0)
     )
 
-    # only for India equity
-    if asset_type == "yahoo_india_equity":
-        base_filter = base_filter & (df["signal_week_close"] >= 100)
+    # ---------------------------------------------------------
+    # MOMENTUM + RELATIVE STRENGTH FILTER
+    # ---------------------------------------------------------
 
-    signals = df[base_filter]
+    base_filter = (
+
+        # RSI MOMENTUM
+        (df["signal_rsi_3"] > df["signal_rsi_9"]) &
+
+        (
+            rsi_ratio < 1.2
+        ) &
+
+        (
+            df["signal_ema_rsi_9_3"] >
+            df["signal_wma_rsi_9_21"]
+        ) &
+
+        (
+            df["signal_wma_rsi_9_21"].between(30, 50)
+        ) &
+
+        # RSI TREND FILTER
+        (df["signal_rsi_10_ema_21"] < 90) &
+
+        # RELATIVE STRENGTH
+        (df["signal_rs"] > 0) &
+
+        (df["signal_rs"] > df["signal_rs_ma"]) &
+
+        (df["signal_rs_ma_rising"] == True)
+    )
+
+    # ---------------------------------------------------------
+    # INDIA EQUITY PRICE FILTER
+    # ---------------------------------------------------------
+
+    if asset_type == "yahoo_india_equity":
+        base_filter &= (
+            df["signal_close"] >= 100
+        )
+
+    # ---------------------------------------------------------
+    # RETURN QUALIFIED SIGNALS
+    # ---------------------------------------------------------
+
+    signals = df.loc[base_filter].copy()
 
     return signals
+
 
 # --------------------------------------------------------------------------
