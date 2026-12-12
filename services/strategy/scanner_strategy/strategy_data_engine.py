@@ -1,4 +1,3 @@
-# services/strategy/scanner_strategy/strategy_data_engine.py
 
 import pandas as pd
 
@@ -24,12 +23,17 @@ def data_logic(
     # OPTIONAL: INDIAN EQUITY INDEX ASSOCIATION
     # -----------------------------------------------------
 
-    index_select = ""
+    index_select = """
+        NULL::TEXT AS associated_indices
+    """
+
     index_join = ""
 
     if asset_type == "yahoo_india_equity":
 
-        index_select = ", idx.associated_indices"
+        index_select = """
+            idx.associated_indices AS associated_indices
+        """
 
         index_join = """
             LEFT JOIN (
@@ -42,30 +46,35 @@ def data_logic(
                         ),
                         ', '
                     ) AS associated_indices
+
                 FROM nse_india_index_constituents c
+
                 JOIN nse_india_index_symbols ins
                     ON ins.symbol_id = c.index_id
+
                 GROUP BY c.symbol_id
             ) idx
                 ON idx.symbol_id = s.symbol_id
         """
 
     # -----------------------------------------------------
-    # DAILY DATA RETRIEVAL
+    # WEEKLY DATA RETRIEVAL
     # -----------------------------------------------------
 
     query = f"""
-        WITH daily_data AS (
+        WITH weekly_data AS (
 
             SELECT
                 p.symbol_id,
-                s.symbol
+                s.symbol,
+
                 {index_select},
 
                 p.date AS signal_date,
 
                 p.high AS daily_high,
                 p.low AS daily_low,
+                p.open AS daily_open,
                 p.adj_close AS daily_close,
                 p.volume AS daily_volume,
 
@@ -74,29 +83,60 @@ def data_logic(
                 i.rsi_3,
                 i.rsi_9,
                 i.ema_rsi_9_3,
-                i.wma_rsi_9_21,
-                i.rsi_10_ema_21,
-                i.rs
+                i.wma_rsi_9_21
 
             FROM {price_table} p
 
             JOIN {indicator_table} i
                 ON i.symbol_id = p.symbol_id
                 AND i.date = p.date
-                AND i.timeframe = '1d'
+                AND i.timeframe = '1wk'
 
             JOIN {symbol_table} s
                 ON s.symbol_id = p.symbol_id
 
             {index_join}
 
-            WHERE p.timeframe = '1d'
+            WHERE p.timeframe = '1wk'
+
               AND p.date BETWEEN
-                  CAST(%(start)s AS DATE) - INTERVAL '30 days'
+                  CAST(%(start)s AS DATE) - INTERVAL '30 weeks'
                   AND CAST(%(end)s AS DATE)
         ),
 
-        daily_with_previous AS (
+        -- -------------------------------------------------
+        -- ROLLING 5-WEEK AND 10-WEEK LOW
+        -- -------------------------------------------------
+
+        weekly_with_rolling AS (
+
+            SELECT
+                d.*,
+
+                MIN(d.daily_low)
+                    OVER (
+                        PARTITION BY d.symbol_id
+                        ORDER BY d.signal_date
+                        ROWS BETWEEN 4 PRECEDING
+                        AND CURRENT ROW
+                    ) AS daily_min_low_5,
+
+                MIN(d.daily_low)
+                    OVER (
+                        PARTITION BY d.symbol_id
+                        ORDER BY d.signal_date
+                        ROWS BETWEEN 9 PRECEDING
+                        AND CURRENT ROW
+                    ) AS daily_min_low_10
+
+            FROM weekly_data d
+        ),
+
+        -- -------------------------------------------------
+        -- PREVIOUS WEEK VALUES
+        -- -------------------------------------------------
+
+        weekly_with_previous AS (
 
             SELECT
                 d.*,
@@ -113,11 +153,46 @@ def data_logic(
                         ORDER BY d.signal_date
                     ) AS daily_prev_sma_20
 
-            FROM daily_data d
+            FROM weekly_with_rolling d
+        ),
+
+        -- -------------------------------------------------
+        -- FINAL DATA
+        -- -------------------------------------------------
+
+        final_data AS (
+
+            SELECT
+                d.*,
+
+                d.daily_high AS signal_week_high,
+                d.daily_low AS signal_week_low,
+                d.daily_close AS signal_week_close,
+                d.daily_open AS signal_week_open,
+
+                CASE
+                    WHEN d.daily_open IS NOT NULL
+                         AND d.daily_open <> 0
+                    THEN
+                        (
+                            (
+                                d.daily_close -
+                                d.daily_open
+                            ) / d.daily_open
+                        ) * 100
+                    ELSE NULL
+                END AS pct_price_change
+
+            FROM weekly_with_previous d
         )
 
+        -- -------------------------------------------------
+        -- FINAL OUTPUT
+        -- -------------------------------------------------
+
         SELECT *
-        FROM daily_with_previous
+
+        FROM final_data
 
         WHERE signal_date BETWEEN
             CAST(%(start)s AS DATE)
@@ -137,5 +212,9 @@ def data_logic(
 
     if df.empty:
         return pd.DataFrame()
-
+    print("DATA ENGINE:", df.columns.tolist())
+    print("INDEX COLUMN:", "associated_indices" in df.columns)
     return df
+
+
+# -----------------------------------------------------
