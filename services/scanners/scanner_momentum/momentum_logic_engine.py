@@ -32,7 +32,6 @@ def logic_engine(
 
         # RSI MOMENTUM
         (df["signal_rsi_3"] > df["signal_rsi_9"]) &
-
         (
             rsi_ratio < 1.2
         ) &
