@@ -3,13 +3,17 @@
 
 import pandas as pd
 
+
 # --------------------------------------------------------------------------
 def display_engine(df: pd.DataFrame) -> pd.DataFrame:
 
     display_columns = [
         "ID",
         "Symbol",
-        "Date",
+        "Signal Date",
+        "Signal Timeframe",
+        "Sector",
+        "Market Cap (Cr)",
         "Signal High",
         "Signal Low",
         "Signal Close",
@@ -25,12 +29,19 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
     # --------------------------------------------------
     # ENSURE COMMON COLUMNS
     # --------------------------------------------------
+
     required_columns = [
+        "symbol_id",
+        "symbol",
+        "signal_date",
+        "signal_timeframe",
         "signal_high",
         "signal_low",
         "signal_close",
         "signal_open",
-        "signal_pct_price_change"
+        "signal_pct_price_change",
+        "marketcap",
+        "sector"
     ]
 
     for col in required_columns:
@@ -40,19 +51,34 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
     # --------------------------------------------------
     # DATE HANDLING
     # --------------------------------------------------
+
     df["signal_date"] = pd.to_datetime(
         df["signal_date"],
         errors="coerce"
     ).dt.strftime("%d-%b-%Y")
 
     # --------------------------------------------------
+    # MARKET CAP FORMATTING (₹ CRORES)
+    # --------------------------------------------------
+
+    df["marketcap"] = (
+        pd.to_numeric(df["marketcap"], errors="coerce")
+        .div(10_000_000)
+        .round(0)
+    )
+
+    # --------------------------------------------------
     # RENAME COLUMNS
     # --------------------------------------------------
+
     df.rename(
         columns={
             "symbol_id": "ID",
             "symbol": "Symbol",
-            "signal_date": "Date",
+            "signal_date": "Signal Date",
+            "signal_timeframe": "Signal Timeframe",
+            "sector": "Sector",
+            "marketcap": "Market Cap (Cr)",
             "signal_open": "Signal Open",
             "signal_high": "Signal High",
             "signal_low": "Signal Low",
@@ -65,9 +91,11 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
     # --------------------------------------------------
     # FINAL DISPLAY COLUMNS
     # --------------------------------------------------
+
     return (
         df[display_columns]
         .reset_index(drop=True)
     )
+
 
 # --------------------------------------------------------------------------
