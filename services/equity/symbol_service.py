@@ -131,6 +131,7 @@ def prepare_symbol_records(
 # TRUNCATE RELATED PRICE AND INDICATOR TABLES
 # =========================================================
 
+
 def truncate_symbol_dependencies(
     conn,
     symbol_table: str,
@@ -138,6 +139,7 @@ def truncate_symbol_dependencies(
 
     price_table = PRICE_TABLE_MAPPING.get(symbol_table)
     indicator_table = INDICATOR_TABLE_MAPPING.get(symbol_table)
+    info_table = f"{symbol_table}_info"
 
     if not price_table or not indicator_table:
         raise ValueError(
@@ -150,11 +152,12 @@ def truncate_symbol_dependencies(
         table_ids = sql.SQL(", ").join([
             sql.Identifier(price_table),
             sql.Identifier(indicator_table),
+            sql.Identifier(info_table),
         ])
 
         with conn.cursor() as cur:
 
-            # Truncate both dependent tables together.
+            # Truncate price, indicator and symbol info tables.
             cur.execute(
                 sql.SQL("TRUNCATE TABLE {}").format(table_ids)
             )
@@ -162,7 +165,8 @@ def truncate_symbol_dependencies(
         log(
             f"🗑️ Truncated dependent tables | "
             f"Price: {price_table} | "
-            f"Indicators: {indicator_table}"
+            f"Indicators: {indicator_table} | "
+            f"Info: {info_table}"
         )
 
     except Exception as e:
