@@ -1,4 +1,4 @@
-
+#database/equity/indicators.py
 from psycopg2 import sql
 from config.logger import log
 
@@ -148,6 +148,12 @@ INDICATOR_COLUMNS = {
     # =====================================================
 
     "obv": "DOUBLE PRECISION",
+    
+    # =====================================================
+    # OBV SIGNAL LINES
+    # =====================================================
+    "obv_ema_21": "DOUBLE PRECISION",
+    "obv_sma_21": "DOUBLE PRECISION",
 }
 
 
@@ -202,6 +208,9 @@ INDICATOR_COLUMN_REMARKS = {
     "atr_20": "Average True Range, 20-period. Measures price volatility.",
 
     "obv": "On Balance Volume. Cumulative volume-based momentum indicator.",
+
+    "obv_ema_21": "21-period Exponential Moving Average of OBV.",
+    "obv_sma_21": "21-period Simple Moving Average of OBV.",
 }
 
 

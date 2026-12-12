@@ -1,4 +1,4 @@
-
+#database/create_equity_database.py
 from config.logger import log
 
 from database.connection import (
