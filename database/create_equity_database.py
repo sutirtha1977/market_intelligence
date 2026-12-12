@@ -1,4 +1,3 @@
-# database/create_equity_database.py
 
 from config.logger import log
 
@@ -10,6 +9,7 @@ from database.connection import (
 from database.equity.drop_tables import drop_all_tables
 from database.equity.currency import create_currency_master
 from database.equity.symbols import create_symbol_tables
+from database.equity.symbols_info import create_symbol_info_tables
 from database.equity.price import create_price_tables
 from database.equity.indicators import create_indicator_tables
 from database.equity.nse_tables import create_index_tables
@@ -57,6 +57,14 @@ def create_equity_database(drop_existing=False):
         create_symbol_tables(cur)
 
         # -------------------------------------------------
+        # SYMBOL INFO TABLES
+        # -------------------------------------------------
+
+        log("========== CREATING SYMBOL INFO TABLES ==========")
+
+        create_symbol_info_tables(cur)
+
+        # -------------------------------------------------
         # PRICE TABLES
         # -------------------------------------------------
 
@@ -87,7 +95,7 @@ def create_equity_database(drop_existing=False):
         log("========== CREATING VIX TABLES ==========")
 
         create_vix_table(cur)
-        
+
         # -------------------------------------------------
         # SCANNER TABLES
         # -------------------------------------------------

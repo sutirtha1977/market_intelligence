@@ -29,7 +29,7 @@ TABLES_TO_DROP = [
     # SCANNER TABLES
     # -----------------------------------------------------
 
-    "scanner_signals_weekly",
+    # "scanner_signals_weekly",
     "scanner_signals",
 
     # -----------------------------------------------------
@@ -65,17 +65,6 @@ TABLES_TO_DROP = [
     "yahoo_forex_indicators",
 
     # -----------------------------------------------------
-    # SMC TABLES
-    # -----------------------------------------------------
-
-    "yahoo_india_equity_smc_structure",
-    "yahoo_india_equity_smc_swings",
-    "yahoo_india_equity_smc_order_blocks",
-    "yahoo_india_equity_smc_fvg",
-    "yahoo_india_equity_smc_equal_levels",
-    "yahoo_india_equity_smc_snapshot",
-
-    # -----------------------------------------------------
     # SYMBOL TABLES (PARENT TABLES)
     # -----------------------------------------------------
 
@@ -87,6 +76,11 @@ TABLES_TO_DROP = [
     "yahoo_commodity_symbols",
     "yahoo_crypto_symbols",
     "yahoo_forex_symbols",
+    
+    # -----------------------------------------------------
+    # SYMBOL INFO TABLE
+    # -----------------------------------------------------
+    "yahoo_india_equity_symbols_info",
 ]
 
 
