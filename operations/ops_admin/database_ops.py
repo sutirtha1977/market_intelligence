@@ -26,6 +26,7 @@ CARD_STYLE = """
 .st-key-card_symbols  { --accent: #0D9488; }   /* teal   */
 .st-key-card_futures  { --accent: #D97706; }   /* amber  */
 .st-key-card_calendar { --accent: #7C3AED; }   /* violet */
+.st-key-card_symbols_info { --accent: #0891B2; } /* cyan */
 
 /* ---------- card ---------- */
 [class*="st-key-card_"] {
@@ -235,6 +236,36 @@ def operation_update_calendar():
     )
 
 # --------------------------------------------------------------------------
+def operation_update_symbols_info():
+
+    def task():
+
+        try:
+            clear_log()
+
+            log("Starting Symbols Info refresh")
+
+            # TODO: Replace with actual symbols info refresh function.
+            log("Symbols Info refresh function is not implemented yet")
+
+            st.session_state.db_message = (
+                "Symbols Info update function is pending implementation."
+            )
+
+        except Exception as e:
+
+            log(f"Symbols Info refresh failed: {e}", level="error")
+
+            st.session_state.db_message = f"ERROR {e}"
+
+            raise
+
+    action_button(
+        "Update Symbols Info",
+        task
+    )
+
+# --------------------------------------------------------------------------
 def handle_database_operations():
     st.markdown(CARD_STYLE, unsafe_allow_html=True)
 
@@ -258,6 +289,9 @@ def handle_database_operations():
             operation_create_database(options_slot)
 
     section_label("Reference data")
+    # ---------------------------------------------------------
+    # SYMBOLS REFRESH
+    # ---------------------------------------------------------
     with st.container(key="card_symbols"):
         text_col, action_col = st.columns(CARD_COLUMNS, vertical_alignment="center")
         with text_col:
@@ -269,6 +303,29 @@ def handle_database_operations():
         with action_col:
             button_column_marker()
             operation_refresh_symbols()
+
+    # ---------------------------------------------------------
+    # SYMBOLS INFO
+    # ---------------------------------------------------------
+
+    with st.container(key="card_symbols_info"):
+
+        text_col, action_col = st.columns(
+            CARD_COLUMNS,
+            vertical_alignment="center"
+        )
+
+        with text_col:
+            card_header(
+                "Symbols Info",
+                "Update company fundamentals, industry, sector and financial information.",
+                icon="📊"
+            )
+
+        with action_col:
+            button_column_marker()
+            operation_update_symbols_info()
+
     # ---------------------------------------------------------
     # FUTURES
     # ---------------------------------------------------------
