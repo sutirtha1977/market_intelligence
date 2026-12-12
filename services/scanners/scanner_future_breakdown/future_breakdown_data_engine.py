@@ -70,28 +70,13 @@ def data_engine(
             -- ------------------------------------------
             -- INDICATORS
             -- ------------------------------------------
-
-            i.ema_3 AS signal_ema_3,
-            i.ema_5 AS signal_ema_5,
-            i.ema_7 AS signal_ema_7,
-            i.ema_9 AS signal_ema_9,
-            i.ema_10 AS signal_ema_10,
-
             i.sma_20 AS signal_sma_20,
-            i.sma_50 AS signal_sma_50,
-            i.sma_100 AS signal_sma_100,
-            i.sma_200 AS signal_sma_200,
-
-            i.sma_10_vol AS signal_sma_10_vol,
-            i.sma_20_vol AS signal_sma_20_vol,
 
             i.rsi_3 AS signal_rsi_3,
             i.rsi_9 AS signal_rsi_9,
-            i.rsi_14 AS signal_rsi_14,
             i.rsi_10_ema_21 AS signal_rsi_10_ema_21,
 
             i.ema_rsi_9_3 AS signal_ema_rsi_9_3,
-            i.ema_rsi_9_5 AS signal_ema_rsi_9_5,
             i.wma_rsi_9_21 AS signal_wma_rsi_9_21,
 
             i.rs AS signal_rs,

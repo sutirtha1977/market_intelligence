@@ -22,9 +22,7 @@ def logic_engine(
     base_filter = (
 
         (df["prev_rsi_9"] > df["prev_wma_rsi_9_21"]) &
-
         (df["signal_rsi_9"] < df["signal_wma_rsi_9_21"]) &
-
         (
             df["signal_wma_rsi_9_21"] <
             df["prev_wma_rsi_9_21"]
