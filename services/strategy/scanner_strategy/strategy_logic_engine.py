@@ -1,8 +1,11 @@
 
+# services/scanners/your_scanner/scanner_logic_engine.py
+
 import pandas as pd
 import numpy as np
 
 
+# --------------------------------------------------------------------------
 def scanner_logic(
     df: pd.DataFrame,
     asset_type: str
@@ -22,19 +25,19 @@ def scanner_logic(
         "symbol",
         "signal_date",
 
-        "daily_low",
-        "daily_min_low_5",
-        "daily_min_low_10",
+        "signal_low",
+        "signal_min_low_5w",
+        "signal_min_low_10w",
 
-        "daily_close",
-        "daily_sma_20",
-        "daily_prev_close",
-        "daily_prev_sma_20",
+        "signal_close",
+        "signal_sma_20",
+        "previous_close",
+        "previous_sma_20",
 
-        "rsi_3",
-        "rsi_9",
-        "ema_rsi_9_3",
-        "wma_rsi_9_21",
+        "signal_rsi_3",
+        "signal_rsi_9",
+        "signal_ema_rsi_9_3",
+        "signal_wma_rsi_9_21",
     ]
 
     missing = [
@@ -60,33 +63,33 @@ def scanner_logic(
 
     # -----------------------------------------------------
     # CONDITION 1:
-    # 5-DAY MINIMUM LOW = 10-DAY MINIMUM LOW
+    # 5-WEEK MINIMUM LOW = 10-WEEK MINIMUM LOW
     # -----------------------------------------------------
 
     condition_1 = np.isclose(
-        df["daily_min_low_5"],
-        df["daily_min_low_10"],
+        df["signal_min_low_5w"],
+        df["signal_min_low_10w"],
         rtol=1e-9,
         atol=1e-8
     )
 
     # -----------------------------------------------------
     # CONDITION 2:
-    # DAILY CLOSE > DAILY SMA 20
+    # CURRENT WEEK CLOSE > WEEKLY SMA 20
     # -----------------------------------------------------
 
     condition_2 = (
-        df["daily_close"] > df["daily_sma_20"]
+        df["signal_close"] > df["signal_sma_20"]
     )
 
     # -----------------------------------------------------
     # CONDITION 3:
-    # PREVIOUS CLOSE <= PREVIOUS SMA 20
+    # PREVIOUS WEEK CLOSE <= PREVIOUS WEEK SMA 20
     # -----------------------------------------------------
 
     condition_3 = (
-        df["daily_prev_close"] <=
-        df["daily_prev_sma_20"]
+        df["previous_close"] <=
+        df["previous_sma_20"]
     )
 
     # -----------------------------------------------------
@@ -95,7 +98,7 @@ def scanner_logic(
     # -----------------------------------------------------
 
     condition_4 = (
-        df["rsi_3"] > df["rsi_9"]
+        df["signal_rsi_3"] > df["signal_rsi_9"]
     )
 
     # -----------------------------------------------------
@@ -104,7 +107,8 @@ def scanner_logic(
     # -----------------------------------------------------
 
     condition_5 = (
-        df["rsi_9"] > df["ema_rsi_9_3"]
+        df["signal_rsi_9"] >
+        df["signal_ema_rsi_9_3"]
     )
 
     # -----------------------------------------------------
@@ -113,8 +117,8 @@ def scanner_logic(
     # -----------------------------------------------------
 
     condition_6 = (
-        df["ema_rsi_9_3"] >
-        df["wma_rsi_9_21"]
+        df["signal_ema_rsi_9_3"] >
+        df["signal_wma_rsi_9_21"]
     )
 
     # -----------------------------------------------------
@@ -123,7 +127,7 @@ def scanner_logic(
     # -----------------------------------------------------
 
     condition_7 = (
-        df["wma_rsi_9_21"] > 40
+        df["signal_wma_rsi_9_21"] > 40
     )
 
     # -----------------------------------------------------
@@ -144,8 +148,7 @@ def scanner_logic(
 
     if result.empty:
         return pd.DataFrame()
-    print("LOGIC ENGINE:", result.columns.tolist())
-    print("INDEX COLUMN:", "associated_indices" in result.columns)
+
     return (
         result
         .sort_values(
@@ -153,3 +156,6 @@ def scanner_logic(
         )
         .reset_index(drop=True)
     )
+
+
+# --------------------------------------------------------------------------
