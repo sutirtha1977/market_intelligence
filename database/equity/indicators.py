@@ -1,4 +1,4 @@
-#database/equity/indicators.py
+
 from psycopg2 import sql
 from config.logger import log
 
@@ -21,15 +21,12 @@ INDICATOR_TABLES = [
 
 # =========================================================
 # INDICATOR COLUMN DEFINITIONS
-#
-# Existing columns are preserved.
-# Only the requested new columns are added.
 # =========================================================
 
 INDICATOR_COLUMNS = {
 
     # -----------------------------------------------------
-    # EXISTING MOVING AVERAGES
+    # MOVING AVERAGES
     # -----------------------------------------------------
 
     "ema_3": "DOUBLE PRECISION DEFAULT 0",
@@ -43,11 +40,15 @@ INDICATOR_COLUMNS = {
     "sma_100": "DOUBLE PRECISION DEFAULT 0",
     "sma_200": "DOUBLE PRECISION DEFAULT 0",
 
+    # -----------------------------------------------------
+    # VOLUME MOVING AVERAGES
+    # -----------------------------------------------------
+
     "sma_10_vol": "DOUBLE PRECISION DEFAULT 0",
     "sma_20_vol": "DOUBLE PRECISION DEFAULT 0",
 
     # -----------------------------------------------------
-    # EXISTING RSI
+    # RSI INDICATORS
     # -----------------------------------------------------
 
     "rsi_3": "DOUBLE PRECISION DEFAULT 0",
@@ -60,14 +61,7 @@ INDICATOR_COLUMNS = {
     "wma_rsi_9_21": "DOUBLE PRECISION DEFAULT 0",
 
     # -----------------------------------------------------
-    # EXISTING MACD
-    # -----------------------------------------------------
-
-    "macd": "DOUBLE PRECISION DEFAULT 0",
-    "macd_signal": "DOUBLE PRECISION DEFAULT 0",
-
-    # -----------------------------------------------------
-    # EXISTING BOLLINGER BANDS
+    # BOLLINGER BANDS
     # -----------------------------------------------------
 
     "bb_upper": "DOUBLE PRECISION DEFAULT 0",
@@ -75,7 +69,7 @@ INDICATOR_COLUMNS = {
     "bb_lower": "DOUBLE PRECISION DEFAULT 0",
 
     # -----------------------------------------------------
-    # EXISTING RELATIVE STRENGTH
+    # RELATIVE STRENGTH
     # -----------------------------------------------------
 
     "rs": "DOUBLE PRECISION",
@@ -85,130 +79,138 @@ INDICATOR_COLUMNS = {
     "rs_ma_rising": "BOOLEAN",
     "rs_ma_falling": "BOOLEAN",
 
-    # =====================================================
-    # NEW: TREND INDICATORS
-    # =====================================================
+    # -----------------------------------------------------
+    # VOLATILITY / ATR
+    # -----------------------------------------------------
 
-    "adx_14": "DOUBLE PRECISION",
-    "adx_20": "DOUBLE PRECISION",
+    "atr_22": "DOUBLE PRECISION",
 
-    "plus_di_14": "DOUBLE PRECISION",
-    "minus_di_14": "DOUBLE PRECISION",
+    # -----------------------------------------------------
+    # CHANDELIER EXIT
+    # -----------------------------------------------------
 
-    "plus_dm_14": "DOUBLE PRECISION",
-    "minus_dm_14": "DOUBLE PRECISION",
+    "ce_long_stop": "DOUBLE PRECISION",
+    "ce_short_stop": "DOUBLE PRECISION",
 
-    "supertrend": "DOUBLE PRECISION",
-    "supertrend_direction": "SMALLINT",
+    "ce_direction": "SMALLINT",
+    "ce_buy_signal": "BOOLEAN DEFAULT FALSE",
+    "ce_sell_signal": "BOOLEAN DEFAULT FALSE",
 
-    # =====================================================
-    # NEW: MOMENTUM INDICATORS
-    # =====================================================
-
-    "roc_10": "DOUBLE PRECISION",
-    "roc_20": "DOUBLE PRECISION",
-    "rocp_10": "DOUBLE PRECISION",
-
-    "willr_14": "DOUBLE PRECISION",
-
-    "stoch_k": "DOUBLE PRECISION",
-    "stoch_d": "DOUBLE PRECISION",
-
-    "stochf_k": "DOUBLE PRECISION",
-    "stochf_d": "DOUBLE PRECISION",
-
-    "stochrsi_k": "DOUBLE PRECISION",
-    "stochrsi_d": "DOUBLE PRECISION",
-
-    "mfi_14": "DOUBLE PRECISION",
-
-    # =====================================================
-    # NEW: MACD VARIATIONS
-    # =====================================================
-
-    "macd_hist": "DOUBLE PRECISION",
-
-    "macd_ext": "DOUBLE PRECISION",
-    "macd_ext_signal": "DOUBLE PRECISION",
-    "macd_ext_hist": "DOUBLE PRECISION",
-
-    "macd_fix": "DOUBLE PRECISION",
-    "macd_fix_signal": "DOUBLE PRECISION",
-    "macd_fix_hist": "DOUBLE PRECISION",
-
-    # =====================================================
-    # NEW: VOLATILITY INDICATORS
-    # =====================================================
-
-    "atr_14": "DOUBLE PRECISION",
-    "atr_20": "DOUBLE PRECISION",
-
-    # =====================================================
-    # NEW: VOLUME INDICATORS
-    # =====================================================
+    # -----------------------------------------------------
+    # VOLUME INDICATORS
+    # -----------------------------------------------------
 
     "obv": "DOUBLE PRECISION",
-    
-    # =====================================================
-    # OBV SIGNAL LINES
-    # =====================================================
     "obv_sma_21": "DOUBLE PRECISION",
 }
 
 
 # =========================================================
 # COLUMN REMARKS
-#
-# PostgreSQL COMMENT ON COLUMN descriptions.
 # =========================================================
 
 INDICATOR_COLUMN_REMARKS = {
 
-    "adx_14": "Average Directional Index (14-period). Measures trend strength.",
-    "adx_20": "Average Directional Index (20-period). Measures trend strength.",
+    # -----------------------------------------------------
+    # MOVING AVERAGES
+    # -----------------------------------------------------
 
-    "plus_di_14": "Positive Directional Indicator (+DI), 14-period.",
-    "minus_di_14": "Negative Directional Indicator (-DI), 14-period.",
+    "ema_3": "3-period Exponential Moving Average of adjusted closing price.",
+    "ema_5": "5-period Exponential Moving Average of adjusted closing price.",
+    "ema_7": "7-period Exponential Moving Average of adjusted closing price.",
+    "ema_9": "9-period Exponential Moving Average of adjusted closing price.",
+    "ema_10": "10-period Exponential Moving Average of adjusted closing price.",
 
-    "plus_dm_14": "Positive Directional Movement (+DM), 14-period.",
-    "minus_dm_14": "Negative Directional Movement (-DM), 14-period.",
+    "sma_20": "20-period Simple Moving Average of adjusted closing price.",
+    "sma_50": "50-period Simple Moving Average of adjusted closing price.",
+    "sma_100": "100-period Simple Moving Average of adjusted closing price.",
+    "sma_200": "200-period Simple Moving Average of adjusted closing price.",
 
-    "supertrend": "Supertrend indicator line, calculated using ATR.",
-    "supertrend_direction": "Supertrend direction: 1 = bullish, -1 = bearish.",
+    # -----------------------------------------------------
+    # VOLUME MOVING AVERAGES
+    # -----------------------------------------------------
 
-    "roc_10": "Rate of Change (10-period), expressed as percentage.",
-    "roc_20": "Rate of Change (20-period), expressed as percentage.",
-    "rocp_10": "Rate of Change Percentage (10-period), expressed as decimal ratio.",
+    "sma_10_vol": "10-period Simple Moving Average of trading volume.",
+    "sma_20_vol": "20-period Simple Moving Average of trading volume.",
 
-    "willr_14": "Williams %R momentum oscillator, 14-period.",
+    # -----------------------------------------------------
+    # RSI INDICATORS
+    # -----------------------------------------------------
 
-    "stoch_k": "Slow Stochastic %K line.",
-    "stoch_d": "Slow Stochastic %D signal line.",
+    "rsi_3": "3-period Relative Strength Index calculated using adjusted closing price.",
+    "rsi_9": "9-period Relative Strength Index calculated using adjusted closing price.",
+    "rsi_14": "14-period Relative Strength Index calculated using adjusted closing price.",
 
-    "stochf_k": "Fast Stochastic %K line.",
-    "stochf_d": "Fast Stochastic %D signal line.",
+    "rsi_10_ema_21": (
+        "10-period Relative Strength Index calculated using "
+        "the 21-period EMA of adjusted closing price."
+    ),
 
-    "stochrsi_k": "Stochastic RSI %K line.",
-    "stochrsi_d": "Stochastic RSI %D signal line.",
+    "ema_rsi_9_3": "3-period Exponential Moving Average of RSI(9).",
+    "ema_rsi_9_5": "5-period Exponential Moving Average of RSI(9).",
+    "wma_rsi_9_21": "21-period Weighted Moving Average of RSI(9).",
 
-    "mfi_14": "Money Flow Index, 14-period. Volume-weighted momentum oscillator.",
+    # -----------------------------------------------------
+    # BOLLINGER BANDS
+    # -----------------------------------------------------
 
-    "macd_hist": "MACD histogram: MACD line minus MACD signal line.",
+    "bb_upper": "Upper Bollinger Band: 20-period SMA plus 2 standard deviations.",
+    "bb_middle": "Middle Bollinger Band: 20-period Simple Moving Average.",
+    "bb_lower": "Lower Bollinger Band: 20-period SMA minus 2 standard deviations.",
 
-    "macd_ext": "MACD Extended variant main line.",
-    "macd_ext_signal": "MACD Extended variant signal line.",
-    "macd_ext_hist": "MACD Extended variant histogram.",
+    # -----------------------------------------------------
+    # RELATIVE STRENGTH
+    # -----------------------------------------------------
 
-    "macd_fix": "MACD Fixed variant main line.",
-    "macd_fix_signal": "MACD Fixed variant signal line.",
-    "macd_fix_hist": "MACD Fixed variant histogram.",
+    "rs": "Relative Strength ratio against the associated benchmark index.",
+    "rs_ma": "Moving Average of the Relative Strength ratio.",
+    "rs_slope": "Slope of the Relative Strength moving average.",
 
-    "atr_14": "Average True Range, 14-period. Measures price volatility.",
-    "atr_20": "Average True Range, 20-period. Measures price volatility.",
+    "rs_ma_rising": "TRUE when the Relative Strength moving average is rising.",
+    "rs_ma_falling": "TRUE when the Relative Strength moving average is falling.",
 
-    "obv": "On Balance Volume. Cumulative volume-based momentum indicator.",
+    # -----------------------------------------------------
+    # VOLATILITY / ATR
+    # -----------------------------------------------------
 
-    "obv_sma_21": "21-period Simple Moving Average of OBV.",
+    "atr_22": "22-period Average True Range, measuring market volatility.",
+
+    # -----------------------------------------------------
+    # CHANDELIER EXIT
+    # -----------------------------------------------------
+
+    "ce_long_stop": (
+        "Chandelier Exit Long Stop: Highest High over 22 periods "
+        "minus 3 times ATR(22)."
+    ),
+
+    "ce_short_stop": (
+        "Chandelier Exit Short Stop: Lowest Low over 22 periods "
+        "plus 3 times ATR(22)."
+    ),
+
+    "ce_direction": (
+        "Chandelier Exit direction: 1 = bullish, -1 = bearish. "
+        "Calculated using previous candle's trailing stops."
+    ),
+
+    "ce_buy_signal": (
+        "Chandelier Exit Buy signal: TRUE when direction changes "
+        "from bearish (-1) to bullish (1)."
+    ),
+
+    "ce_sell_signal": (
+        "Chandelier Exit Sell signal: TRUE when direction changes "
+        "from bullish (1) to bearish (-1)."
+    ),
+
+    # -----------------------------------------------------
+    # VOLUME INDICATORS
+    # -----------------------------------------------------
+
+    "obv": "On Balance Volume calculated from closing price and trading volume.",
+
+    "obv_sma_21": "21-period Simple Moving Average of On Balance Volume.",
 }
 
 
@@ -279,22 +281,26 @@ def create_indicator_table(cur, prefix, symbol_table):
     )
 
     # -----------------------------------------------------
-    # ENSURE EXISTING DEFAULT VALUES
+    # ENSURE COLUMN DEFAULT VALUES
     # -----------------------------------------------------
 
-    default_columns = [
-        column
-        for column, definition in INDICATOR_COLUMNS.items()
-        if "DEFAULT 0" in definition
-    ]
+    default_columns = {}
+
+    for column, definition in INDICATOR_COLUMNS.items():
+
+        parts = definition.split("DEFAULT", 1)
+
+        if len(parts) == 2:
+            default_columns[column] = parts[1].strip()
 
     if default_columns:
 
         alter_defaults = sql.SQL(", ").join(
-            sql.SQL("ALTER COLUMN {} SET DEFAULT 0").format(
-                sql.Identifier(column)
+            sql.SQL("ALTER COLUMN {} SET DEFAULT {}").format(
+                sql.Identifier(column),
+                sql.SQL(default_value)
             )
-            for column in default_columns
+            for column, default_value in default_columns.items()
         )
 
         cur.execute(

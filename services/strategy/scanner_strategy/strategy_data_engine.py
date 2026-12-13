@@ -25,11 +25,11 @@ def data_logic(
     engine = get_engine()
 
     # -----------------------------------------------------
-    # WEEKLY DATA RETRIEVAL
+    # DAILY DATA RETRIEVAL
     # -----------------------------------------------------
 
     query = f"""
-        WITH weekly_data AS (
+        WITH daily_data AS (
 
             SELECT
                 p.symbol_id,
@@ -67,41 +67,32 @@ def data_logic(
                 -- INDICATORS
                 -- -----------------------------------------
 
-                i.ema_3 AS signal_ema_3,
-                i.ema_5 AS signal_ema_5,
-                i.ema_7 AS signal_ema_7,
-                i.ema_9 AS signal_ema_9,
-                i.ema_10 AS signal_ema_10,
-
                 i.sma_20 AS signal_sma_20,
                 i.sma_50 AS signal_sma_50,
-                i.sma_100 AS signal_sma_100,
                 i.sma_200 AS signal_sma_200,
-
-                i.sma_10_vol AS signal_sma_10_vol,
-                i.sma_20_vol AS signal_sma_20_vol,
 
                 i.rsi_3 AS signal_rsi_3,
                 i.rsi_9 AS signal_rsi_9,
-                i.rsi_14 AS signal_rsi_14,
                 i.rsi_10_ema_21 AS signal_rsi_10_ema_21,
 
                 i.ema_rsi_9_3 AS signal_ema_rsi_9_3,
-                i.ema_rsi_9_5 AS signal_ema_rsi_9_5,
                 i.wma_rsi_9_21 AS signal_wma_rsi_9_21,
 
                 i.rs AS signal_rs,
                 i.rs_ma AS signal_rs_ma,
                 i.rs_slope AS signal_rs_slope,
                 i.rs_ma_rising AS signal_rs_ma_rising,
-                i.rs_ma_falling AS signal_rs_ma_falling
+                i.rs_ma_falling AS signal_rs_ma_falling,
+
+                i.obv AS signal_obv,
+                i.obv_sma_21 AS signal_obv_sma_21
 
             FROM {price_table} p
 
             JOIN {indicator_table} i
                 ON i.symbol_id = p.symbol_id
                AND i.date = p.date
-               AND i.timeframe = '1wk'
+               AND i.timeframe = '1d'
 
             JOIN {symbol_table} s
                 ON s.symbol_id = p.symbol_id
@@ -109,63 +100,11 @@ def data_logic(
             LEFT JOIN {info_table} si
                 ON si.symbol_id = s.symbol_id
 
-            WHERE p.timeframe = '1wk'
+            WHERE p.timeframe = '1d'
 
               AND p.date BETWEEN
-                  CAST(%(start)s AS DATE) - INTERVAL '30 weeks'
+                  CAST(%(start)s AS DATE) - INTERVAL '60 days'
                   AND CAST(%(end)s AS DATE)
-        ),
-
-        -- -------------------------------------------------
-        -- ROLLING 5-WEEK AND 10-WEEK LOW
-        -- -------------------------------------------------
-
-        weekly_with_rolling AS (
-
-            SELECT
-                d.*,
-
-                MIN(d.signal_low)
-                    OVER (
-                        PARTITION BY d.symbol_id
-                        ORDER BY d.signal_date
-                        ROWS BETWEEN 4 PRECEDING
-                        AND CURRENT ROW
-                    ) AS signal_min_low_5w,
-
-                MIN(d.signal_low)
-                    OVER (
-                        PARTITION BY d.symbol_id
-                        ORDER BY d.signal_date
-                        ROWS BETWEEN 9 PRECEDING
-                        AND CURRENT ROW
-                    ) AS signal_min_low_10w
-
-            FROM weekly_data d
-        ),
-
-        -- -------------------------------------------------
-        -- PREVIOUS WEEK VALUES
-        -- -------------------------------------------------
-
-        weekly_with_previous AS (
-
-            SELECT
-                d.*,
-
-                LAG(d.signal_close)
-                    OVER (
-                        PARTITION BY d.symbol_id
-                        ORDER BY d.signal_date
-                    ) AS previous_close,
-
-                LAG(d.signal_sma_20)
-                    OVER (
-                        PARTITION BY d.symbol_id
-                        ORDER BY d.signal_date
-                    ) AS previous_sma_20
-
-            FROM weekly_with_rolling d
         ),
 
         -- -------------------------------------------------
@@ -190,11 +129,11 @@ def data_logic(
                     ELSE NULL
                 END AS signal_pct_price_change
 
-            FROM weekly_with_previous d
+            FROM daily_data d
         )
 
         -- -------------------------------------------------
-        -- FINAL OUTPUT
+        -- BULLISH OBV CONDITION
         -- -------------------------------------------------
 
         SELECT *
@@ -204,6 +143,11 @@ def data_logic(
         WHERE signal_date BETWEEN
             CAST(%(start)s AS DATE)
             AND CAST(%(end)s AS DATE)
+
+          AND signal_obv IS NOT NULL
+          AND signal_obv_sma_21 IS NOT NULL
+
+          AND signal_obv > signal_obv_sma_21
 
         ORDER BY signal_date, symbol
     """

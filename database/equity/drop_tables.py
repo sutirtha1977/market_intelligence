@@ -15,41 +15,40 @@ TABLES_TO_DROP = [
     # CURRENCY
     # -----------------------------------------------------
 
-    "currency_master",
+    # "currency_master",
 
     # -----------------------------------------------------
     # NSE TABLES
     # -----------------------------------------------------
 
-    "nse_india_index_constituents",
-    "nse_india_index_srt",
-    "nse_holidays",
+    # "nse_india_index_constituents",
+    # "nse_india_index_srt",
+    # "nse_holidays",
 
     # -----------------------------------------------------
     # SCANNER TABLES
     # -----------------------------------------------------
 
-    # "scanner_signals_weekly",
-    "scanner_signals",
+    # "scanner_signals",
 
     # -----------------------------------------------------
     # VIX
     # -----------------------------------------------------
 
-    "nse_vix_features",
+    # "nse_vix_features",
 
     # -----------------------------------------------------
     # PRICE TABLES
     # -----------------------------------------------------
 
-    "yahoo_india_equity_price",
-    "yahoo_india_index_price",
-    "nse_india_index_price",
-    "yahoo_usa_equity_price",
-    "yahoo_global_index_price",
-    "yahoo_commodity_price",
-    "yahoo_crypto_price",
-    "yahoo_forex_price",
+    # "yahoo_india_equity_price",
+    # "yahoo_india_index_price",
+    # "nse_india_index_price",
+    # "yahoo_usa_equity_price",
+    # "yahoo_global_index_price",
+    # "yahoo_commodity_price",
+    # "yahoo_crypto_price",
+    # "yahoo_forex_price",
 
     # -----------------------------------------------------
     # INDICATOR TABLES
@@ -68,19 +67,19 @@ TABLES_TO_DROP = [
     # SYMBOL TABLES (PARENT TABLES)
     # -----------------------------------------------------
 
-    "yahoo_india_equity_symbols",
-    "yahoo_india_index_symbols",
-    "nse_india_index_symbols",
-    "yahoo_usa_equity_symbols",
-    "yahoo_global_index_symbols",
-    "yahoo_commodity_symbols",
-    "yahoo_crypto_symbols",
-    "yahoo_forex_symbols",
+    # "yahoo_india_equity_symbols",
+    # "yahoo_india_index_symbols",
+    # "nse_india_index_symbols",
+    # "yahoo_usa_equity_symbols",
+    # "yahoo_global_index_symbols",
+    # "yahoo_commodity_symbols",
+    # "yahoo_crypto_symbols",
+    # "yahoo_forex_symbols",
     
     # -----------------------------------------------------
     # SYMBOL INFO TABLE
     # -----------------------------------------------------
-    "yahoo_india_equity_symbols_info",
+    # "yahoo_india_equity_symbols_info",
 ]
 
 
