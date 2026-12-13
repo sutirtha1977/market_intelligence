@@ -6,7 +6,7 @@ from core.ui_helpers import action_button, show_message
 from database.create_equity_database import create_equity_database
 # from database.create_fno_database import create_fno_database
 from services.symbol.symbol_service import refresh_symbols, refresh_yahoo_symbol_info
-from services.equity.utility_service import upsert_nse_holidays
+from services.common.utility_service import upsert_nse_holidays
 from services.nse.nse_future_service import refresh_india_equity_futures
 
 # --------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-# services/equity/utility_service.py
+# services/common/utility_service.py
 
 import pandas as pd
 

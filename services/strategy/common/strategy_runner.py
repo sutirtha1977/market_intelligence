@@ -8,7 +8,7 @@ import pandas as pd
 from config.logger import log
 from config.paths import SCANNER_DIR
 
-from services.equity.cleanup_service import delete_files_in_folder
+from services.common.cleanup_service import delete_files_in_folder
 
 
 def run_scanner(

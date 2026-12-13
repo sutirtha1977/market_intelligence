@@ -21,7 +21,7 @@ from config.constants import (
 from config.db_config import ASSET_TABLE_CONFIG
 from config.paths import NSE_DIR
 from config.logger import log
-from services.equity.cleanup_service import delete_files_in_folder
+from services.common.cleanup_service import delete_files_in_folder
 from database.connection import get_db_connection_cm, get_db_connection, get_engine
 
 # --------------------------------------------------------------------------

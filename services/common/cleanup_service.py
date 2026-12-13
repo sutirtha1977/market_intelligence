@@ -1,4 +1,4 @@
-# services/equity/cleanup_service.py
+# services/common/cleanup_service.py
 
 import os
 import traceback

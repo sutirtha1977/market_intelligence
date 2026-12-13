@@ -1,4 +1,4 @@
-# services/equity/validation_service.py
+# services/common/validation_service.py
 
 from typing import List
 import pandas as pd
