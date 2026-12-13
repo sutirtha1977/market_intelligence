@@ -9,7 +9,7 @@ from core.ui_helpers import action_button, show_message
 from core.widgets import get_horizontal_internal_tab_styles
 
 from services.equity.yahoo.yahoo_service import insert_yahoo_price_data
-from services.equity.indicator.indicator_engine import refresh_indicators
+from services.indicator.indicator_engine import refresh_indicators
 
 
 # --------------------------------------------------------------------------
@@ -339,7 +339,7 @@ def operation_indicators(progress_placeholder):
 
                 try:
 
-                    from services.equity.indicator.rs_engine import (
+                    from services.indicator.rs_engine import (
                         run_rs_engine
                     )
 

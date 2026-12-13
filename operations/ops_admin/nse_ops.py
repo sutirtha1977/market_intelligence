@@ -229,7 +229,7 @@ def _update_weekly_monthly(progress: Optional[ProgressCallback] = None) -> None:
 
 
 def _refresh_indicators(progress: Optional[ProgressCallback] = None) -> None:
-    from services.equity.indicator.indicator_engine import refresh_indicators
+    from services.indicator.indicator_engine import refresh_indicators
     refresh_indicators(asset_types=["nse_india_index"], progress_callback=progress)
 
 
