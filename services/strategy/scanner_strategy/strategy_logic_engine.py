@@ -23,7 +23,6 @@ def scanner_logic(
         "symbol_id",
         "symbol",
         "signal_date",
-
         "marketcap",
 
         "signal_rsi_3",
@@ -33,6 +32,8 @@ def scanner_logic(
 
         "signal_obv",
         "signal_obv_sma_21",
+
+        "signal_pct_price_change",
     ]
 
     missing = [
@@ -77,22 +78,31 @@ def scanner_logic(
     )
 
     # -----------------------------------------------------
-    # CONDITION 3: MARKET CAP
+    # CONDITION 3: MARKET CAP > 5 BILLION
     # -----------------------------------------------------
 
     marketcap_condition = (
-        df["marketcap"] / 10_000_000 > 1000
+        df["marketcap"] / 10_000_000 > 500
+    )
+
+    # -----------------------------------------------------
+    # CONDITION 4: PRICE CHANGE < 10%
+    # -----------------------------------------------------
+
+    price_change_condition = (
+        df["signal_pct_price_change"] < 10
     )
 
     # -----------------------------------------------------
     # FINAL FILTER
-    # ALL THREE CONDITIONS MUST BE TRUE
+    # ALL FOUR CONDITIONS MUST BE TRUE
     # -----------------------------------------------------
 
     final_filter = (
         rsi_condition &
         obv_condition &
-        marketcap_condition
+        marketcap_condition &
+        price_change_condition
     )
 
     result = df.loc[final_filter].copy()
