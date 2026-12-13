@@ -22,6 +22,7 @@ from config.db_config import ASSET_TABLE_CONFIG
 from services.equity.validation_service import validate_dataframe_columns
 from config.logger import log
 
+
 # =========================================================
 # CONFIGURATION
 # =========================================================
@@ -30,58 +31,6 @@ warnings.simplefilter(action="ignore", category=UserWarning)
 
 SYMBOL_BATCH_SIZE = 50
 INSERT_PAGE_SIZE = 1000
-
-
-# =========================================================
-# SUPERTREND
-# =========================================================
-
-def calculate_supertrend(high, low, close):
-
-    function = getattr(talib, "SUPERTREND", None)
-
-    if function is None:
-        raise RuntimeError(
-            "SUPERTREND function is not available in installed TA-Lib."
-        )
-
-    try:
-        result = function(
-            high,
-            low,
-            close,
-            timeperiod=10,
-            multiplier=3.0
-        )
-
-    except TypeError:
-        try:
-            result = function(
-                high,
-                low,
-                close,
-                period=10,
-                multiplier=3.0
-            )
-
-        except TypeError as exc:
-            raise RuntimeError(
-                "Unable to call SUPERTREND. "
-                "Check the installed extension's function signature."
-            ) from exc
-
-    if not isinstance(result, tuple) or len(result) != 2:
-        raise RuntimeError(
-            "SUPERTREND must return two arrays: "
-            "(supertrend_line, supertrend_direction)."
-        )
-
-    supertrend, direction = result
-
-    return (
-        np.asarray(supertrend, dtype=np.float64),
-        np.asarray(direction, dtype=np.float64)
-    )
 
 
 # =========================================================
@@ -233,70 +182,8 @@ def calculate_indicators(
     out["bb_lower"] = bb_l
 
     # =====================================================
-    # 5. SUPERTREND
+    # 5. ATR 22
     # =====================================================
-
-    supertrend, supertrend_direction = calculate_supertrend(
-        high,
-        low,
-        price
-    )
-
-    out["supertrend"] = supertrend
-    out["supertrend_direction"] = supertrend_direction
-
-    # =====================================================
-    # 6. ROC / ROCP
-    # =====================================================
-
-    out["roc_10"] = talib.ROC(
-        price,
-        timeperiod=10
-    )
-
-    out["roc_20"] = talib.ROC(
-        price,
-        timeperiod=20
-    )
-
-    out["rocp_10"] = talib.ROCP(
-        price,
-        timeperiod=10
-    )
-
-    # =====================================================
-    # 7. WILLIAMS %R
-    # =====================================================
-
-    out["willr_14"] = talib.WILLR(
-        high,
-        low,
-        price,
-        timeperiod=14
-    )
-
-    # =====================================================
-    # 8. MONEY FLOW INDEX
-    # =====================================================
-
-    out["mfi_14"] = talib.MFI(
-        high,
-        low,
-        price,
-        volume,
-        timeperiod=14
-    )
-
-    # =====================================================
-    # 9. ATR
-    # =====================================================
-
-    out["atr_14"] = talib.ATR(
-        high,
-        low,
-        price,
-        timeperiod=14
-    )
 
     out["atr_22"] = talib.ATR(
         high,
@@ -306,7 +193,7 @@ def calculate_indicators(
     )
 
     # =====================================================
-    # 10. OBV
+    # 6. OBV
     # =====================================================
 
     obv = talib.OBV(price, volume)
@@ -425,14 +312,6 @@ def refresh_indicators(
             "bb_upper",
             "bb_middle",
             "bb_lower",
-            "supertrend",
-            "supertrend_direction",
-            "roc_10",
-            "roc_20",
-            "rocp_10",
-            "willr_14",
-            "mfi_14",
-            "atr_14",
             "atr_22",
             "obv",
             "obv_sma_21"

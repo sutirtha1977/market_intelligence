@@ -32,6 +32,343 @@ warnings.simplefilter(action="ignore", category=UserWarning)
 SYMBOL_BATCH_SIZE = 50
 INSERT_PAGE_SIZE = 1000
 
+# Chandelier Exit settings - TradingView
+CE_ATR_PERIOD = 22
+CE_ATR_MULTIPLIER = 3.0
+CE_USE_CLOSE = True
+
+
+# =========================================================
+# TRADINGVIEW ATR - WILDER RMA
+# =========================================================
+
+def calculate_tradingview_atr(
+    high: np.ndarray,
+    low: np.ndarray,
+    close: np.ndarray,
+    length: int = 22
+) -> np.ndarray:
+
+    """
+    Replicates TradingView ta.atr(length).
+
+    True Range:
+        Maximum of:
+            High - Low
+            abs(High - Previous Close)
+            abs(Low - Previous Close)
+
+    ATR:
+        Wilder's RMA.
+
+    Initial ATR:
+        SMA of first 'length' True Range values.
+    """
+
+    high = np.asarray(high, dtype=np.float64)
+    low = np.asarray(low, dtype=np.float64)
+    close = np.asarray(close, dtype=np.float64)
+
+    size = len(close)
+
+    if not (len(high) == len(low) == size):
+        raise ValueError(
+            "High, low and close arrays must have equal lengths."
+        )
+
+    atr = np.full(size, np.nan, dtype=np.float64)
+
+    if size < length:
+        return atr
+
+    # -----------------------------------------------------
+    # TRUE RANGE
+    # -----------------------------------------------------
+
+    previous_close = np.empty(size, dtype=np.float64)
+
+    previous_close[0] = np.nan
+    previous_close[1:] = close[:-1]
+
+    true_range = np.maximum.reduce([
+        high - low,
+        np.abs(high - previous_close),
+        np.abs(low - previous_close)
+    ])
+
+    # TradingView ta.tr(true):
+    # First candle uses High - Low.
+
+    true_range[0] = high[0] - low[0]
+
+    # -----------------------------------------------------
+    # INITIAL ATR - SMA
+    # -----------------------------------------------------
+
+    initial_atr = np.mean(true_range[:length])
+
+    atr[length - 1] = initial_atr
+
+    # -----------------------------------------------------
+    # WILDER'S RMA
+    # -----------------------------------------------------
+
+    for i in range(length, size):
+
+        atr[i] = (
+            atr[i - 1] * (length - 1)
+            + true_range[i]
+        ) / length
+
+    return atr
+
+
+# =========================================================
+# CHANDELIER EXIT - TRADINGVIEW REPLICATION
+# =========================================================
+
+def calculate_chandelier_exit(
+    high: np.ndarray,
+    low: np.ndarray,
+    close: np.ndarray,
+    length: int = CE_ATR_PERIOD,
+    multiplier: float = CE_ATR_MULTIPLIER,
+    use_close: bool = CE_USE_CLOSE
+):
+    """
+    Replicates TradingView Chandelier Exit.
+
+    Pine Script:
+        atr = mult * ta.atr(length)
+
+        longStop =
+            (useClose ? ta.highest(close, length)
+                      : ta.highest(high, length)) - atr
+
+        shortStop =
+            (useClose ? ta.lowest(close, length)
+                      : ta.lowest(low, length)) + atr
+
+    Recursive trailing stops and direction follow
+    the original TradingView implementation.
+
+    Returns:
+        atr
+        ce_long_stop
+        ce_short_stop
+        ce_direction
+        ce_buy_signal
+        ce_sell_signal
+    """
+
+    high = np.asarray(high, dtype=np.float64)
+    low = np.asarray(low, dtype=np.float64)
+    close = np.asarray(close, dtype=np.float64)
+
+    size = len(close)
+
+    if not (len(high) == len(low) == size):
+        raise ValueError(
+            "High, low and close arrays must have equal lengths."
+        )
+
+    # -----------------------------------------------------
+    # 1. TRADINGVIEW ATR
+    # -----------------------------------------------------
+
+    atr = calculate_tradingview_atr(
+        high=high,
+        low=low,
+        close=close,
+        length=length
+    )
+
+    atr_multiplier = multiplier * atr
+
+    # -----------------------------------------------------
+    # 2. HIGHEST / LOWEST EXTREMUM
+    # -----------------------------------------------------
+
+    if use_close:
+
+        highest_source = close
+        lowest_source = close
+
+    else:
+
+        highest_source = high
+        lowest_source = low
+
+    highest = (
+        pd.Series(highest_source)
+        .rolling(
+            window=length,
+            min_periods=length
+        )
+        .max()
+        .to_numpy(dtype=np.float64)
+    )
+
+    lowest = (
+        pd.Series(lowest_source)
+        .rolling(
+            window=length,
+            min_periods=length
+        )
+        .min()
+        .to_numpy(dtype=np.float64)
+    )
+
+    # -----------------------------------------------------
+    # 3. INITIAL STOPS
+    # -----------------------------------------------------
+
+    long_stop_raw = highest - atr_multiplier
+    short_stop_raw = lowest + atr_multiplier
+
+    long_stop = np.full(size, np.nan, dtype=np.float64)
+    short_stop = np.full(size, np.nan, dtype=np.float64)
+
+    # Pine Script:
+    # var int dir = 1
+
+    direction = np.ones(size, dtype=np.int8)
+
+    buy_signal = np.zeros(size, dtype=bool)
+    sell_signal = np.zeros(size, dtype=bool)
+
+    # -----------------------------------------------------
+    # 4. RECURSIVE TRAILING STOPS
+    # -----------------------------------------------------
+
+    for i in range(size):
+
+        current_long = long_stop_raw[i]
+        current_short = short_stop_raw[i]
+
+        # No stop calculation until both values are valid.
+
+        if not (
+            np.isfinite(current_long)
+            and np.isfinite(current_short)
+            and np.isfinite(close[i])
+        ):
+
+            if i > 0:
+                direction[i] = direction[i - 1]
+
+            continue
+
+        # -------------------------------------------------
+        # PREVIOUS STOPS
+        # -------------------------------------------------
+
+        # Pine:
+        # longStopPrev = nz(longStop[1], longStop)
+
+        if i == 0 or not np.isfinite(long_stop[i - 1]):
+            long_prev = current_long
+        else:
+            long_prev = long_stop[i - 1]
+
+        # Pine:
+        # shortStopPrev = nz(shortStop[1], shortStop)
+
+        if i == 0 or not np.isfinite(short_stop[i - 1]):
+            short_prev = current_short
+        else:
+            short_prev = short_stop[i - 1]
+
+        # -------------------------------------------------
+        # LONG STOP TRAILING
+        # -------------------------------------------------
+
+        # Pine:
+        # longStop :=
+        #     close[1] > longStopPrev
+        #     ? max(longStop, longStopPrev)
+        #     : longStop
+
+        if i > 0 and close[i - 1] > long_prev:
+
+            current_long = max(
+                current_long,
+                long_prev
+            )
+
+        # -------------------------------------------------
+        # SHORT STOP TRAILING
+        # -------------------------------------------------
+
+        # Pine:
+        # shortStop :=
+        #     close[1] < shortStopPrev
+        #     ? min(shortStop, shortStopPrev)
+        #     : shortStop
+
+        if i > 0 and close[i - 1] < short_prev:
+
+            current_short = min(
+                current_short,
+                short_prev
+            )
+
+        long_stop[i] = current_long
+        short_stop[i] = current_short
+
+        # -------------------------------------------------
+        # DIRECTION
+        # -------------------------------------------------
+
+        previous_direction = (
+            direction[i - 1] if i > 0 else 1
+        )
+
+        # Pine:
+        # dir := close > shortStopPrev ? 1 :
+        #        close < longStopPrev ? -1 : dir
+
+        if close[i] > short_prev:
+
+            direction[i] = 1
+
+        elif close[i] < long_prev:
+
+            direction[i] = -1
+
+        else:
+
+            direction[i] = previous_direction
+
+        # -------------------------------------------------
+        # BUY / SELL SIGNALS
+        # -------------------------------------------------
+
+        # Pine:
+        # buySignal = dir == 1 and dir[1] == -1
+
+        buy_signal[i] = (
+            direction[i] == 1
+            and previous_direction == -1
+        )
+
+        # Pine:
+        # sellSignal = dir == -1 and dir[1] == 1
+
+        sell_signal[i] = (
+            direction[i] == -1
+            and previous_direction == 1
+        )
+
+    return (
+        atr,
+        long_stop,
+        short_stop,
+        direction,
+        buy_signal,
+        sell_signal
+    )
+
 
 # =========================================================
 # CALCULATE INDICATORS
@@ -182,15 +519,34 @@ def calculate_indicators(
     out["bb_lower"] = bb_l
 
     # =====================================================
-    # 5. ATR 22
+    # 5. CHANDELIER EXIT - TRADINGVIEW
     # =====================================================
 
-    out["atr_22"] = talib.ATR(
-        high,
-        low,
-        price,
-        timeperiod=22
+    (
+        ce_atr,
+        ce_long_stop,
+        ce_short_stop,
+        ce_direction,
+        ce_buy_signal,
+        ce_sell_signal
+    ) = calculate_chandelier_exit(
+        high=high,
+        low=low,
+        close=price,
+        length=CE_ATR_PERIOD,
+        multiplier=CE_ATR_MULTIPLIER,
+        use_close=CE_USE_CLOSE
     )
+
+    out["atr_22"] = ce_atr
+
+    out["ce_long_stop"] = ce_long_stop
+    out["ce_short_stop"] = ce_short_stop
+
+    out["ce_direction"] = ce_direction
+
+    out["ce_buy_signal"] = ce_buy_signal
+    out["ce_sell_signal"] = ce_sell_signal
 
     # =====================================================
     # 6. OBV
@@ -291,28 +647,43 @@ def refresh_indicators(
 
         indicator_columns = [
             "date",
+
             "ema_3",
             "ema_5",
             "ema_7",
             "ema_9",
             "ema_10",
+
             "sma_20",
             "sma_50",
             "sma_100",
             "sma_200",
+
             "sma_10_vol",
             "sma_20_vol",
+
             "rsi_3",
             "rsi_9",
             "rsi_14",
             "rsi_10_ema_21",
+
             "ema_rsi_9_3",
             "ema_rsi_9_5",
             "wma_rsi_9_21",
+
             "bb_upper",
             "bb_middle",
             "bb_lower",
+
+            # ATR / CHANDELIER EXIT
             "atr_22",
+            "ce_long_stop",
+            "ce_short_stop",
+            "ce_direction",
+            "ce_buy_signal",
+            "ce_sell_signal",
+
+            # OBV
             "obv",
             "obv_sma_21"
         ]
@@ -331,8 +702,8 @@ def refresh_indicators(
 
                 # IMPORTANT:
                 # No TRUNCATE here.
-                # RS and CE are calculated independently.
-                # Truncating would delete their existing values.
+                # RS is calculated independently.
+                # Existing RS values must be preserved.
 
                 asset_ids = pd.read_sql(
                     f"""
