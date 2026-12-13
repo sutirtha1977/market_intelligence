@@ -35,18 +35,18 @@ def data_logic(
                 s.symbol,
 
                 -- -----------------------------------------
-                -- COMPANY INFORMATION
-                -- -----------------------------------------
-
-                si."marketCap" AS marketcap,
-                si.sector AS sector,
-
-                -- -----------------------------------------
                 -- SIGNAL INFORMATION
                 -- -----------------------------------------
 
                 p.date AS signal_date,
                 p.timeframe AS signal_timeframe,
+                
+                -- -----------------------------------------
+                -- COMPANY INFORMATION
+                -- -----------------------------------------
+
+                si."marketCap" AS marketcap,
+                si.sector AS sector,
 
                 -- -----------------------------------------
                 -- PRICE DATA

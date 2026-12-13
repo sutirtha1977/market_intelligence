@@ -39,18 +39,18 @@ def data_engine(
             i.symbol_id,
 
             -- ------------------------------------------
-            -- COMPANY INFORMATION
-            -- ------------------------------------------
-
-            si."marketCap" AS marketcap,
-            si.sector AS sector,
-
-            -- ------------------------------------------
             -- SIGNAL INFORMATION
             -- ------------------------------------------
 
             i.timeframe AS signal_timeframe,
             i.date AS signal_date,
+            
+            -- ------------------------------------------
+            -- COMPANY INFORMATION
+            -- ------------------------------------------
+
+            si."marketCap" AS marketcap,
+            si.sector AS sector,
 
             -- ------------------------------------------
             -- PRICE DATA
