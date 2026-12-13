@@ -35,24 +35,18 @@ def logic_engine(
         (
             rsi_ratio < 1.2
         ) &
-
         (
             df["signal_ema_rsi_9_3"] >
             df["signal_wma_rsi_9_21"]
         ) &
-
         (
             df["signal_wma_rsi_9_21"].between(30, 50)
         ) &
-
         # RSI TREND FILTER
         (df["signal_rsi_10_ema_21"] < 90) &
-
         # RELATIVE STRENGTH
         (df["signal_rs"] > 0) &
-
         (df["signal_rs"] > df["signal_rs_ma"]) &
-
         (df["signal_rs_ma_rising"] == True)
     )
 
