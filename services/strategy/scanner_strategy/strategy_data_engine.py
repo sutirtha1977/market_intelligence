@@ -1,4 +1,3 @@
-
 # services/scanners/your_scanner/data_logic.py
 
 import pandas as pd
@@ -25,11 +24,11 @@ def data_logic(
     engine = get_engine()
 
     # -----------------------------------------------------
-    # DAILY DATA RETRIEVAL
+    # WEEKLY DATA RETRIEVAL
     # -----------------------------------------------------
 
     query = f"""
-        WITH daily_data AS (
+        WITH weekly_data AS (
 
             SELECT
                 p.symbol_id,
@@ -64,12 +63,16 @@ def data_logic(
                 p.delv_pct AS signal_delv_pct,
 
                 -- -----------------------------------------
-                -- INDICATORS
+                -- MOVING AVERAGES
                 -- -----------------------------------------
 
                 i.sma_20 AS signal_sma_20,
                 i.sma_50 AS signal_sma_50,
                 i.sma_200 AS signal_sma_200,
+
+                -- -----------------------------------------
+                -- RSI INDICATORS
+                -- -----------------------------------------
 
                 i.rsi_3 AS signal_rsi_3,
                 i.rsi_9 AS signal_rsi_9,
@@ -78,11 +81,42 @@ def data_logic(
                 i.ema_rsi_9_3 AS signal_ema_rsi_9_3,
                 i.wma_rsi_9_21 AS signal_wma_rsi_9_21,
 
+                -- -----------------------------------------
+                -- BOLLINGER BANDS
+                -- -----------------------------------------
+
+                i.bb_upper AS signal_bb_upper,
+                i.bb_middle AS signal_bb_middle,
+                i.bb_lower AS signal_bb_lower,
+
+                -- -----------------------------------------
+                -- CHANDELIER EXIT
+                -- -----------------------------------------
+
+                i.atr_22 AS signal_atr_22,
+
+                i.ce_long_stop AS signal_ce_long_stop,
+                i.ce_short_stop AS signal_ce_short_stop,
+
+                i.ce_direction AS signal_ce_direction,
+
+                i.ce_buy_signal AS signal_ce_buy_signal,
+                i.ce_sell_signal AS signal_ce_sell_signal,
+
+                -- -----------------------------------------
+                -- RELATIVE STRENGTH
+                -- -----------------------------------------
+
                 i.rs AS signal_rs,
                 i.rs_ma AS signal_rs_ma,
                 i.rs_slope AS signal_rs_slope,
+
                 i.rs_ma_rising AS signal_rs_ma_rising,
                 i.rs_ma_falling AS signal_rs_ma_falling,
+
+                -- -----------------------------------------
+                -- VOLUME INDICATORS
+                -- -----------------------------------------
 
                 i.obv AS signal_obv,
                 i.obv_sma_21 AS signal_obv_sma_21
@@ -92,7 +126,7 @@ def data_logic(
             JOIN {indicator_table} i
                 ON i.symbol_id = p.symbol_id
                AND i.date = p.date
-               AND i.timeframe = '1d'
+               AND i.timeframe = '1wk'
 
             JOIN {symbol_table} s
                 ON s.symbol_id = p.symbol_id
@@ -100,7 +134,7 @@ def data_logic(
             LEFT JOIN {info_table} si
                 ON si.symbol_id = s.symbol_id
 
-            WHERE p.timeframe = '1d'
+            WHERE p.timeframe = '1wk'
 
               AND p.date BETWEEN
                   CAST(%(start)s AS DATE) - INTERVAL '60 days'
@@ -129,11 +163,11 @@ def data_logic(
                     ELSE NULL
                 END AS signal_pct_price_change
 
-            FROM daily_data d
+            FROM weekly_data d
         )
 
         -- -------------------------------------------------
-        -- BULLISH OBV CONDITION
+        -- WEEKLY BB UPPER BREAKOUT + CE BUY
         -- -------------------------------------------------
 
         SELECT *
@@ -144,10 +178,20 @@ def data_logic(
             CAST(%(start)s AS DATE)
             AND CAST(%(end)s AS DATE)
 
-          AND signal_obv IS NOT NULL
-          AND signal_obv_sma_21 IS NOT NULL
+          -- -----------------------------------------------
+          -- CONDITION 1: WEEKLY CLOSE ABOVE BB UPPER
+          -- -----------------------------------------------
 
-          AND signal_obv > signal_obv_sma_21
+          AND signal_close IS NOT NULL
+          AND signal_bb_upper IS NOT NULL
+
+          AND signal_close > signal_bb_upper
+
+          -- -----------------------------------------------
+          -- CONDITION 2: CHANDELIER EXIT BUY SIGNAL
+          -- -----------------------------------------------
+
+          AND signal_ce_buy_signal IS TRUE
 
         ORDER BY signal_date, symbol
     """
