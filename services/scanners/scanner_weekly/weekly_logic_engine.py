@@ -27,6 +27,12 @@ def logic_engine(
     # Only for India equity
     if asset_type == "yahoo_india_equity":
         base_filter = base_filter & (df["signal_close"] >= 100)
+    # if asset_type == "yahoo_india_equity":
+    #     base_filter = (
+    #         base_filter &
+    #         (df["signal_close"] >= 100) &
+    #         (df["marketcap"] / 10_000_000 > 500)
+    #     )
 
     signals = df[base_filter]
 
