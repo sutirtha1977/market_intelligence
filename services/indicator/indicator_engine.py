@@ -33,8 +33,8 @@ SYMBOL_BATCH_SIZE = 50
 INSERT_PAGE_SIZE = 1000
 
 # Chandelier Exit settings - TradingView
-CE_ATR_PERIOD = 22
-CE_ATR_MULTIPLIER = 3.0
+CE_ATR_PERIOD = 10
+CE_ATR_MULTIPLIER = 2.0
 CE_USE_CLOSE = True
 
 
@@ -46,7 +46,7 @@ def calculate_tradingview_atr(
     high: np.ndarray,
     low: np.ndarray,
     close: np.ndarray,
-    length: int = 22
+    length: int = 10
 ) -> np.ndarray:
 
     """
@@ -538,7 +538,7 @@ def calculate_indicators(
         use_close=CE_USE_CLOSE
     )
 
-    out["atr_22"] = ce_atr
+    out["atr_10"] = ce_atr
 
     out["ce_long_stop"] = ce_long_stop
     out["ce_short_stop"] = ce_short_stop
@@ -676,7 +676,7 @@ def refresh_indicators(
             "bb_lower",
 
             # ATR / CHANDELIER EXIT
-            "atr_22",
+            "atr_10",
             "ce_long_stop",
             "ce_short_stop",
             "ce_direction",

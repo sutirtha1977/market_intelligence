@@ -83,7 +83,7 @@ INDICATOR_COLUMNS = {
     # VOLATILITY / ATR
     # -----------------------------------------------------
 
-    "atr_22": "DOUBLE PRECISION",
+    "atr_10": "DOUBLE PRECISION",
 
     # -----------------------------------------------------
     # CHANDELIER EXIT
@@ -173,20 +173,20 @@ INDICATOR_COLUMN_REMARKS = {
     # VOLATILITY / ATR
     # -----------------------------------------------------
 
-    "atr_22": "22-period Average True Range, measuring market volatility.",
+    "atr_10": "10-period Average True Range, measuring market volatility.",
 
     # -----------------------------------------------------
     # CHANDELIER EXIT
     # -----------------------------------------------------
 
     "ce_long_stop": (
-        "Chandelier Exit Long Stop: Highest High over 22 periods "
-        "minus 3 times ATR(22)."
+        "Chandelier Exit Long Stop: Highest High over 10 periods "
+        "minus 2 times ATR(10)."
     ),
 
     "ce_short_stop": (
-        "Chandelier Exit Short Stop: Lowest Low over 22 periods "
-        "plus 3 times ATR(22)."
+        "Chandelier Exit Short Stop: Lowest Low over 10 periods "
+        "plus 2 times ATR(10)."
     ),
 
     "ce_direction": (

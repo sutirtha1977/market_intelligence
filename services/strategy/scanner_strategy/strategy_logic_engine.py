@@ -24,6 +24,7 @@ def scanner_logic(
         "symbol",
         "signal_date",
         "marketcap",
+        "signal_close",
 
         "signal_rsi_3",
         "signal_rsi_9",
@@ -94,6 +95,14 @@ def scanner_logic(
     )
 
     # -----------------------------------------------------
+    # CONDITION 5: SIGNAL CLOSE >= 100
+    # -----------------------------------------------------
+
+    price_condition = (
+        df["signal_close"] >= 100
+    )
+    
+    # -----------------------------------------------------
     # FINAL FILTER
     # ALL FOUR CONDITIONS MUST BE TRUE
     # -----------------------------------------------------
@@ -102,7 +111,8 @@ def scanner_logic(
         rsi_condition &
         obv_condition &
         marketcap_condition &
-        price_change_condition
+        price_change_condition &
+        price_condition
     )
 
     result = df.loc[final_filter].copy()

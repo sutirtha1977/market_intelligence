@@ -93,7 +93,7 @@ def data_logic(
                 -- CHANDELIER EXIT
                 -- -----------------------------------------
 
-                i.atr_22 AS signal_atr_22,
+                i.atr_10 AS signal_atr_10,
 
                 i.ce_long_stop AS signal_ce_long_stop,
                 i.ce_short_stop AS signal_ce_short_stop,
