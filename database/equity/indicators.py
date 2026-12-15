@@ -83,7 +83,7 @@ INDICATOR_COLUMNS = {
     # VOLATILITY / ATR
     # -----------------------------------------------------
 
-    "atr_10": "DOUBLE PRECISION",
+    # "atr_10": "DOUBLE PRECISION",
 
     # -----------------------------------------------------
     # CHANDELIER EXIT

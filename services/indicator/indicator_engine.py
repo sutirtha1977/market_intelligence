@@ -538,7 +538,7 @@ def calculate_indicators(
         use_close=CE_USE_CLOSE
     )
 
-    out["atr_10"] = ce_atr
+    # out["atr_10"] = ce_atr
 
     out["ce_long_stop"] = ce_long_stop
     out["ce_short_stop"] = ce_short_stop
@@ -676,7 +676,7 @@ def refresh_indicators(
             "bb_lower",
 
             # ATR / CHANDELIER EXIT
-            "atr_10",
+            # "atr_10",
             "ce_long_stop",
             "ce_short_stop",
             "ce_direction",
