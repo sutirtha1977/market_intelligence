@@ -7,8 +7,8 @@ import pandas as pd
 from services.strategy.common.strategy_runner import run_scanner
 from services.scanners.common.scanner_display_engine import display_engine
 
-from services.strategy.scanner_strategy.strategy_data_engine import data_logic
-from services.strategy.scanner_strategy.strategy_logic_engine import scanner_logic
+from services.strategy.scanner_strategyI.strategy_data_engine import data_logic
+from services.strategy.scanner_strategyI.strategy_logic_engine import scanner_logic
 
 
 

@@ -16,7 +16,7 @@ from core.widgets import (
     style_selectbox,
 )
 
-from services.strategy.scanner_strategy.strategy_scanner_entry import strategy_entry_engine
+from services.strategy.scanner_strategyI.strategy_scanner_entry import strategy_entry_engine
 # from services.strategy.backtest_momentum.scanner_service_momentum import (
 #     scanner_backtest_momentum,
 # )
