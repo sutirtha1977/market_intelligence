@@ -17,7 +17,7 @@ from core.widgets import (
 )
 
 from services.scanners.weekly.weekly_scanner_entry import weekly_entry_engine
-from services.scanners.scanner_momentum.momentum_scanner_entry import momentum_entry_engine
+from services.scanners.momentum.momentum_scanner_entry import momentum_entry_engine
 from services.scanners.scanner_future_breakdown.future_breakdown_scanner_entry import future_breakdown_entry_engine
 
 
