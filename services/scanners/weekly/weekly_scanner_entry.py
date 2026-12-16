@@ -1,4 +1,4 @@
-# services/scanners/scanner_weekly/weekly_scanner_entry.py
+# services/scanners/weekly/weekly_scanner_entry.py
 
 from datetime import date
 

@@ -1,5 +1,5 @@
 
-# services/scanners/scanner_momentum/momentum_logic_engine.py
+# services/scanners/momentum/momentum_logic_engine.py
 
 import pandas as pd
 

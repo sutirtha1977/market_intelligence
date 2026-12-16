@@ -1,4 +1,4 @@
-# services/scanners/scanner_weekly/__init__.py
+# services/scanners/weekly/__init__.py
 
 from services.scanners.weekly import weekly_scanner_entry
 

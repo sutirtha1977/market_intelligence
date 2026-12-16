@@ -1,4 +1,4 @@
-# services/scanners/scanner_momentum/momentum_scanner_entry.py
+# services/scanners/momentum/momentum_scanner_entry.py
 
 from datetime import date
 

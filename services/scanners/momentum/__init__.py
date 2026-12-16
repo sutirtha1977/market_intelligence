@@ -1,4 +1,4 @@
-# services/scanners/scanner_momentum/__init__.py
+# services/scanners/momentum/__init__.py
 
 from services.scanners.momentum import momentum_scanner_entry
 
