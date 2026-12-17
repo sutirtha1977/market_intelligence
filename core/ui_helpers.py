@@ -370,9 +370,12 @@ def kpi_card(
     )
 
 
+# def kpi_grid(cards: Iterable[str]) -> str:
+#     return f'<div class="kpi-grid">{"".join(cards)}</div>'
+#     # return f'{_COMPACT_CSS}<div class="kpi-grid">{"".join(cards)}</div>'
 def kpi_grid(cards: Iterable[str]) -> str:
+    st.html(_KPI_CSS)   # styles go in separately, not through st.markdown
     return f'<div class="kpi-grid">{"".join(cards)}</div>'
-    # return f'{_COMPACT_CSS}<div class="kpi-grid">{"".join(cards)}</div>'
 
 
 def panel_header(title: str, icon: str, meta: str = "", live: bool = False) -> str:
