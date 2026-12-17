@@ -13,10 +13,10 @@ from config.db_config import ASSET_CHOICE_MAP
 from core.ui_helpers import action_button
 from core.widgets import get_horizontal_internal_tab_styles
 
-from services.scanners.weekly_buy.weekly_buy_entry_engine import entry_engine
-from services.scanners.momentum_buy.momentum_buy_scanner_entry import momentum_buy_entry_engine
-from services.scanners.future_sell.future_sell_scanner_entry import future_sell_entry_engine
-from services.scanners.chandelier_buy.chandelier_buy_scanner_entry import chandelier_buy_entry_engine
+from services.scanners.weekly_buy.weekly_buy_entry_engine import weekly_buy_entry_engine
+from services.scanners.momentum_buy.momentum_buy_entry_engine import momentum_buy_entry_engine
+from services.scanners.future_sell.future_sell_entry_engine import future_sell_entry_engine
+from services.scanners.chandelier_buy.chandelier_buy_entry_engine import chandelier_buy_entry_engine
 
 
 # --------------------------------------------------------------------------
@@ -376,7 +376,7 @@ SCANNERS = (
         icon="calendar-week",
         description="Weekly trend and relative strength setup.",
         params=scanner_params(weekly_only=True),
-        run=entry_engine,
+        run=weekly_buy_entry_engine,
         button="Run Weekly",
         accent="#2563EB",
         conditions=(

@@ -1,5 +1,5 @@
-# services/scanners/momentum/__init__.py
+# services/scanners/momentum_buy/__init__.py
 
-from services.scanners.momentum_buy import momentum_buy_scanner_entry
+from .momentum_buy_entry_engine import momentum_buy_entry_engine
 
-__all__ = ["momentum_buy_scanner_entry"]
+__all__ = ["momentum_buy_entry_engine"]
