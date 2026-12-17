@@ -1,6 +1,6 @@
-
 # operations/ops_scanners/scanner_ops.py
 
+import html
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable
@@ -28,9 +28,47 @@ from services.scanners.chandelier_buy.chandelier_buy_scanner_entry import chande
 
 PAGE_STYLE = """
 <style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+    --sc-border: rgba(128, 128, 128, 0.22);
+    --sc-muted: rgba(128, 128, 128, 0.95);
+    --sc-soft: rgba(128, 128, 128, 0.08);
+}
+
+html, body, [class*="st-"], .stMarkdown, button, input {
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* Keep Streamlit's icon font, otherwise icon names render as overlapping text */
+[data-testid="stIconMaterial"],
+[data-testid="stExpander"] summary span[class*="material"],
+span[class*="material-symbols"],
+span[class*="material-icons"] {
+    font-family: "Material Symbols Rounded", "Material Symbols Outlined", "Material Icons" !important;
+}
+
+.block-container { max-width: 1600px; }
+
 
 /* ---------------------------------------------------------
-   FULL WIDTH ACTION BUTTON
+   OPTIONS TOOLBAR
+--------------------------------------------------------- */
+
+.st-key-scanner_bar {
+    border-top: 3px solid var(--sc-accent) !important;
+    border-radius: 12px;
+    background:
+        linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--sc-accent) 9%, var(--secondary-background-color)),
+            var(--secondary-background-color) 80%
+        );
+}
+
+
+/* ---------------------------------------------------------
+   RUN BUTTON (accent colored, sits in the toolbar)
 --------------------------------------------------------- */
 
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .btn-col)
@@ -43,43 +81,156 @@ PAGE_STYLE = """
 [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .btn-col)
     button:not([data-testid^="stNumberInputStep"]) {
     width: 100% !important;
-    height: 2.75rem;
+    height: 2.5rem;
     justify-content: center;
     white-space: nowrap;
+    font-weight: 600;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 10px;
+    background: linear-gradient(
+        135deg,
+        var(--sc-accent),
+        color-mix(in srgb, var(--sc-accent) 68%, #000)
+    ) !important;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--sc-accent) 35%, transparent);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-[data-testid="stElementContainer"]:has(.btn-col) {
-    display: none;
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .btn-col)
+    button:not([data-testid^="stNumberInputStep"]):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--sc-accent) 45%, transparent);
+}
+
+[data-testid="stElementContainer"]:has(.btn-col) { display: none; }
+
+
+/* ---------------------------------------------------------
+   CONDITIONS
+--------------------------------------------------------- */
+
+.sc-about {
+    color: var(--sc-muted);
+    font-size: 0.85rem;
+    margin-bottom: 0.6rem;
+}
+
+.sc-conditions {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    columns: 2;
+    column-gap: 2rem;
+}
+
+.sc-conditions li {
+    position: relative;
+    break-inside: avoid;
+    padding: 0.4rem 0 0.4rem 1.6rem;
+    border-bottom: 1px dashed var(--sc-border);
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+
+.sc-conditions li::before {
+    content: "✓";
+    position: absolute;
+    left: 0;
+    top: 0.4rem;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 50%;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1.05rem;
+    text-align: center;
+    color: #fff;
+    background: var(--sc-accent);
+}
+
+@media (max-width: 900px) {
+    .sc-conditions { columns: 1; }
 }
 
 
 /* ---------------------------------------------------------
-   SCANNER CONDITIONS - SMALLER FONT
+   STAT TILES
 --------------------------------------------------------- */
 
-.st-key-scanner_conditions [data-testid="stMarkdownContainer"] {
-    font-size: 0.78rem !important;
-    line-height: 1.35 !important;
+.sc-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.7rem;
+    margin: 0.3rem 0 0.9rem 0;
 }
 
-.st-key-scanner_conditions [data-testid="stMarkdownContainer"] li,
-.st-key-scanner_conditions [data-testid="stMarkdownContainer"] p {
-    font-size: 0.78rem !important;
-    line-height: 1.35 !important;
+.sc-stat {
+    border: 1px solid var(--sc-border);
+    border-top: 3px solid var(--sc-accent);
+    border-radius: 10px;
+    padding: 0.65rem 0.9rem;
+    background: var(--secondary-background-color);
 }
 
-.st-key-scanner_conditions ul {
-    padding-left: 1.2rem !important;
-    margin-top: 0.25rem !important;
-    margin-bottom: 0.25rem !important;
+.sc-stat-label { color: var(--sc-muted); font-size: 0.76rem; font-weight: 500; }
+
+.sc-stat-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
 }
 
-.st-key-scanner_conditions li {
-    margin-bottom: 0.2rem !important;
+
+/* ---------------------------------------------------------
+   EMPTY STATE
+--------------------------------------------------------- */
+
+.sc-empty {
+    text-align: center;
+    padding: 3.2rem 1rem;
+    border: 1px dashed color-mix(in srgb, var(--sc-accent) 45%, transparent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--sc-accent) 6%, transparent);
 }
 
+.sc-empty-title { font-weight: 600; font-size: 1rem; margin-bottom: 0.25rem; }
+.sc-empty-text  { color: var(--sc-muted); font-size: 0.86rem; }
+
+
+/* ---------------------------------------------------------
+   NATIVE WIDGETS
+--------------------------------------------------------- */
+
+div[data-testid="stDataFrame"] {
+    border: 1px solid var(--sc-border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+div[data-testid="stExpander"] {
+    border-radius: 10px;
+    border-color: var(--sc-border);
+}
 </style>
 """
+
+
+def inject_css(accent: str) -> None:
+    """
+    Inject page CSS and the selected scanner's accent color.
+
+    Uses st.html when available so the style block takes no space
+    on the page (st.markdown leaves an empty gap).
+    """
+
+    css = PAGE_STYLE + f"<style>:root {{ --sc-accent: {accent}; }}</style>"
+
+    if hasattr(st, "html"):
+        st.html(css)
+    else:
+        st.markdown(css, unsafe_allow_html=True)
 
 
 # --------------------------------------------------------------------------
@@ -153,7 +304,7 @@ def start_year_param() -> Param:
     )
 
 
-def lookback_param(default: int = 2) -> Param:
+def lookback_param(default: int = 1) -> Param:
 
     def build(label: str, key: str):
 
@@ -205,10 +356,15 @@ class Scanner:
     run: Callable[..., Any]
     button: str
     conditions: tuple[str, ...] = ()
+    accent: str = "#2563EB"
 
     @property
     def results_key(self) -> str:
         return f"scanner_{self.key}_results"
+
+    @property
+    def ran_at_key(self) -> str:
+        return f"scanner_{self.key}_ran_at"
 
 
 SCANNERS = (
@@ -225,6 +381,7 @@ SCANNERS = (
         params=scanner_params(weekly_only=True),
         run=weekly_entry_engine,
         button="Run Weekly",
+        accent="#2563EB",
         conditions=(
             "Relative Strength (RS) > 0",
             "Weekly Close > SMA(20)",
@@ -254,6 +411,7 @@ SCANNERS = (
         params=scanner_params(),
         run=chandelier_buy_entry_engine,
         button="Run Chandelier Buy",
+        accent="#059669",
         conditions=(
             "Weekly Close > Weekly Bollinger Band Upper",
             "Chandelier Exit Buy Signal = TRUE",
@@ -279,6 +437,7 @@ SCANNERS = (
         params=scanner_params(),
         run=momentum_entry_engine,
         button="Run Momentum",
+        accent="#7C3AED",
         conditions=(
             "Previous Weekly Close ≤ Previous Weekly SMA(20)",
             "Current Weekly Close > Current Weekly SMA(20)",
@@ -306,6 +465,7 @@ SCANNERS = (
         params=scanner_params(),
         run=future_sell_entry_engine,
         button="Run Future Sell",
+        accent="#E11D48",
         conditions=(
             "Previous Weekly RSI(9) > Previous Weekly WMA(RSI(9), 21)",
             "Current Weekly RSI(9) < Current Weekly WMA(RSI(9), 21)",
@@ -323,6 +483,7 @@ SCANNERS = (
 
 for _scanner in SCANNERS:
     st.session_state.setdefault(_scanner.results_key, None)
+    st.session_state.setdefault(_scanner.ran_at_key, None)
 
 st.session_state.setdefault("scanner_backtest_message", None)
 
@@ -332,6 +493,7 @@ st.session_state.setdefault("scanner_backtest_message", None)
 # --------------------------------------------------------------------------
 
 DATE_COLUMNS = ("signal_date", "Date")
+SYMBOL_COLUMNS = ("symbol", "Symbol", "ticker", "Ticker", "Stock", "stock")
 
 
 def _signals_frame(data: Any) -> pd.DataFrame | None:
@@ -394,19 +556,41 @@ def _prepare_signals(
     return table, date_col
 
 
+def _stat_tiles(tiles: list[tuple[str, str]]) -> str:
+    cells = "".join(
+        '<div class="sc-stat">'
+        f'<div class="sc-stat-label">{html.escape(label)}</div>'
+        f'<div class="sc-stat-value">{html.escape(value)}</div>'
+        '</div>'
+        for label, value in tiles
+    )
+
+    return f'<div class="sc-stats">{cells}</div>'
+
+
+def _empty_state(title: str, text: str) -> None:
+    st.markdown(
+        '<div class="sc-empty">'
+        f'<div class="sc-empty-title">{html.escape(title)}</div>'
+        f'<div class="sc-empty-text">{html.escape(text)}</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+
+
 def render_results(scanner: Scanner) -> None:
     """
-    Display scanner results as a standard, non-interactive dataframe.
+    Display scanner results with summary tiles and a dataframe.
     """
-
-    st.markdown("##### Current year signals")
 
     data = st.session_state.get(scanner.results_key)
 
     if data is None:
 
-        st.caption(
-            "Set the parameters and run the scanner to see signals here."
+        _empty_state(
+            "No scan yet",
+            f"Choose your options above and select {scanner.button} "
+            "to see signals here.",
         )
 
         return
@@ -415,7 +599,11 @@ def render_results(scanner: Scanner) -> None:
 
     if not isinstance(df, pd.DataFrame) or df.empty:
 
-        st.info("The scan returned no signals.")
+        _empty_state(
+            "No signals found",
+            "The scan finished without matches. Try a different start "
+            "year or a longer lookback.",
+        )
 
         return
 
@@ -423,8 +611,35 @@ def render_results(scanner: Scanner) -> None:
 
         table, date_col = _prepare_signals(df)
 
-        st.caption(f"{len(table):,} signals")
+        # ---- Summary tiles ----
+        tiles = [("Signals", f"{len(table):,}")]
 
+        symbol_col = next(
+            (col for col in SYMBOL_COLUMNS if col in table.columns),
+            None,
+        )
+
+        if symbol_col:
+            tiles.append(
+                ("Unique symbols", f"{table[symbol_col].nunique():,}")
+            )
+
+        if date_col and table[date_col].notna().any():
+            tiles.append(
+                ("Latest signal", table[date_col].max().strftime("%d-%b-%Y"))
+            )
+            tiles.append(
+                ("Earliest signal", table[date_col].min().strftime("%d-%b-%Y"))
+            )
+
+        ran_at = st.session_state.get(scanner.ran_at_key)
+
+        if ran_at:
+            tiles.append(("Last run", ran_at))
+
+        st.markdown(_stat_tiles(tiles), unsafe_allow_html=True)
+
+        # ---- Table ----
         column_config = (
             {
                 date_col: st.column_config.DateColumn(
@@ -443,9 +658,19 @@ def render_results(scanner: Scanner) -> None:
             column_config=column_config,
         )
 
+        # ---- Export ----
+        st.download_button(
+            "Download CSV",
+            data=table.to_csv(index=False).encode("utf-8"),
+            file_name=f"{scanner.key}_signals.csv",
+            mime="text/csv",
+            icon=":material/download:",
+            key=f"{scanner.key}_download",
+        )
+
     except Exception as e:
 
-        st.error(f"Could not prepare the signals table: {e}")
+        st.error(f"Couldn't prepare the signals table: {e}")
 
 
 # --------------------------------------------------------------------------
@@ -454,48 +679,33 @@ def render_results(scanner: Scanner) -> None:
 
 def render_scanner(scanner: Scanner) -> None:
     """
-    Render scanner parameters on the left and results on the right.
+    Options toolbar on top (parameters + run button),
+    conditions below it, then full-width results.
     """
 
-    params_col, results_col = st.columns(
-        [1.1, 3],
-        gap="medium",
-    )
+    # ------------------------------------------------------
+    # OPTIONS TOOLBAR
+    # ------------------------------------------------------
 
-    with params_col, st.container(border=True):
+    with st.container(border=True, key="scanner_bar"):
 
-        # --------------------------------------------------
-        # SCANNER CONDITIONS
-        # --------------------------------------------------
+        widths = [1.6, 1, 1, 1.4][: len(scanner.params)] + [1.3]
 
-        if scanner.conditions:
+        columns = st.columns(
+            widths,
+            gap="medium",
+            vertical_alignment="bottom",
+        )
 
-            with st.expander("Scanner conditions"):
+        values = {}
 
-                with st.container(key="scanner_conditions"):
+        for column, param in zip(columns, scanner.params):
 
-                    st.markdown(
-                        "\n".join(
-                            f"- {condition}"
-                            for condition in scanner.conditions
-                        )
-                    )
-
-        # --------------------------------------------------
-        # SCANNER PARAMETERS
-        # --------------------------------------------------
-
-        values = {
-            param.key: param.build(
-                param.label,
-                f"{scanner.key}_{param.key}",
-            )
-            for param in scanner.params
-        }
-
-        # --------------------------------------------------
-        # SCANNER EXECUTION
-        # --------------------------------------------------
+            with column:
+                values[param.key] = param.build(
+                    param.label,
+                    f"{scanner.key}_{param.key}",
+                )
 
         def task():
 
@@ -503,13 +713,15 @@ def render_scanner(scanner: Scanner) -> None:
                 **values
             )
 
+            st.session_state[scanner.ran_at_key] = (
+                datetime.now().strftime("%d-%b-%Y %H:%M")
+            )
+
             st.session_state.scanner_backtest_message = (
                 f"{scanner.title} completed"
             )
 
-        st.divider()
-
-        with st.container():
+        with columns[-1]:
 
             st.markdown(
                 '<span class="btn-col"></span>',
@@ -522,10 +734,31 @@ def render_scanner(scanner: Scanner) -> None:
             )
 
     # ------------------------------------------------------
+    # CONDITIONS
+    # ------------------------------------------------------
+
+    if scanner.conditions:
+
+        with st.expander(
+            f"About this scanner ({len(scanner.conditions)} conditions)"
+        ):
+
+            items = "".join(
+                f"<li>{html.escape(condition)}</li>"
+                for condition in scanner.conditions
+            )
+
+            st.markdown(
+                f'<div class="sc-about">{html.escape(scanner.description)}</div>'
+                f'<ul class="sc-conditions">{items}</ul>',
+                unsafe_allow_html=True,
+            )
+
+    # ------------------------------------------------------
     # RESULTS
     # ------------------------------------------------------
 
-    with results_col, st.container(border=True):
+    with st.container(border=True):
 
         render_results(scanner)
 
@@ -537,11 +770,6 @@ def render_scanner(scanner: Scanner) -> None:
 def handle_scanner_operations():
 
     style_selectbox()
-
-    st.markdown(
-        PAGE_STYLE,
-        unsafe_allow_html=True,
-    )
 
     # ------------------------------------------------------
     # SCANNER TABS
@@ -562,6 +790,8 @@ def handle_scanner_operations():
         for scanner in SCANNERS
         if scanner.title == choice
     )
+
+    inject_css(selected_scanner.accent)
 
     render_scanner(selected_scanner)
 
