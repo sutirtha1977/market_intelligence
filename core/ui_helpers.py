@@ -282,7 +282,43 @@ def status_pill(text: str, state: str = "closed") -> str:
         f'<span class="hm-dot"></span>{escape(text)}</span>'
     )
 
-
+_COMPACT_CSS = (
+    "<style>"
+    ".stApp .hm-hero{min-height:0!important;padding:.65rem 1rem!important}"
+    ".stApp .hm-title{font-size:1.2rem!important;line-height:1.25!important;margin:0!important;padding:0!important}"
+    ".stApp .hm-eyebrow,.stApp .hm-sub,.stApp .hm-status{font-size:.8rem!important;margin:0!important}"
+    ".stApp .hm-clock{font-size:1.25rem!important;line-height:1.2!important}"
+    ".stApp .kpi-grid{gap:.6rem!important;margin:0!important}"
+    ".stApp .kpi{min-height:0!important;padding:.55rem .8rem!important}"
+    ".stApp .kpi-top{margin:0!important}"
+    ".stApp .kpi-lbl{font-size:.8rem!important}"
+    ".stApp .kpi .ico{width:1.7rem!important;height:1.7rem!important;flex-basis:1.7rem!important;font-size:.85rem!important}"
+    ".stApp .kpi-val{font-size:1.25rem!important;line-height:1.3!important;margin:.1rem 0!important}"
+    ".stApp .kpi-val.sm{font-size:1rem!important}"
+    ".stApp .kpi-foot{margin:0!important}"
+    ".stApp .kpi-foot span{font-size:.75rem!important;padding:.1rem .45rem!important}"
+    ".stApp .kpi-wm{font-size:2.8rem!important}"
+    "</style>"
+)
+_KPI_CSS = """<style>
+.stApp .kpi-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:.75rem!important;margin:0!important}
+.stApp .kpi{--edge:var(--accent,#4F46E5);position:relative;overflow:hidden;display:flex!important;flex-direction:column;gap:.35rem;
+  min-height:0!important;height:auto!important;padding:.7rem .9rem!important;background:#fff!important;
+  border:1px solid #E2E8F0!important;border-left:3px solid var(--edge)!important;border-radius:12px!important;
+  box-shadow:0 2px 8px rgba(15,23,42,.06)!important}
+.stApp .kpi.up{--edge:#16A34A}
+.stApp .kpi.down{--edge:#DC2626}
+.stApp .kpi-top{display:flex!important;justify-content:space-between;align-items:center;gap:.5rem;margin:0!important}
+.stApp .kpi-lbl{font-size:.8rem!important;font-weight:600;color:#475569;text-transform:none!important;letter-spacing:0!important}
+.stApp .kpi .ico{display:grid!important;place-items:center;flex:0 0 1.6rem!important;width:1.6rem!important;height:1.6rem!important;font-size:.8rem!important;border-radius:8px!important}
+.stApp .kpi-val,.stApp .kpi-val.sm{font-size:1.3rem!important;font-weight:750;line-height:1.35!important;margin:0!important;color:#0F172A;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stApp .kpi-val.sm{font-size:1rem!important}
+.stApp .kpi-foot{display:flex!important;flex-wrap:wrap;gap:.3rem;margin:0!important}
+.stApp .kpi-foot span{font-size:.72rem!important;padding:.1rem .45rem!important;border-radius:999px}
+.stApp .kpi-wm{display:none!important}
+@media (max-width:900px){.stApp .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+</style>"""
 def hero_banner(
     eyebrow: str,
     title: str,
@@ -293,6 +329,7 @@ def hero_banner(
     sub = f'<div class="hm-sub">{escape(subtitle)}</div>' if subtitle else ""
 
     return (
+        _COMPACT_CSS +
         '<div class="hm-hero">'
         '<div class="hm-hero-left">'
         f'<div class="hm-eyebrow">{escape(eyebrow)}</div>'
@@ -335,6 +372,7 @@ def kpi_card(
 
 def kpi_grid(cards: Iterable[str]) -> str:
     return f'<div class="kpi-grid">{"".join(cards)}</div>'
+    # return f'{_COMPACT_CSS}<div class="kpi-grid">{"".join(cards)}</div>'
 
 
 def panel_header(title: str, icon: str, meta: str = "", live: bool = False) -> str:
