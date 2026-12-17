@@ -1,473 +1,298 @@
 
-import pandas as pd
-
 from psycopg2 import sql
-from psycopg2.extras import RealDictCursor
-
 from config.logger import log
-from database.connection import get_db_connection_cm
-
-from database.equity.price import PRICE_TABLES
-from database.equity.indicators import INDICATOR_TABLES
 
 
-# =========================================================
-# TABLE CONFIGURATION
-# =========================================================
+# --------------------------------------------------------------------------
+# ASSET TABLE CONFIGURATION
+# --------------------------------------------------------------------------
 
-PRICE_TABLE_MAP = {
-    prefix: f"{prefix}_price"
-    for prefix, _ in PRICE_TABLES
-}
-
-INDICATOR_TABLE_MAP = {
-    prefix: f"{prefix}_indicators"
-    for prefix, _ in INDICATOR_TABLES
-}
-
-SYMBOL_TABLE_MAP = {
-    prefix: symbol_table
-    for prefix, symbol_table in PRICE_TABLES
-}
-
-ASSET_TABLE_MAP = {
-    asset_type: {
-        "symbol_table": SYMBOL_TABLE_MAP[asset_type],
-        "price_table": PRICE_TABLE_MAP[asset_type],
-        "indicator_table": INDICATOR_TABLE_MAP[asset_type],
-    }
-    for asset_type in PRICE_TABLE_MAP
-    if asset_type in INDICATOR_TABLE_MAP
+ASSET_TABLE_CONFIG = {
+    "yahoo_india_equity": "yahoo_india_equity",
+    "yahoo_usa_equity": "yahoo_usa_equity",
+    "yahoo_global_index": "yahoo_global_index",
+    "yahoo_india_index": "yahoo_india_index",
+    "yahoo_commodity": "yahoo_commodity",
+    "yahoo_crypto": "yahoo_crypto",
+    "yahoo_forex": "yahoo_forex",
+    "nse_india_index": "nse_india_index",
 }
 
 
-# =========================================================
-# PRICE POSITION CONSTANTS
-# =========================================================
+# --------------------------------------------------------------------------
+# FETCH SCANNER SIGNALS WITH LATEST DAILY AND WEEKLY DATA
+# --------------------------------------------------------------------------
 
-POSITION_ABOVE = "Above Weekly High"
-POSITION_WITHIN = "Within Weekly Range"
-POSITION_BELOW = "Below Weekly Low"
-POSITION_UNAVAILABLE = "Unavailable"
+def fetch_scanner_signals_with_latest_data(cur, asset_type):
+    """
+    Retrieve scanner signals from the last six months with the latest
+    daily and weekly price/indicator data.
 
-SMA_ABOVE = "Above Daily SMA 20"
-SMA_BELOW = "Below Daily SMA 20"
-SMA_UNAVAILABLE = "SMA Unavailable"
-
-
-# =========================================================
-# CLASSIFY CURRENT PRICE POSITION
-# =========================================================
-
-def _classify_price_position(df: pd.DataFrame) -> pd.DataFrame:
-
-    if df.empty:
-        return df
-
-    close = pd.to_numeric(
-        df["daily_close"],
-        errors="coerce"
-    )
-
-    week_high = pd.to_numeric(
-        df["signal_week_high"],
-        errors="coerce"
-    )
-
-    week_low = pd.to_numeric(
-        df["signal_week_low"],
-        errors="coerce"
-    )
-
-    daily_sma = pd.to_numeric(
-        df["daily_sma_20"],
-        errors="coerce"
-    )
-
-    # -----------------------------------------------------
-    # VALIDATE SIGNAL WEEK RANGE
-    # -----------------------------------------------------
-
-    valid_range = (
-        close.notna()
-        & week_high.notna()
-        & week_low.notna()
-        & (week_high >= week_low)
-    )
-
-    # -----------------------------------------------------
-    # CLASSIFY PRICE POSITION
-    # -----------------------------------------------------
-
-    df["price_position"] = POSITION_UNAVAILABLE
-
-    df.loc[
-        valid_range & (close > week_high),
-        "price_position"
-    ] = POSITION_ABOVE
-
-    df.loc[
-        valid_range & (close < week_low),
-        "price_position"
-    ] = POSITION_BELOW
-
-    df.loc[
-        valid_range
-        & (close >= week_low)
-        & (close <= week_high),
-        "price_position"
-    ] = POSITION_WITHIN
-
-    # -----------------------------------------------------
-    # CLASSIFY WITHIN-RANGE PRICE AGAINST DAILY SMA 20
-    #
-    # Close >= SMA20 : Above Daily SMA 20
-    # Close < SMA20  : Below Daily SMA 20
-    #
-    # SMA unavailable is retained separately.
-    # -----------------------------------------------------
-
-    df["daily_sma_position"] = "Not Applicable"
-
-    within_range = (
-        df["price_position"] == POSITION_WITHIN
-    )
-
-    df.loc[
-        within_range,
-        "daily_sma_position"
-    ] = SMA_UNAVAILABLE
-
-    df.loc[
-        within_range & daily_sma.notna() & (close >= daily_sma),
-        "daily_sma_position"
-    ] = SMA_ABOVE
-
-    df.loc[
-        within_range & daily_sma.notna() & (close < daily_sma),
-        "daily_sma_position"
-    ] = SMA_BELOW
-
-    # -----------------------------------------------------
-    # DISTANCE FROM SIGNAL WEEK HIGH
-    # -----------------------------------------------------
-
-    df["distance_from_week_high_pct"] = (
-        (close - week_high)
-        .div(week_high.where(week_high != 0))
-        .mul(100)
-        .round(2)
-    )
-
-    # -----------------------------------------------------
-    # DISTANCE FROM SIGNAL WEEK LOW
-    # -----------------------------------------------------
-
-    df["distance_from_week_low_pct"] = (
-        (close - week_low)
-        .div(week_low.where(week_low != 0))
-        .mul(100)
-        .round(2)
-    )
-
-    return df
-
-
-# =========================================================
-# FETCH SCANNER SIGNALS WITH LATEST MARKET DATA
-# =========================================================
-
-def fetch_scanner_signals_with_latest_data() -> pd.DataFrame:
-
-    results = []
+    Optimized:
+      1. Filter scanner signals first.
+      2. Identify distinct symbols from those signals.
+      3. Fetch latest daily and weekly rows using indexed lookups.
+      4. Join the results back to scanner signals.
+    """
 
     try:
+        if asset_type not in ASSET_TABLE_CONFIG:
+            raise ValueError(f"Invalid asset_type: {asset_type}")
 
-        with get_db_connection_cm() as conn:
+        prefix = ASSET_TABLE_CONFIG[asset_type]
 
-            with conn.cursor(
-                cursor_factory=RealDictCursor
-            ) as cur:
+        price_table = sql.Identifier(f"{prefix}_price")
+        indicator_table = sql.Identifier(f"{prefix}_indicators")
 
-                # =========================================
-                # GET ASSET TYPES
-                # =========================================
+        query = sql.SQL("""
+            WITH recent_signals AS MATERIALIZED (
 
-                cur.execute("""
-                    SELECT DISTINCT asset_type
-                    FROM scanner_signals
-                    ORDER BY asset_type;
-                """)
+                SELECT
+                    s.asset_type,
+                    s.scanner_type,
+                    s.symbol_id,
+                    s.signal_date,
+                    s.signal_timeframe,
+                    s.signal_open,
+                    s.signal_high,
+                    s.signal_low,
+                    s.signal_close,
+                    s.signal_pct_price_change
+
+                FROM scanner_signals s
+
+                WHERE
+                    s.asset_type = %s
+                    AND s.signal_date >= CURRENT_DATE - INTERVAL '6 months'
+                    AND s.signal_date <= CURRENT_DATE
+            ),
 
-                asset_types = [
-                    row["asset_type"]
-                    for row in cur.fetchall()
-                ]
+            signal_symbols AS (
 
-                if not asset_types:
+                SELECT DISTINCT symbol_id
+                FROM recent_signals
+            ),
 
-                    log("No scanner signals found")
+            latest_daily AS MATERIALIZED (
+
+                SELECT
+                    ss.symbol_id,
+                    latest.*
 
-                    return pd.DataFrame()
+                FROM signal_symbols ss
 
-                # =========================================
-                # PROCESS EACH ASSET TYPE
-                # =========================================
+                CROSS JOIN LATERAL (
 
-                for asset_type in asset_types:
+                    SELECT
+                        p.date,
+                        p.open,
+                        p.high,
+                        p.low,
+                        p.close,
 
-                    table_config = ASSET_TABLE_MAP.get(
-                        asset_type
-                    )
+                        i.rsi_3,
+                        i.rsi_9,
+                        i.ema_rsi_9_3,
+                        i.wma_rsi_9_21,
+
+                        i.rs,
+                        i.rs_ma,
+                        i.rs_slope,
+                        i.rs_ma_rising,
+                        i.rs_ma_falling,
 
-                    if table_config is None:
+                        i.ce_long_stop,
+                        i.ce_short_stop,
+                        i.ce_direction,
+                        i.ce_buy_signal,
+                        i.ce_sell_signal,
 
-                        log(
-                            f"Unsupported asset_type: {asset_type}"
-                        )
+                        i.obv,
+                        i.obv_sma_21
 
-                        continue
+                    FROM {price_table} p
 
-                    symbol_table = table_config["symbol_table"]
-                    price_table = table_config["price_table"]
-                    indicator_table = table_config["indicator_table"]
+                    LEFT JOIN {indicator_table} i
+                        ON  i.symbol_id = p.symbol_id
+                        AND i.timeframe = p.timeframe
+                        AND i.date = p.date
 
-                    log(
-                        f"Fetching scanner data | "
-                        f"asset_type={asset_type}"
-                    )
+                    WHERE
+                        p.symbol_id = ss.symbol_id
+                        AND p.timeframe = '1d'
+
+                    ORDER BY p.date DESC
+                    LIMIT 1
+
+                ) latest
+            ),
 
-                    # =====================================
-                    # MAIN QUERY
-                    #
-                    # Fetch:
-                    # 1. Latest daily close
-                    # 2. Latest daily SMA 20
-                    # 3. Latest weekly SMA 20
-                    #
-                    # No latest weekly OHLC query.
-                    # =====================================
+            latest_weekly AS MATERIALIZED (
 
-                    query = sql.SQL("""
+                SELECT
+                    ss.symbol_id,
+                    latest.*
 
-                        SELECT
+                FROM signal_symbols ss
 
-                            -- SYMBOL INFORMATION
+                CROSS JOIN LATERAL (
 
-                            sym.symbol AS symbol_name,
-
-                            -- SIGNAL INFORMATION
-
-                            s.asset_type,
-                            s.scanner_type,
-                            s.symbol_id,
-                            s.signal_date,
-                            s.timeframe,
-
-                            s.signal_week_open,
-                            s.signal_week_high,
-                            s.signal_week_low,
-                            s.signal_week_close,
-
-                            s.pct_price_change,
-                            s.associated_index,
-
-                            -- LATEST DAILY CLOSE
-
-                            dp.date AS daily_date,
-                            dp.close AS daily_close,
-
-                            -- LATEST DAILY SMA 20
-
-                            di.sma_20 AS daily_sma_20,
-
-                            -- LATEST WEEKLY SMA 20
-
-                            wi.sma_20 AS weekly_sma_20
-
-                        FROM scanner_signals s
-
-                        -- SYMBOL TABLE
-
-                        LEFT JOIN {} sym
-                            ON sym.symbol_id = s.symbol_id
-
-                        -- LATEST DAILY PRICE
-
-                        LEFT JOIN LATERAL (
-
-                            SELECT
-                                date,
-                                close
-
-                            FROM {}
-
-                            WHERE
-                                symbol_id = s.symbol_id
-                                AND timeframe = '1d'
-
-                            ORDER BY date DESC
-
-                            LIMIT 1
-
-                        ) dp ON TRUE
-
-                        -- LATEST DAILY INDICATORS
-
-                        LEFT JOIN LATERAL (
-
-                            SELECT
-                                sma_20
-
-                            FROM {}
-
-                            WHERE
-                                symbol_id = s.symbol_id
-                                AND timeframe = '1d'
-
-                            ORDER BY date DESC
-
-                            LIMIT 1
-
-                        ) di ON TRUE
-
-                        -- LATEST WEEKLY INDICATORS
-                        -- ONLY SMA 20 IS FETCHED
-
-                        LEFT JOIN LATERAL (
-
-                            SELECT
-                                sma_20
-
-                            FROM {}
-
-                            WHERE
-                                symbol_id = s.symbol_id
-                                AND timeframe = '1wk'
-
-                            ORDER BY date DESC
-
-                            LIMIT 1
-
-                        ) wi ON TRUE
-
-                        WHERE s.asset_type = %s
-
-                        ORDER BY
-                            s.signal_date DESC,
-                            sym.symbol ASC;
-
-                    """).format(
-
-                        sql.Identifier(symbol_table),
-                        sql.Identifier(price_table),
-                        sql.Identifier(indicator_table),
-                        sql.Identifier(indicator_table),
-
-                    )
-
-                    cur.execute(
-                        query,
-                        (asset_type,)
-                    )
-
-                    rows = cur.fetchall()
-
-                    results.extend(
-                        dict(row)
-                        for row in rows
-                    )
-
-                    log(
-                        f"Fetched {len(rows)} scanner records "
-                        f"for {asset_type}"
-                    )
-
-        # =============================================
-        # CREATE DATAFRAME
-        # =============================================
-
-        df = pd.DataFrame(results)
-
-        if df.empty:
-
-            log("No scanner records available")
-
-            return df
-
-        # =============================================
-        # NORMALIZE SIGNAL DATE
-        # =============================================
-
-        df["signal_date"] = pd.to_datetime(
-            df["signal_date"],
-            errors="coerce"
+                    SELECT
+                        p.date,
+                        p.open,
+                        p.high,
+                        p.low,
+                        p.close,
+
+                        i.rsi_3,
+                        i.rsi_9,
+                        i.ema_rsi_9_3,
+                        i.wma_rsi_9_21,
+
+                        i.rs,
+                        i.rs_ma,
+                        i.rs_slope,
+                        i.rs_ma_rising,
+                        i.rs_ma_falling,
+
+                        i.ce_long_stop,
+                        i.ce_short_stop,
+                        i.ce_direction,
+                        i.ce_buy_signal,
+                        i.ce_sell_signal,
+
+                        i.obv,
+                        i.obv_sma_21
+
+                    FROM {price_table} p
+
+                    LEFT JOIN {indicator_table} i
+                        ON  i.symbol_id = p.symbol_id
+                        AND i.timeframe = p.timeframe
+                        AND i.date = p.date
+
+                    WHERE
+                        p.symbol_id = ss.symbol_id
+                        AND p.timeframe = '1wk'
+
+                    ORDER BY p.date DESC
+                    LIMIT 1
+
+                ) latest
+            )
+
+            SELECT
+
+                s.asset_type,
+                s.scanner_type,
+                s.symbol_id,
+                s.signal_date,
+                s.signal_timeframe,
+
+                s.signal_open,
+                s.signal_high,
+                s.signal_low,
+                s.signal_close,
+                s.signal_pct_price_change,
+
+                -- DAILY DATA
+
+                d.date AS daily_date,
+
+                d.open AS daily_open,
+                d.high AS daily_high,
+                d.low AS daily_low,
+                d.close AS daily_close,
+
+                d.rsi_3 AS daily_rsi_3,
+                d.rsi_9 AS daily_rsi_9,
+                d.ema_rsi_9_3 AS daily_ema_rsi_9_3,
+                d.wma_rsi_9_21 AS daily_wma_rsi_9_21,
+
+                d.rs AS daily_rs,
+                d.rs_ma AS daily_rs_ma,
+                d.rs_slope AS daily_rs_slope,
+                d.rs_ma_rising AS daily_rs_ma_rising,
+                d.rs_ma_falling AS daily_rs_ma_falling,
+
+                d.ce_long_stop AS daily_ce_long_stop,
+                d.ce_short_stop AS daily_ce_short_stop,
+                d.ce_direction AS daily_ce_direction,
+                d.ce_buy_signal AS daily_ce_buy_signal,
+                d.ce_sell_signal AS daily_ce_sell_signal,
+
+                d.obv AS daily_obv,
+                d.obv_sma_21 AS daily_obv_sma_21,
+
+                -- WEEKLY DATA
+
+                w.date AS weekly_date,
+
+                w.open AS weekly_open,
+                w.high AS weekly_high,
+                w.low AS weekly_low,
+                w.close AS weekly_close,
+
+                w.rsi_3 AS weekly_rsi_3,
+                w.rsi_9 AS weekly_rsi_9,
+                w.ema_rsi_9_3 AS weekly_ema_rsi_9_3,
+                w.wma_rsi_9_21 AS weekly_wma_rsi_9_21,
+
+                w.rs AS weekly_rs,
+                w.rs_ma AS weekly_rs_ma,
+                w.rs_slope AS weekly_rs_slope,
+                w.rs_ma_rising AS weekly_rs_ma_rising,
+                w.rs_ma_falling AS weekly_rs_ma_falling,
+
+                w.ce_long_stop AS weekly_ce_long_stop,
+                w.ce_short_stop AS weekly_ce_short_stop,
+                w.ce_direction AS weekly_ce_direction,
+                w.ce_buy_signal AS weekly_ce_buy_signal,
+                w.ce_sell_signal AS weekly_ce_sell_signal,
+
+                w.obv AS weekly_obv,
+                w.obv_sma_21 AS weekly_obv_sma_21
+
+            FROM recent_signals s
+
+            LEFT JOIN latest_daily d
+                ON d.symbol_id = s.symbol_id
+
+            LEFT JOIN latest_weekly w
+                ON w.symbol_id = s.symbol_id
+
+            ORDER BY
+                s.signal_date DESC,
+                s.symbol_id;
+
+        """).format(
+            price_table=price_table,
+            indicator_table=indicator_table,
         )
 
-        # =============================================
-        # EXTRACT SIGNAL YEAR
-        # =============================================
+        cur.execute(query, (asset_type,))
 
-        df["signal_year"] = (
-            df["signal_date"]
-            .dt.year
-            .astype("Int64")
-        )
-
-        # =============================================
-        # CLASSIFY CURRENT PRICE POSITION
-        # =============================================
-
-        df = _classify_price_position(df)
-
-        # =============================================
-        # SORT ALL SIGNALS
-        # =============================================
-
-        df = df.sort_values(
-            by=[
-                "signal_date",
-                "symbol_name"
-            ],
-            ascending=[
-                False,
-                True
-            ],
-            na_position="last"
-        ).reset_index(drop=True)
-
-        # =============================================
-        # LOG SUMMARY
-        # =============================================
-
-        position_counts = (
-            df["price_position"]
-            .value_counts()
-            .to_dict()
-        )
-
-        sma_counts = (
-            df.loc[
-                df["price_position"] == POSITION_WITHIN,
-                "daily_sma_position"
-            ]
-            .value_counts()
-            .to_dict()
-        )
+        columns = [desc[0] for desc in cur.description]
+        rows = cur.fetchall()
 
         log(
-            f"Scanner data enrichment completed | "
-            f"total={len(df)} | "
-            f"positions={position_counts} | "
-            f"within_range_sma={sma_counts}"
+            f"Retrieved {len(rows)} scanner records "
+            f"for {asset_type}"
         )
 
-        return df
+        return [
+            dict(zip(columns, row))
+            for row in rows
+        ]
 
     except Exception as e:
-
-        log(
-            f"Failed to fetch enriched scanner signals: {e}"
-        )
-
+        log(f"ERROR retrieving scanner data: {e}")
         raise
+
+
+# --------------------------------------------------------------------------
+# BACKWARD COMPATIBILITY
+# --------------------------------------------------------------------------
+
+def get_scanner_data(cur, asset_type):
+    return fetch_scanner_signals_with_latest_data(cur, asset_type)
