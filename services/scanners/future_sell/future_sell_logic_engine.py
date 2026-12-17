@@ -1,5 +1,5 @@
 
-# services/scanners/future_breakdown/future_breakdown_logic_engine.py
+# services/scanners/future_sell/future_sell_logic_engine.py
 
 import pandas as pd
 

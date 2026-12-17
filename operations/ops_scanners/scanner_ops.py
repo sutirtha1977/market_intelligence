@@ -18,7 +18,7 @@ from core.widgets import (
 
 from services.scanners.weekly.weekly_scanner_entry import weekly_entry_engine
 from services.scanners.momentum.momentum_scanner_entry import momentum_entry_engine
-from services.scanners.future_breakdown.future_breakdown_scanner_entry import future_breakdown_entry_engine
+from services.scanners.future_sell.future_sell_scanner_entry import future_sell_entry_engine
 
 
 # --------------------------------------------------------------------------
@@ -273,9 +273,9 @@ SCANNERS = (
         key="future_breakdown",
         title="FUTURE SELL",
         icon="graph-down-arrow",
-        description="Future breakdown setup.",
+        description="Future Sell setup.",
         params=scanner_params(),
-        run=future_breakdown_entry_engine,
+        run=future_sell_entry_engine,
         button="Run Future Sell",
         conditions=(
             "Previous Weekly RSI(9) > Previous Weekly WMA(RSI(9), 21)",
