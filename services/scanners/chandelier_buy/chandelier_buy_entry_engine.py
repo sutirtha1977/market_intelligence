@@ -22,6 +22,7 @@ def chandelier_buy_entry_engine(
     return run_scanner(
         asset_type=asset_type,
         scanner_name=scanner_name,
+        scanner_bias="BUY",
         data_func=data_logic,
         logic_func=scanner_logic,
         display_func=display_engine,

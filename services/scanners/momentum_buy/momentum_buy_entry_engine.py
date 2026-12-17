@@ -21,6 +21,7 @@ def momentum_buy_entry_engine(
     return run_scanner(
         asset_type=asset_type,
         scanner_name=scanner_name,
+        scanner_bias="BUY",
         data_func=data_engine,
         logic_func=logic_engine,
         display_func=display_engine,

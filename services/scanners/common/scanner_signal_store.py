@@ -12,16 +12,25 @@ from config.logger import log
 
 BATCH_SIZE = 1000
 
+VALID_SCANNER_BIASES = {"Buy", "Sell"}
+
 
 def save_scanner_signals(
     df: pd.DataFrame,
     asset_type: str,
-    scanner_name: str
+    scanner_name: str,
+    scanner_bias: str
 ) -> int:
     """
     Save scanner signals into the unified scanner_signals table.
 
     Uses UPSERT to insert new signals or update existing signals.
+
+    Args:
+        df: Scanner results DataFrame.
+        asset_type: Asset table identifier.
+        scanner_name: Name of the scanner.
+        scanner_bias: Signal direction (Buy or Sell).
 
     Returns:
         Number of records processed.
@@ -33,6 +42,18 @@ def save_scanner_signals(
             f"{asset_type} / {scanner_name}"
         )
         return 0
+
+    # --------------------------------------------------
+    # VALIDATE SCANNER BIAS
+    # --------------------------------------------------
+
+    scanner_bias = str(scanner_bias).strip().capitalize()
+
+    if scanner_bias not in VALID_SCANNER_BIASES:
+        raise ValueError(
+            f"Invalid scanner_bias: {scanner_bias}. "
+            f"Expected 'Buy' or 'Sell'."
+        )
 
     # --------------------------------------------------
     # REQUIRED COLUMNS
@@ -109,7 +130,7 @@ def save_scanner_signals(
         )
 
         signals["symbol_id"] = (
-            signals["symbol_id"].astype(int)
+            signals["symbol_id"].astype("int64")
         )
 
         signals["signal_timeframe"] = (
@@ -152,23 +173,28 @@ def save_scanner_signals(
                 return None
             return value
 
+        # --------------------------------------------------
+        # PREPARE INSERT VALUES
+        # --------------------------------------------------
+
         values = []
 
-        for row in signals.itertuples(index=False):
+        for _, row in signals.iterrows():
 
             values.append((
                 asset_type,
                 scanner_name,
-                int(row.symbol_id),
-                row.signal_date,
-                row.signal_timeframe,
-                clean_value(row.signal_open),
-                clean_value(row.signal_high),
-                clean_value(row.signal_low),
-                clean_value(row.signal_close),
-                clean_value(row.signal_pct_price_change),
-                clean_value(row.marketcap),
-                row.sector
+                scanner_bias,
+                int(row["symbol_id"]),
+                row["signal_date"],
+                row["signal_timeframe"],
+                clean_value(row["signal_open"]),
+                clean_value(row["signal_high"]),
+                clean_value(row["signal_low"]),
+                clean_value(row["signal_close"]),
+                clean_value(row["signal_pct_price_change"]),
+                clean_value(row["marketcap"]),
+                row["sector"]
             ))
 
         # --------------------------------------------------
@@ -176,9 +202,10 @@ def save_scanner_signals(
         # --------------------------------------------------
 
         insert_sql = """
-            INSERT INTO scanner_signals (
+            INSERT INTO public.scanner_signals (
                 asset_type,
                 scanner_name,
+                scanner_bias,
                 symbol_id,
                 signal_date,
                 signal_timeframe,
@@ -202,6 +229,8 @@ def save_scanner_signals(
 
             DO UPDATE SET
 
+                scanner_bias = EXCLUDED.scanner_bias,
+
                 signal_open = EXCLUDED.signal_open,
                 signal_high = EXCLUDED.signal_high,
                 signal_low = EXCLUDED.signal_low,
@@ -211,6 +240,10 @@ def save_scanner_signals(
                 marketcap = EXCLUDED.marketcap,
                 sector = EXCLUDED.sector
         """
+
+        # --------------------------------------------------
+        # SAVE IN BATCHES
+        # --------------------------------------------------
 
         with get_db_connection_cm() as conn:
 
@@ -228,7 +261,8 @@ def save_scanner_signals(
         log(
             f"✅ Saved {len(values)} signals | "
             f"Asset: {asset_type} | "
-            f"Scanner: {scanner_name}"
+            f"Scanner: {scanner_name} | "
+            f"Bias: {scanner_bias}"
         )
 
         return len(values)
@@ -239,6 +273,7 @@ def save_scanner_signals(
             f"❌ Failed saving scanner signals | "
             f"Asset: {asset_type} | "
             f"Scanner: {scanner_name} | "
+            f"Bias: {scanner_bias} | "
             f"Error: {e}"
         )
 

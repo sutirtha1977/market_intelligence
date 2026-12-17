@@ -18,6 +18,7 @@ from services.scanners.common.scanner_signal_store import (
 def run_scanner(
     asset_type: str,
     scanner_name: str,
+    scanner_bias: str,
     data_func: Callable,
     logic_func: Callable,
     display_func: Callable,
@@ -26,6 +27,16 @@ def run_scanner(
 ) -> pd.DataFrame:
     """
     Generic execution engine for all scanners.
+
+    Args:
+        asset_type: Asset category.
+        scanner_name: Scanner name.
+        scanner_bias: Signal direction (Buy or Sell).
+        data_func: Function to extract market data.
+        logic_func: Function to apply scanner conditions.
+        display_func: Function to format current-year signals.
+        start_year: Starting year for scanner execution.
+        lookback_years: Number of years to process.
 
     Flow:
         1. Prepare scanner output folder.
@@ -42,6 +53,18 @@ def run_scanner(
     """
 
     try:
+
+        # --------------------------------------------------
+        # VALIDATE SCANNER BIAS
+        # --------------------------------------------------
+
+        scanner_bias = str(scanner_bias).strip().capitalize()
+
+        if scanner_bias not in {"Buy", "Sell"}:
+            raise ValueError(
+                f"Invalid scanner_bias: {scanner_bias}. "
+                f"Expected 'Buy' or 'Sell'."
+            )
 
         start_year = start_year or date.today().year
 
@@ -81,6 +104,7 @@ def run_scanner(
                 log(
                     f"🔍 Running scanner: "
                     f"{scanner_name} | "
+                    f"Bias: {scanner_bias} | "
                     f"Asset: {asset_type} | "
                     f"Year: {year}"
                 )
@@ -148,7 +172,8 @@ def run_scanner(
                 saved_count = save_scanner_signals(
                     df=signals,
                     asset_type=asset_type,
-                    scanner_name=scanner_name
+                    scanner_name=scanner_name,
+                    scanner_bias=scanner_bias
                 )
 
                 total_saved += saved_count
@@ -202,6 +227,7 @@ def run_scanner(
         log(
             f"🏁 Scanner completed: "
             f"{scanner_name} | "
+            f"Bias: {scanner_bias} | "
             f"Asset: {asset_type} | "
             f"Database records processed: {total_saved}"
         )
