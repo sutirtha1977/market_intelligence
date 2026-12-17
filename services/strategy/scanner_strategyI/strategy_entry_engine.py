@@ -1,4 +1,4 @@
-# services/strategy/scanner_strategy/strategy_scanner_entry.py
+# services/strategy/scanner_strategy/strategy_entry_engine.py
 
 from datetime import date
 

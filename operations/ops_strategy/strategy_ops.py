@@ -13,7 +13,7 @@ from config.db_config import ASSET_CHOICE_MAP
 from core.ui_helpers import action_button
 from core.widgets import get_horizontal_internal_tab_styles
 
-from services.strategy.scanner_strategyI.strategy_scanner_entry import strategy_entry_engine
+from services.strategy.scanner_strategyI.strategy_entry_engine import strategy_entry_engine
 # from services.strategy.backtest_momentum.scanner_service_momentum import (
 #     scanner_backtest_momentum,
 # )
