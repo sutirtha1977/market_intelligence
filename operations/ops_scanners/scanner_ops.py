@@ -299,7 +299,7 @@ SCANNERS = (
     # ------------------------------------------------------
 
     Scanner(
-        key="future_breakdown",
+        key="future_sell",
         title="FUTURE SELL",
         icon="graph-down-arrow",
         description="Future Sell setup.",
