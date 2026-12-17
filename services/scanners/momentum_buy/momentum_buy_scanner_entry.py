@@ -1,4 +1,4 @@
-# services/scanners/momentum/momentum_scanner_entry.py
+# services/scanners/momentum_buy/momentum_buy_scanner_entry.py
 
 from datetime import date
 
@@ -7,11 +7,11 @@ import pandas as pd
 from services.scanners.common.scanner_runner import run_scanner
 from services.scanners.common.scanner_display_engine import display_engine
 
-from services.scanners.momentum.momentum_data_engine import data_engine
-from services.scanners.momentum.momentum_logic_engine import logic_engine
+from services.scanners.momentum_buy.momentum_buy_data_engine import data_engine
+from services.scanners.momentum_buy.momentum_buy_logic_engine import logic_engine
 
 
-def momentum_entry_engine(
+def momentum_buy_entry_engine(
     asset_type: str = "yahoo_india_equity",
     start_year: int | None = None,
     lookback_years: int = 5,

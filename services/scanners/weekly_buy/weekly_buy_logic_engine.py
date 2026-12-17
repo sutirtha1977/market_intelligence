@@ -1,5 +1,5 @@
 
-# services/scanners/weekly/weekly_logic_engine.py
+# services/scanners/weekly_buy/weekly_buy_logic_engine.py
 
 import pandas as pd
 
