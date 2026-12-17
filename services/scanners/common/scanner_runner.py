@@ -148,7 +148,7 @@ def run_scanner(
                 saved_count = save_scanner_signals(
                     df=signals,
                     asset_type=asset_type,
-                    scanner_type=scanner_name
+                    scanner_name=scanner_name
                 )
 
                 total_saved += saved_count

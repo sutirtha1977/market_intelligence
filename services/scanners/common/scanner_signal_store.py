@@ -16,7 +16,7 @@ BATCH_SIZE = 1000
 def save_scanner_signals(
     df: pd.DataFrame,
     asset_type: str,
-    scanner_type: str
+    scanner_name: str
 ) -> int:
     """
     Save scanner signals into the unified scanner_signals table.
@@ -30,7 +30,7 @@ def save_scanner_signals(
     if df is None or df.empty:
         log(
             f"No signals to save: "
-            f"{asset_type} / {scanner_type}"
+            f"{asset_type} / {scanner_name}"
         )
         return 0
 
@@ -139,7 +139,7 @@ def save_scanner_signals(
         if signals.empty:
             log(
                 f"No valid signals to save: "
-                f"{asset_type} / {scanner_type}"
+                f"{asset_type} / {scanner_name}"
             )
             return 0
 
@@ -158,7 +158,7 @@ def save_scanner_signals(
 
             values.append((
                 asset_type,
-                scanner_type,
+                scanner_name,
                 int(row.symbol_id),
                 row.signal_date,
                 row.signal_timeframe,
@@ -178,7 +178,7 @@ def save_scanner_signals(
         insert_sql = """
             INSERT INTO scanner_signals (
                 asset_type,
-                scanner_type,
+                scanner_name,
                 symbol_id,
                 signal_date,
                 signal_timeframe,
@@ -194,7 +194,7 @@ def save_scanner_signals(
 
             ON CONFLICT (
                 asset_type,
-                scanner_type,
+                scanner_name,
                 symbol_id,
                 signal_date,
                 signal_timeframe
@@ -228,7 +228,7 @@ def save_scanner_signals(
         log(
             f"✅ Saved {len(values)} signals | "
             f"Asset: {asset_type} | "
-            f"Scanner: {scanner_type}"
+            f"Scanner: {scanner_name}"
         )
 
         return len(values)
@@ -238,7 +238,7 @@ def save_scanner_signals(
         log(
             f"❌ Failed saving scanner signals | "
             f"Asset: {asset_type} | "
-            f"Scanner: {scanner_type} | "
+            f"Scanner: {scanner_name} | "
             f"Error: {e}"
         )
 

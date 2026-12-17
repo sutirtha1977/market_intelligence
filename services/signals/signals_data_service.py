@@ -49,7 +49,7 @@ def fetch_scanner_signals_with_latest_data(cur, asset_type):
 
                 SELECT
                     s.asset_type,
-                    s.scanner_type,
+                    s.scanner_name,
                     s.symbol_id,
                     s.signal_date,
                     s.signal_timeframe,
@@ -184,7 +184,7 @@ def fetch_scanner_signals_with_latest_data(cur, asset_type):
             SELECT
 
                 s.asset_type,
-                s.scanner_type,
+                s.scanner_name,
                 s.symbol_id,
                 s.signal_date,
                 s.signal_timeframe,

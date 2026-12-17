@@ -15,7 +15,8 @@ def create_scanner_tables(cur):
         CREATE TABLE IF NOT EXISTS scanner_signals (
 
             asset_type TEXT NOT NULL,
-            scanner_type TEXT NOT NULL,
+            scanner_name TEXT NOT NULL,
+            scanner_bias TEXT,
 
             symbol_id INTEGER NOT NULL,
             signal_date DATE NOT NULL,
@@ -34,7 +35,7 @@ def create_scanner_tables(cur):
 
             PRIMARY KEY (
                 asset_type,
-                scanner_type,
+                scanner_name,
                 symbol_id,
                 signal_date,
                 signal_timeframe
@@ -51,7 +52,7 @@ def create_scanner_tables(cur):
         CREATE INDEX IF NOT EXISTS idx_ss_scan
         ON scanner_signals (
             asset_type,
-            scanner_type,
+            scanner_name,
             signal_timeframe,
             signal_date DESC
         );
