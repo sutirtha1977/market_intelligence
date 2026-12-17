@@ -462,7 +462,7 @@ def setup_page():
 
     st.set_page_config(
         page_title="Analytics Platform",
-        page_icon="📊",
+        page_icon="💹",
         layout="wide",
         initial_sidebar_state="expanded"
     )
