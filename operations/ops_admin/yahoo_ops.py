@@ -1,3 +1,4 @@
+
 import streamlit as st
 from streamlit_option_menu import option_menu
 from datetime import datetime
@@ -8,114 +9,311 @@ from config.db_config import ASSET_CHOICE_MAP
 from core.ui_helpers import action_button, show_message
 from core.widgets import get_horizontal_internal_tab_styles
 
+from core.styles import (
+    FONT_FAMILY,
+    FONT_SIZE,
+    CARD_SHADOW,
+    CARD_SHADOW_HOVER,
+    COLOR_MAP,
+    THEME,
+    get_section_accent,
+)
+
 from services.equity.yahoo.yahoo_service import insert_yahoo_price_data
 from services.indicator.indicator_engine import refresh_indicators
 
 
-# --------------------------------------------------------------------------
+# ==========================================================
+# SESSION STATE
+# ==========================================================
+
 st.session_state.setdefault("yahoo_message", None)
 
-# Each card has its own accent colour, set through the container key.
-# The accent drives the top edge, the icon badge and the action button.
-PAGE_STYLE = """
+
+# ==========================================================
+# DESIGN SYSTEM
+# ==========================================================
+
+PAGE_ACCENT = get_section_accent("india_equity")
+
+PRICE_ACCENT = {
+    "main": COLOR_MAP["blue-60"],
+    "dark": COLOR_MAP["blue-80"],
+    "soft": COLOR_MAP["blue-100"],
+    "end": COLOR_MAP["blue-50"],
+}
+
+INDICATOR_ACCENT = {
+    "main": COLOR_MAP["teal-50"],
+    "dark": COLOR_MAP["teal-90"],
+    "soft": "#CCFBF1",
+    "end": COLOR_MAP["teal-70"],
+}
+
+RS_ACCENT = {
+    "main": COLOR_MAP["violet-70"],
+    "dark": COLOR_MAP["violet-90"],
+    "soft": COLOR_MAP["violet-30"],
+    "end": COLOR_MAP["violet-50"],
+}
+
+
+# ==========================================================
+# PAGE CSS
+# ==========================================================
+
+PAGE_STYLE = f"""
 <style>
-/* ---------- card accents (container key -> colour) ---------- */
-.st-key-card_price      { --accent: #2563EB; }   /* blue   */
-.st-key-card_indicators { --accent: #0D9488; }   /* teal   */
-.st-key-card_rs         { --accent: #7C3AED; }   /* violet */
 
-/* ---------- card ---------- */
-[class*="st-key-card_"] {
-    padding: 1.1rem 1.35rem 1.2rem;
-    background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
-    border: 1px solid #E5E7EB;
-    border-top: 4px solid var(--accent, #2563EB);
+/* ======================================================
+   GLOBAL
+   ====================================================== */
+
+.stApp {{
+    font-family: {FONT_FAMILY};
+    font-size: {FONT_SIZE};
+}}
+
+/* ======================================================
+   PAGE BACKGROUND
+   ====================================================== */
+
+.stApp {{
+    background: {THEME["background"]};
+}}
+
+/* ======================================================
+   PRICE DATA CARD
+   ====================================================== */
+
+.st-key-card_price {{
+    --card-accent: {PRICE_ACCENT["main"]};
+    --card-dark: {PRICE_ACCENT["dark"]};
+    --card-soft: {PRICE_ACCENT["soft"]};
+    --card-end: {PRICE_ACCENT["end"]};
+}}
+
+/* ======================================================
+   TECHNICAL INDICATORS CARD
+   ====================================================== */
+
+.st-key-card_indicators {{
+    --card-accent: {INDICATOR_ACCENT["main"]};
+    --card-dark: {INDICATOR_ACCENT["dark"]};
+    --card-soft: {INDICATOR_ACCENT["soft"]};
+    --card-end: {INDICATOR_ACCENT["end"]};
+}}
+
+/* ======================================================
+   RELATIVE STRENGTH CARD
+   ====================================================== */
+
+.st-key-card_rs {{
+    --card-accent: {RS_ACCENT["main"]};
+    --card-dark: {RS_ACCENT["dark"]};
+    --card-soft: {RS_ACCENT["soft"]};
+    --card-end: {RS_ACCENT["end"]};
+}}
+
+/* ======================================================
+   CARD CONTAINER
+   ====================================================== */
+
+[class*="st-key-card_"] {{
+    padding: 1.25rem 1.35rem 1.3rem;
+    background: {THEME["surface"]};
+    border: 1px solid {THEME["border"]};
+    border-top: 5px solid var(--card-accent);
     border-radius: 16px;
-    box-shadow: 0 6px 20px rgba(15, 23, 42, .07);
-}
+    box-shadow: {CARD_SHADOW};
+    transition: box-shadow .2s ease, transform .2s ease;
+}}
 
-/* ---------- card header ---------- */
-.card-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-.card-head .badge {
-    flex: 0 0 44px;
-    width: 44px; height: 44px;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 12px;
-    font-size: 1.25rem;
-    background: linear-gradient(
-        135deg,
-        var(--accent, #2563EB),
-        color-mix(in srgb, var(--accent, #2563EB) 55%, #FFFFFF)
-    );
-    box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
-}
-.card-head .title { font-size: 1.2rem; font-weight: 800; color: #0F172A; line-height: 1.25; }
-.card-head .desc  { font-size: .95rem; color: #64748B; margin-top: 2px; }
+[class*="st-key-card_"]:hover {{
+    box-shadow: {CARD_SHADOW_HOVER};
+    transform: translateY(-2px);
+}}
 
-/* ---------- inputs ---------- */
-[class*="st-key-card_"] label[data-testid="stWidgetLabel"] p {
-    font-size: .92rem !important; font-weight: 600; color: #334155;
-}
-[class*="st-key-card_"] div[data-baseweb="select"] > div,
-[class*="st-key-card_"] div[data-baseweb="input"] > div {
-    min-height: 42px;
-    border-radius: 10px !important;
-    border-color: #E5E7EB !important;
-    background: #FFFFFF !important;
-    font-size: 1rem;
-}
-[class*="st-key-card_"] div[data-baseweb="select"] > div:hover,
-[class*="st-key-card_"] div[data-baseweb="input"] > div:hover {
-    border-color: var(--accent, #2563EB) !important;
-}
-[class*="st-key-card_"] div[data-baseweb="select"] > div:focus-within,
-[class*="st-key-card_"] div[data-baseweb="input"] > div:focus-within {
-    border-color: var(--accent, #2563EB) !important;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #2563EB) 22%, transparent);
-}
-[class*="st-key-card_"] hr {
-    margin: .9rem 0 !important;
-    border-color: #E5E7EB !important;
-}
+/* ======================================================
+   CARD HEADER
+   ====================================================== */
 
-/* ---------- action buttons: accent gradient ---------- */
-[class*="st-key-card_"] .stButton > button {
-    width: 100%;
-    min-height: 3rem;
-    border: none;
-    border-radius: 10px;
-    background: linear-gradient(
-        135deg,
-        var(--accent, #2563EB),
-        color-mix(in srgb, var(--accent, #2563EB) 70%, #000000)
-    );
-    box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
-    transition: filter .15s ease, transform .15s ease;
-}
-[class*="st-key-card_"] .stButton > button,
-[class*="st-key-card_"] .stButton > button p {
+.card-head {{
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+}}
+
+.card-head .badge {{
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 13px;
+    font-size: 1.35rem;
     color: #FFFFFF;
-    font-size: 1rem;
-    font-weight: 600;
-}
-[class*="st-key-card_"] .stButton > button:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-}
+    background: linear-gradient(
+        135deg,
+        var(--card-dark),
+        var(--card-accent)
+    );
+    box-shadow: 0 5px 12px color-mix(
+        in srgb,
+        var(--card-accent) 28%,
+        transparent
+    );
+}}
 
-/* ---------- progress + alerts ---------- */
-[data-testid="stProgress"] [role="progressbar"] { border-radius: 999px; }
-[data-testid="stProgress"] [role="progressbar"] > div {
-    background: linear-gradient(90deg, #2563EB, #7C3AED) !important;
+.card-head .title {{
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: {THEME["text"]};
+    line-height: 1.3;
+}}
+
+.card-head .desc {{
+    font-size: .9rem;
+    color: {THEME["text_secondary"]};
+    margin-top: 3px;
+}}
+
+/* ======================================================
+   CARD INPUT LABELS
+   ====================================================== */
+
+[class*="st-key-card_"] label[data-testid="stWidgetLabel"] p {{
+    font-size: .92rem !important;
+    font-weight: 650;
+    color: {THEME["text"]};
+}}
+
+/* ======================================================
+   INPUT FIELDS
+   ====================================================== */
+
+[class*="st-key-card_"] div[data-baseweb="select"] > div,
+[class*="st-key-card_"] div[data-baseweb="input"] > div {{
+    min-height: 43px;
+    border-radius: 10px !important;
+    border: 1px solid {THEME["border"]} !important;
+    background: {COLOR_MAP["white"]} !important;
+    font-size: 1rem;
+}}
+
+[class*="st-key-card_"] div[data-baseweb="select"] > div:hover,
+[class*="st-key-card_"] div[data-baseweb="input"] > div:hover {{
+    border-color: var(--card-accent) !important;
+}}
+
+[class*="st-key-card_"] div[data-baseweb="select"] > div:focus-within,
+[class*="st-key-card_"] div[data-baseweb="input"] > div:focus-within {{
+    border-color: var(--card-accent) !important;
+    box-shadow: 0 0 0 3px color-mix(
+        in srgb,
+        var(--card-accent) 18%,
+        transparent
+    ) !important;
+}}
+
+/* ======================================================
+   DISABLED INPUT
+   ====================================================== */
+
+[class*="st-key-card_"] input:disabled {{
+    background: {COLOR_MAP["gray-10"]} !important;
+    color: {THEME["text_secondary"]} !important;
+}}
+
+/* ======================================================
+   DIVIDERS
+   ====================================================== */
+
+[class*="st-key-card_"] hr {{
+    margin: 1rem 0 !important;
+    border-color: {THEME["border"]} !important;
+}}
+
+/* ======================================================
+   ACTION BUTTONS
+   ====================================================== */
+
+[class*="st-key-card_"] .stButton > button {{
+    width: 100%;
+    min-height: 3.1rem;
+    border: none !important;
+    border-radius: 10px;
+    color: #FFFFFF !important;
+    background: linear-gradient(
+        135deg,
+        var(--card-accent),
+        var(--card-dark)
+    ) !important;
+    box-shadow: 0 5px 14px color-mix(
+        in srgb,
+        var(--card-accent) 25%,
+        transparent
+    );
+    transition: filter .15s ease, transform .15s ease;
+}}
+
+[class*="st-key-card_"] .stButton > button p {{
+    color: #FFFFFF !important;
+    font-size: 1rem;
+    font-weight: 650;
+}}
+
+[class*="st-key-card_"] .stButton > button:hover {{
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+}}
+
+/* ======================================================
+   PROGRESS
+   ====================================================== */
+
+[data-testid="stProgress"] [role="progressbar"] {{
     border-radius: 999px;
-}
-[data-testid="stProgress"] p { font-size: .95rem; color: #475569; }
-[data-testid="stAlert"] { border-radius: 12px; font-size: 1rem; }
+}}
+
+[data-testid="stProgress"] [role="progressbar"] > div {{
+    background: {COLOR_MAP["primary-gradient"]} !important;
+    border-radius: 999px;
+}}
+
+[data-testid="stProgress"] p {{
+    font-size: .95rem;
+    color: {THEME["text_secondary"]};
+}}
+
+/* ======================================================
+   ALERTS
+   ====================================================== */
+
+[data-testid="stAlert"] {{
+    border-radius: 12px;
+    font-size: 1rem;
+}}
+
+/* ======================================================
+   NUMERICAL PROGRESS CAPTIONS
+   ====================================================== */
+
+[class*="st-key-card_"] [data-testid="stCaptionContainer"] p {{
+    color: {THEME["text_secondary"]};
+    font-size: .88rem;
+}}
+
 </style>
 """
 
 
-# --------------------------------------------------------------------------
+# ==========================================================
+# ASSET SELECTION
+# ==========================================================
+
 def get_asset_choice(key: str) -> tuple[str, str]:
 
     asset_label = st.selectbox(
@@ -127,8 +325,15 @@ def get_asset_choice(key: str) -> tuple[str, str]:
     return asset_label, ASSET_CHOICE_MAP[asset_label]
 
 
-# --------------------------------------------------------------------------
-def section_header(title: str, description: str, icon: str = "📊") -> None:
+# ==========================================================
+# SECTION HEADER
+# ==========================================================
+
+def section_header(
+    title: str,
+    description: str,
+    icon: str = "📊"
+) -> None:
 
     st.markdown(
         f"""
@@ -144,7 +349,10 @@ def section_header(title: str, description: str, icon: str = "📊") -> None:
     )
 
 
-# --------------------------------------------------------------------------
+# ==========================================================
+# PRICE DATA OPERATION
+# ==========================================================
+
 def operation_price_data(progress_placeholder):
 
     with st.container(key="card_price"):
@@ -155,12 +363,18 @@ def operation_price_data(progress_placeholder):
             icon="☁️"
         )
 
-        asset_col, symbols_col, date_col = st.columns([1.2, 2, 1.2])
+        asset_col, symbols_col, date_col = st.columns(
+            [1.2, 2, 1.2]
+        )
 
         with asset_col:
-            asset_label, asset_type = get_asset_choice("yahoo_price_asset")
+
+            asset_label, asset_type = get_asset_choice(
+                "yahoo_price_asset"
+            )
 
         with symbols_col:
+
             symbols = st.text_input(
                 "Symbols",
                 value="ALL",
@@ -169,6 +383,7 @@ def operation_price_data(progress_placeholder):
             ).strip()
 
         with date_col:
+
             start_date = st.date_input(
                 "Start date",
                 value=datetime(1999, 1, 1),
@@ -179,7 +394,6 @@ def operation_price_data(progress_placeholder):
 
         st.divider()
 
-        # Numerical progress only — no graphical progress bar
         progress_text = {}
 
         def update_progress(timeframe, completed, total):
@@ -188,7 +402,8 @@ def operation_price_data(progress_placeholder):
                 progress_text[timeframe] = st.empty()
 
             progress_text[timeframe].caption(
-                f"**{timeframe}** — {completed:,} / {total:,} symbols processed"
+                f"**{timeframe}** — "
+                f"{completed:,} / {total:,} symbols processed"
             )
 
         def task():
@@ -196,6 +411,7 @@ def operation_price_data(progress_placeholder):
             clear_log()
 
             try:
+
                 log(f"Yahoo update: {asset_type} {symbols}")
 
                 failed = insert_yahoo_price_data(
@@ -206,15 +422,19 @@ def operation_price_data(progress_placeholder):
                 )
 
                 if failed:
+
                     st.session_state.yahoo_message = (
                         f"FAILED: {', '.join(failed)}"
                     )
+
                 else:
+
                     st.session_state.yahoo_message = (
                         f"{asset_label} Price Data update successful."
                     )
 
             except Exception as e:
+
                 st.session_state.yahoo_message = f"ERROR: {e}"
                 raise
 
@@ -224,14 +444,21 @@ def operation_price_data(progress_placeholder):
             transparent_overlay=True
         )
 
-# --------------------------------------------------------------------------
+
+# ==========================================================
+# INDICATOR OPERATIONS
+# ==========================================================
+
 def operation_indicators(progress_placeholder):
 
-    indicator_col, rs_col = st.columns(2, gap="large")
+    indicator_col, rs_col = st.columns(
+        2,
+        gap="large"
+    )
 
-    # ==============================================================
+    # ======================================================
     # TECHNICAL INDICATORS
-    # ==============================================================
+    # ======================================================
 
     with indicator_col:
 
@@ -249,7 +476,6 @@ def operation_indicators(progress_placeholder):
 
             st.divider()
 
-            # Numerical progress only
             progress_text = {}
 
             def update_indicator_progress(
@@ -270,7 +496,9 @@ def operation_indicators(progress_placeholder):
 
                 try:
 
-                    log(f"Refreshing indicators for {asset_type}")
+                    log(
+                        f"Refreshing indicators for {asset_type}"
+                    )
 
                     refresh_indicators(
                         asset_types=[asset_type],
@@ -292,7 +520,7 @@ def operation_indicators(progress_placeholder):
                 transparent_overlay=True
             )
 
-    # ==============================================================
+    # ======================================================
     # RELATIVE STRENGTH
     # ==============================================================
 
@@ -317,7 +545,6 @@ def operation_indicators(progress_placeholder):
 
             st.divider()
 
-            # Numerical progress only
             rs_progress_text = {}
 
             def update_rs_progress(
@@ -343,7 +570,9 @@ def operation_indicators(progress_placeholder):
                         run_rs_engine
                     )
 
-                    log(f"Starting RS computation for {rs_asset_type}")
+                    log(
+                        f"Starting RS computation for {rs_asset_type}"
+                    )
 
                     run_rs_engine(
                         asset_type=rs_asset_type,
@@ -366,18 +595,29 @@ def operation_indicators(progress_placeholder):
             )
 
 
+# ==========================================================
+# YAHOO OPERATIONS PAGE
+# ==========================================================
 
-# --------------------------------------------------------------------------
 def handle_yahoo_operations():
 
-    st.markdown(PAGE_STYLE, unsafe_allow_html=True)
+    st.markdown(
+        PAGE_STYLE,
+        unsafe_allow_html=True
+    )
 
-    operations = ["Price data", "Indicators"]
+    operations = [
+        "Price data",
+        "Indicators"
+    ]
 
     choice = option_menu(
         menu_title=None,
         options=operations,
-        icons=["cloud-download", "bar-chart-line"],
+        icons=[
+            "cloud-download",
+            "bar-chart-line"
+        ],
         menu_icon="",
         default_index=0,
         orientation="horizontal",
@@ -390,16 +630,18 @@ def handle_yahoo_operations():
     form_container = st.container()
 
     operations_map = {
-        "Price data": lambda: operation_price_data(progress_placeholder),
-        "Indicators": lambda: operation_indicators(progress_placeholder),
+        "Price data": lambda: operation_price_data(
+            progress_placeholder
+        ),
+        "Indicators": lambda: operation_indicators(
+            progress_placeholder
+        ),
     }
 
     if choice in operations_map:
+
         with form_container:
             operations_map[choice]()
 
     with message_placeholder.container():
         show_message("yahoo_message")
-
-
-# --------------------------------------------------------------------------
