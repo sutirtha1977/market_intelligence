@@ -12,7 +12,7 @@ from services.scanners.chandelier_buy.chandelier_buy_logic_engine import scanner
 
 
 
-def strategy_entry_engine(
+def chandelier_buy_entry_engine(
     asset_type: str = "yahoo_india_equity",
     start_year: int | None = None,
     lookback_years: int = 5,

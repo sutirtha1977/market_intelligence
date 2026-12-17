@@ -19,6 +19,7 @@ from core.widgets import (
 from services.scanners.weekly.weekly_scanner_entry import weekly_entry_engine
 from services.scanners.momentum.momentum_scanner_entry import momentum_entry_engine
 from services.scanners.future_sell.future_sell_scanner_entry import future_sell_entry_engine
+from services.scanners.chandelier_buy.chandelier_buy_scanner_entry import chandelier_buy_entry_engine
 
 
 # --------------------------------------------------------------------------
@@ -235,6 +236,34 @@ SCANNERS = (
             "EMA(RSI(9), 3) > WMA(RSI(9), 21)",
             "Weekly RSI(3) > 50",
             "Weekly Price Change < 10%",
+        ),
+    ),
+
+    # ------------------------------------------------------
+    # CHANDELIER BUY SCANNER
+    # ------------------------------------------------------
+
+    Scanner(
+        key="chandelier_buy",
+        title="CHANDELIER BUY",
+        icon="graph-up-arrow",
+        description=(
+            "Weekly Bollinger Band breakout with "
+            "Chandelier Exit Buy confirmation and bullish momentum filters."
+        ),
+        params=scanner_params(),
+        run=chandelier_buy_entry_engine,
+        button="Run Chandelier Buy",
+        conditions=(
+            "Weekly Close > Weekly Bollinger Band Upper",
+            "Chandelier Exit Buy Signal = TRUE",
+            "RSI(3) > RSI(9)",
+            "RSI(9) > EMA(RSI(9), 3)",
+            "EMA(RSI(9), 3) > WMA(RSI(9), 21)",
+            "OBV > OBV SMA(21)",
+            "Market Cap > ₹500 Cr",
+            "Weekly Price Change < 10%",
+            "Weekly Close ≥ 100",
         ),
     ),
 
