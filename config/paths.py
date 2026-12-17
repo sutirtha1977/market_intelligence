@@ -15,11 +15,6 @@ SYMBOLS_MASTER: Path = DATA_DIR / "symbols_master.xlsx"
 # ---------------- Symbols Directories ----------------
 NSE_DIR: Path = DATA_DIR / "nse"
 
-# ---------------- Equity Bhavcopy Directories ----------------
-BHAVCOPY_EQ_DIR: Path = DATA_DIR / "equity_bhavcopy"
-BHAVCOPY_EQ_HIST_DIR: Path = BHAVCOPY_EQ_DIR / "historical"
-BHAVCOPY_EQ_DAILY_DIR: Path = BHAVCOPY_EQ_DIR / "daily"
-
 # ---------------- Scanner Directories ----------------
 SCANNER_DIR: Path = DATA_DIR / "scanner_results"
 
@@ -38,11 +33,6 @@ FOLDERS_TO_ENSURE = [
     
     #NSE   
     NSE_DIR,
-
-    # Equity Bhavcopy
-    BHAVCOPY_EQ_DIR,
-    BHAVCOPY_EQ_HIST_DIR,
-    BHAVCOPY_EQ_DAILY_DIR,
 
     # Scanner
     SCANNER_DIR,
