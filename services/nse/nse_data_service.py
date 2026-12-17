@@ -22,7 +22,7 @@ from config.db_config import ASSET_TABLE_CONFIG
 from config.paths import NSE_DIR
 from config.logger import log
 from services.common.cleanup_service import delete_files_in_folder
-from database.connection import get_db_connection_cm, get_db_connection, get_engine
+from database.connection import get_db_connection_cm, get_engine
 
 # --------------------------------------------------------------------------
 TIMEFRAME = "1d"
@@ -983,7 +983,7 @@ def upsert_weekly_monthly_ohlc(
     try:
         log(f"START OHLC UPSERT | table={price_table}")
         engine = get_engine()
-        with get_db_connection() as conn:
+        with get_db_connection_cm() as conn:
             symbol_ids = pd.read_sql(
                 f"SELECT DISTINCT symbol_id FROM {price_table} WHERE timeframe='1d'", engine
             )["symbol_id"].tolist()
@@ -1065,7 +1065,7 @@ def upsert_weekly_monthly_ohlc(
 def update_pct_price_change(price_table: str):
     try:
         log(f"✅ START pct_price_change UPDATE | table={price_table}")
-        with get_db_connection() as conn:
+        with get_db_connection_cm() as conn:
             with conn.cursor() as cur:
                 log("RUNNING SQL UPDATE...")
                 cur.execute(f"""

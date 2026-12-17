@@ -7,6 +7,7 @@ from typing import Optional, Generator
 from psycopg2 import pool
 from psycopg2.extensions import (
     connection,
+    TRANSACTION_STATUS_INERROR,
     TRANSACTION_STATUS_IDLE,
 )
 
@@ -174,7 +175,7 @@ def validate_connection(conn: Optional[connection]) -> None:
     if conn.closed:
         raise RuntimeError("Database connection is closed")
 
-    if conn.get_transaction_status() == 3:
+    if conn.get_transaction_status() == TRANSACTION_STATUS_INERROR:
         raise RuntimeError("Database connection is in failed transaction state")
 
 
@@ -231,7 +232,10 @@ def close_db_connection(
 
         # Never return an unfinished transaction
         # to the shared pool.
-        if not conn.closed:
+        if (
+            not conn.closed
+            and conn.get_transaction_status() != TRANSACTION_STATUS_IDLE
+        ):
             conn.rollback()
 
         connection_pool.putconn(
