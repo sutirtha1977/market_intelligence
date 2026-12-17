@@ -11,10 +11,7 @@ from streamlit_option_menu import option_menu
 
 from config.db_config import ASSET_CHOICE_MAP
 from core.ui_helpers import action_button
-from core.widgets import (
-    get_horizontal_internal_tab_styles,
-    style_selectbox,
-)
+from core.widgets import get_horizontal_internal_tab_styles
 
 from services.strategy.scanner_strategyI.strategy_scanner_entry import strategy_entry_engine
 # from services.strategy.backtest_momentum.scanner_service_momentum import (
@@ -416,8 +413,6 @@ def render_scanner(scanner: Scanner) -> None:
 # --------------------------------------------------------------------------
 
 def handle_strategy_operations():
-
-    style_selectbox()
 
     st.markdown(
         PAGE_STYLE,

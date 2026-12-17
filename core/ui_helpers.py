@@ -2,12 +2,12 @@
 
 import traceback
 from html import escape
-from typing import Callable, Optional, Any
+from typing import Any, Callable
 
 import streamlit as st
 
 from config.logger import clear_log
-from core.styles import get_color
+from core.styles import COLOR_MAP, get_color
 from core.widgets import style_action_button as inject_button_styles
 
 
@@ -28,8 +28,8 @@ def ensure_busy() -> None:
 
 def action_button(
     label: str,
-    callback: Callable,
-    color: Optional[str] = None,
+    callback: Callable[[], Any],
+    color: str | None = None,
     clear_logs_before: bool = True,
     transparent_overlay: bool = False
 ) -> Any:
@@ -45,10 +45,8 @@ def action_button(
 
     ensure_busy()
 
-    start = color or get_color("blue-50", "#3B82F6")
-    end = get_color("blue-70", "#1D4ED8")
-
-    inject_button_styles(start, end)
+    if color is not None:
+        inject_button_styles(color, get_color("blue-70", "#1D4ED8"))
 
     clicked = st.button(
         label,
@@ -97,10 +95,10 @@ def action_button(
                     width: max-content;
                     max-width: calc(100vw - 32px);
                     padding: 22px 26px;
-                    border: 1px solid rgba(148, 163, 184, 0.3);
+                    border: 1px solid {COLOR_MAP["gray-30"]};
                     border-radius: 16px;
-                    background: #ffffff;
-                    color: #0f172a;
+                    background: {COLOR_MAP["gray-0"]};
+                    color: {COLOR_MAP["gray-90"]};
                     box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
                     pointer-events: none;
                 }}
@@ -108,8 +106,8 @@ def action_button(
                     width: 28px;
                     height: 28px;
                     flex: 0 0 28px;
-                    border: 3px solid #dbeafe;
-                    border-top-color: #2563eb;
+                    border: 3px solid {COLOR_MAP["blue-100"]};
+                    border-top-color: {COLOR_MAP["blue-600"]};
                     border-radius: 50%;
                     animation: market-operation-spin 0.8s linear infinite;
                 }}
@@ -200,7 +198,7 @@ def show_message(key: str) -> None:
 
 
 def update_timeframe_progress(
-    progress_bar,
+    progress_bar: Any,
     timeframe: str,
     completed: int,
     total: int

@@ -149,4 +149,4 @@ def _build_css() -> str:
 
 
 def inject_home_styles():
-    st.markdown(_build_css(), unsafe_allow_html=True)
+    st.html(_build_css())

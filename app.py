@@ -10,9 +10,9 @@ from core.styles import (
     FONT_FAMILY,
     THEME,
     get_accent_css,
-    get_color as color,
-    get_section_accent as get_accent,
+    get_section_accent,
 )
+from core.widgets import apply_widget_styles, get_vertical_tab_styles
 
 
 # ============================================================================
@@ -341,30 +341,6 @@ def get_app_css():
 
     /* ---------- Streamlit components ---------- */
 
-    .stButton > button, .stDownloadButton > button {{
-        padding: 0.35rem 0.95rem;
-        border: 0;
-        border-radius: 9px;
-        color: #FFFFFF;
-        background: linear-gradient(135deg, var(--accent, #2563EB), var(--accent-end, #38BDF8));
-        box-shadow: 0 4px 12px var(--accent-shadow, rgba(37, 99, 235, 0.25));
-        font-size: 0.8rem;
-        font-weight: 600;
-        transition: transform 120ms ease, box-shadow 120ms ease, filter 120ms ease;
-    }}
-
-    .stButton > button:hover, .stDownloadButton > button:hover {{
-        color: #FFFFFF;
-        filter: brightness(1.07);
-        transform: translateY(-1px);
-        box-shadow: 0 8px 18px var(--accent-shadow, rgba(37, 99, 235, 0.3));
-    }}
-
-    .stButton > button:focus-visible {{
-        outline: 3px solid var(--accent-soft, #DBEAFE);
-        outline-offset: 2px;
-    }}
-
     [data-testid="stMetric"] {{
         position: relative;
         overflow: hidden;
@@ -438,26 +414,6 @@ def get_app_css():
         box-shadow: {THEME["card_shadow"]};
     }}
 
-    [data-testid="stExpander"] {{
-        overflow: hidden;
-        border: 1px solid {THEME["border"]};
-        border-radius: 12px;
-        background: #FFFFFF;
-    }}
-
-    [data-testid="stAlert"] {{
-        border-radius: 10px;
-    }}
-
-    [data-baseweb="input"], [data-baseweb="select"] > div {{
-        border-radius: 9px;
-    }}
-
-    [data-baseweb="input"]:focus-within, [data-baseweb="select"]:focus-within {{
-        border-color: var(--accent, #2563EB);
-        box-shadow: 0 0 0 3px var(--accent-soft, #DBEAFE);
-    }}
-
     /* ---------- Footer ---------- */
 
     .footer-card {{
@@ -512,6 +468,7 @@ def setup_page():
     )
 
     st.html(get_app_css())
+    apply_widget_styles()
 
 
 # ============================================================================
@@ -659,7 +616,7 @@ def render_sidebar_menu():
     }
 
     current_menu = st.session_state.current_menu
-    accent, accent_dark, accent_soft, accent_end = get_accent(current_menu)
+    accent = get_section_accent(current_menu)
 
     reverse_menu_map = {
         value: key for key, value in menu_map.items()
@@ -686,37 +643,7 @@ def render_sidebar_menu():
             orientation="vertical",
             key="main_navigation",
 
-            styles={
-
-                "container": {
-                    "padding": "0.2rem 0",
-                    "background-color": "transparent",
-                },
-
-                "icon": {
-                    "font-size": "15px",
-                    "color": "inherit",
-                },
-
-                "nav-link": {
-                    "font-size": "15px",
-                    "font-weight": "500",
-                    "color": THEME["side_text"],
-                    "text-align": "left",
-                    "margin": "3px 0",
-                    "padding": "9px 12px",
-                    "border-radius": "10px",
-                    "background-color": "transparent",
-                    "--hover-color": accent_soft,
-                },
-
-                "nav-link-selected": {
-                    "background": f"linear-gradient(135deg, {accent}, {accent_end})",
-                    "color": "#FFFFFF",
-                    "font-weight": "600",
-                    "box-shadow": f"0 6px 16px {accent}59",
-                },
-            }
+            styles=get_vertical_tab_styles(accent)
         )
 
         render_sidebar_status()

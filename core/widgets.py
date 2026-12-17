@@ -13,7 +13,6 @@ Usage (once per run, e.g. in setup_page):
 """
 
 from functools import lru_cache
-from typing import Optional, Sequence
 
 import streamlit as st
 
@@ -45,9 +44,11 @@ __all__ = [
 # ACCENT
 # ==========================================================
 
-def _accent(accent) -> Accent:
+def _accent(accent: Accent | tuple[str, str, str, str] | None) -> Accent:
     """Accept an Accent, a plain four-value tuple, or None."""
-    return Accent(*accent) if accent else DEFAULT_ACCENT
+    if accent is None:
+        return DEFAULT_ACCENT
+    return accent if isinstance(accent, Accent) else Accent(*accent)
 
 
 def _px(value: str, offset: int = 0) -> str:
@@ -55,14 +56,14 @@ def _px(value: str, offset: int = 0) -> str:
     return f"{int(str(value).lower().replace('px', '').strip()) + offset}px"
 
 
-def _button_css(start: Optional[str] = None, end: Optional[str] = None) -> str:
+def _button_css(start: str | None = None, end: str | None = None) -> str:
     start = start or "var(--accent, #3B82F6)"
     end = end or "var(--accent-end, #1D4ED8)"
     disabled_bg = get_color("gray-20", "#E2E8F0")
     disabled_text = get_color("gray-70", "#475569")
 
     return f"""
-    div.stButton > button {{
+    div.stButton > button, div.stDownloadButton > button {{
         background: linear-gradient(135deg, {start}, {end}) !important;
         border: none !important;
         border-radius: 10px !important;
@@ -75,32 +76,37 @@ def _button_css(start: Optional[str] = None, end: Optional[str] = None) -> str:
                     0 8px 18px color-mix(in srgb, {start} 20%, transparent);
         transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
     }}
-    div.stButton > button:hover {{
+    div.stButton > button:hover, div.stDownloadButton > button:hover {{
         transform: translateY(-1px);
         box-shadow: 0 4px 12px color-mix(in srgb, {start} 18%, transparent),
                     0 12px 24px color-mix(in srgb, {start} 28%, transparent);
         filter: brightness(1.05);
     }}
-    div.stButton > button:active {{ transform: translateY(0); }}
-    div.stButton > button:focus-visible {{
+    div.stButton > button:active, div.stDownloadButton > button:active {{
+        transform: translateY(0);
+    }}
+    div.stButton > button:focus-visible,
+    div.stDownloadButton > button:focus-visible {{
         outline: 2px solid {start} !important;
         outline-offset: 3px;
     }}
-    div.stButton > button:disabled {{
+    div.stButton > button:disabled, div.stDownloadButton > button:disabled {{
         background: {disabled_bg} !important;
         color: {disabled_text} !important;
         box-shadow: none !important;
         transform: none !important;
     }}
     @media (prefers-reduced-motion: reduce) {{
-        div.stButton > button {{ transition: none; }}
+        div.stButton > button, div.stDownloadButton > button {{
+            transition: none;
+        }}
     }}
     """
 
 
 def style_action_button(
-    start: Optional[str] = None,
-    end: Optional[str] = None,
+    start: str | None = None,
+    end: str | None = None,
 ) -> None:
     """Apply the shared action-button treatment, with optional custom colors."""
     st.html(f"<style>{_button_css(start, end)}</style>")
@@ -112,7 +118,10 @@ def style_action_button(
 # Note: streamlit-option-menu has no "nav-link:hover" key. Hover colour is set
 # with the documented "--hover-color" variable inside "nav-link".
 
-def get_horizontal_tab_styles(font_size: str = FONT_SIZE, accent=None) -> dict:
+def get_horizontal_tab_styles(
+    font_size: str = FONT_SIZE,
+    accent: Accent | tuple[str, str, str, str] | None = None,
+) -> dict[str, dict[str, str]]:
     """Primary tab bar: floating white pill bar, vivid gradient on the active tab."""
     a = _accent(accent)
 
@@ -147,7 +156,9 @@ def get_horizontal_tab_styles(font_size: str = FONT_SIZE, accent=None) -> dict:
     }
 
 
-def get_horizontal_internal_tab_styles(accent=None) -> dict:
+def get_horizontal_internal_tab_styles(
+    accent: Accent | tuple[str, str, str, str] | None = None,
+) -> dict[str, dict[str, str]]:
     """Secondary (in-page) tabs: slim underline tabs with a tinted active state."""
     a = _accent(accent)
 
@@ -180,7 +191,9 @@ def get_horizontal_internal_tab_styles(accent=None) -> dict:
     }
 
 
-def get_vertical_tab_styles(accent=None) -> dict:
+def get_vertical_tab_styles(
+    accent: Accent | tuple[str, str, str, str] | None = None,
+) -> dict[str, dict[str, str]]:
     """Sidebar navigation: rounded rows, filled gradient on the active row."""
     a = _accent(accent)
 
@@ -216,7 +229,7 @@ def get_vertical_tab_styles(accent=None) -> dict:
 # ==========================================================
 
 @lru_cache(maxsize=1)
-def _css_parts() -> dict:
+def _css_parts() -> dict[str, str]:
     C = COLOR_MAP
     acc = "var(--accent, %s)" % DEFAULT_ACCENT.main
     acc_dark = "var(--accent-dark, %s)" % DEFAULT_ACCENT.dark
@@ -436,7 +449,7 @@ def _css_parts() -> dict:
 def apply_widget_styles(*parts: str) -> None:
     """Inject one <style> block. No arguments = all parts."""
     css = _css_parts()
-    names: Sequence[str] = parts or tuple(css)
+    names = parts or tuple(css)
 
     unknown = [n for n in names if n not in css]
     if unknown:

@@ -11,10 +11,7 @@ from streamlit_option_menu import option_menu
 
 from config.db_config import ASSET_CHOICE_MAP
 from core.ui_helpers import action_button
-from core.widgets import (
-    get_horizontal_internal_tab_styles,
-    style_selectbox,
-)
+from core.widgets import get_horizontal_internal_tab_styles
 
 from services.scanners.weekly.weekly_scanner_entry import weekly_entry_engine
 from services.scanners.momentum.momentum_scanner_entry import momentum_entry_engine
@@ -768,8 +765,6 @@ def render_scanner(scanner: Scanner) -> None:
 # --------------------------------------------------------------------------
 
 def handle_scanner_operations():
-
-    style_selectbox()
 
     # ------------------------------------------------------
     # SCANNER TABS

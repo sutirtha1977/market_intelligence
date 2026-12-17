@@ -3,12 +3,7 @@
 import streamlit as st
 from streamlit_option_menu import option_menu
 
-from core.widgets import (
-    get_horizontal_tab_styles,
-    style_radio,
-    style_selectbox,
-    style_inputs
-)
+from core.widgets import get_horizontal_tab_styles
 
 # IMPORTANT: delay imports (lazy loading)
 def load_yahoo():
@@ -35,11 +30,6 @@ if "busy" not in st.session_state:
 # MAIN
 # ----------------------------------------------------------
 def handle_admin_operations():
-
-    # UI styles (keep lightweight)
-    style_radio()
-    style_selectbox()
-    style_inputs()
 
     # Tabs
     tab_choice = option_menu(
