@@ -580,7 +580,7 @@ def render_sidebar_status():
 def render_sidebar_menu():
 
     menu_options = [
-        "Home",
+        "Market Overview",
         "Equity Overview",
         # "INDIA Equity",
         # "USA Equity",
@@ -604,7 +604,7 @@ def render_sidebar_menu():
     ]
 
     menu_map = {
-        "Home": "home",
+        "Market Overview": "home",
         "Equity Overview": "symbol_operations",
         # "INDIA Equity": "india_equity",
         # "USA Equity": "usa_equity",
