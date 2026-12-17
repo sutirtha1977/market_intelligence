@@ -218,12 +218,12 @@ SCANNERS = (
 
     Scanner(
         key="weekly",
-        title="Weekly scanner",
+        title="WEEKLY",
         icon="calendar-week",
         description="Weekly trend and relative strength setup.",
         params=scanner_params(weekly_only=True),
         run=weekly_entry_engine,
-        button="Run Weekly Scanner",
+        button="Run Weekly",
         conditions=(
             "Relative Strength (RS) > 0",
             "Weekly Close > SMA(20)",
@@ -244,12 +244,12 @@ SCANNERS = (
 
     Scanner(
         key="momentum",
-        title="Momentum scanner",
+        title="MOMENTUM",
         icon="speedometer2",
         description="RSI-based momentum scanner.",
         params=scanner_params(),
         run=momentum_entry_engine,
-        button="Run Momentum Scanner",
+        button="Run Momentum",
         conditions=(
             "Previous Weekly Close ≤ Previous Weekly SMA(20)",
             "Current Weekly Close > Current Weekly SMA(20)",
@@ -271,12 +271,12 @@ SCANNERS = (
 
     Scanner(
         key="future_breakdown",
-        title="Future breakdown",
+        title="FUTURE SELL",
         icon="graph-down-arrow",
         description="Future breakdown setup.",
         params=scanner_params(),
         run=future_breakdown_entry_engine,
-        button="Run Future Breakdown",
+        button="Run Future Sell",
         conditions=(
             "Previous Weekly RSI(9) > Previous Weekly WMA(RSI(9), 21)",
             "Current Weekly RSI(9) < Current Weekly WMA(RSI(9), 21)",
