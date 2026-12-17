@@ -2,6 +2,7 @@
 /logs/
 /audit_trail.log
 /data/scanner_results/
+.DS_Store
 
 # Python bytecode
 __pycache__/
