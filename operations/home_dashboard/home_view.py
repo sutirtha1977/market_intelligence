@@ -1,6 +1,7 @@
 # operations/home_dashboard/home_view.py
 
 import logging
+
 import streamlit as st
 
 log = logging.getLogger(__name__)
@@ -16,14 +17,15 @@ def _safe(label, fn, *args):
 
 
 def handle_home_operations():
-    from operations.home_dashboard.home_ops.home_styles import inject_home_styles
+    from core.widgets import style_home
     from operations.home_dashboard.home_ops.market_ops import handle_header_section
     from operations.home_dashboard.home_ops.srt_ops import handle_srt_section
     from operations.home_dashboard.home_ops.news_ops import handle_news_section
 
-    inject_home_styles()
+    # All home styling is shared in core/widgets.py (colors from core/styles.py).
+    style_home()
 
-    # Row 1: KPI / index strip, full width
+    # Row 1: hero banner + KPI cards, full width (refreshes every minute)
     _safe("Market summary", handle_header_section, None)
 
     st.space("small")  # use st.write("") on older Streamlit

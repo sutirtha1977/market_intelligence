@@ -1,5 +1,4 @@
 # core/ui_helpers.py
-
 import traceback
 from html import escape
 from typing import Any, Callable
@@ -215,6 +214,140 @@ def update_timeframe_progress(
         )
     )
 
+from typing import Iterable
+
+
+# ============================================================================
+# LIVE (AUTO-REFRESHING) SECTIONS
+# ============================================================================
+
+def live_fragment(run_every: str | float | None = None) -> Callable:
+    """
+    Decorator: re-run just this section on a timer, without rerunning the page.
+
+        @live_fragment("60s")
+        def render_header(): ...
+
+    Falls back to a plain function on Streamlit versions without st.fragment.
+    """
+
+    def decorator(fn: Callable) -> Callable:
+        fragment = getattr(st, "fragment", None)
+
+        if fragment is None:
+            return fn
+
+        return fragment(run_every=run_every)(fn) if run_every else fragment(fn)
+
+    return decorator
+
+
+def render_html(markup: str) -> None:
+    """Render a trusted, pre-escaped HTML string."""
+    st.markdown(markup, unsafe_allow_html=True)
+
+
+# ============================================================================
+# SMALL HTML BUILDERS (all text is escaped here)
+# ============================================================================
+
+def icon_html(icon: str, tone: str = "blue") -> str:
+    """Gradient icon badge. `icon` is a Bootstrap Icons name, e.g. 'activity'."""
+    return f'<span class="ico {escape(tone)}"><i class="bi bi-{escape(icon)}"></i></span>'
+
+
+def delta_pill(value: float | None, fmt: str = "{:.2f}", suffix: str = "") -> str:
+    """Green up / red down change pill. Returns '' when value is None."""
+    if value is None:
+        return ""
+
+    cls = "neg" if value < 0 else "pos"
+    arrow = "▼" if value < 0 else "▲"
+
+    return f'<span class="chg {cls}">{arrow} {escape(fmt.format(abs(value)))}{escape(suffix)}</span>'
+
+
+def tag_pill(text: str, kind: str = "tag") -> str:
+    """Small pill. kind: 'tag' (violet), 'when' (amber), 'pmuted' (neutral)."""
+    if not text:
+        return ""
+
+    return f'<span class="{escape(kind)}">{escape(text)}</span>'
+
+
+def status_pill(text: str, state: str = "closed") -> str:
+    """Status pill for the hero banner. state: 'open', 'pre' or 'closed'."""
+    return (
+        f'<span class="hm-status {escape(state)}">'
+        f'<span class="hm-dot"></span>{escape(text)}</span>'
+    )
+
+
+def hero_banner(
+    eyebrow: str,
+    title: str,
+    subtitle: str = "",
+    right_html: str = "",
+) -> str:
+    """Animated accent-colored banner. `right_html` must already be safe HTML."""
+    sub = f'<div class="hm-sub">{escape(subtitle)}</div>' if subtitle else ""
+
+    return (
+        '<div class="hm-hero">'
+        '<div class="hm-hero-left">'
+        f'<div class="hm-eyebrow">{escape(eyebrow)}</div>'
+        f'<div class="hm-title">{escape(title)}</div>'
+        f'{sub}'
+        '</div>'
+        f'<div class="hm-hero-right">{right_html}</div>'
+        '</div>'
+    )
+
+
+def kpi_card(
+    label: str,
+    value: str,
+    icon: str,
+    tone: str = "blue",
+    direction: str = "flat",
+    foot_html: str = "",
+    small: bool = False,
+) -> str:
+    """
+    Metric card with an icon badge and a direction-colored edge.
+
+    direction: 'up' (green), 'down' (red) or 'flat' (section accent).
+    foot_html: pre-built pills (delta_pill, tag_pill, ...).
+    small:     use a smaller value font for long text such as names.
+    """
+    val_cls = "kpi-val sm" if small else "kpi-val"
+    foot = f'<div class="kpi-foot">{foot_html}</div>' if foot_html else ""
+
+    return (
+        f'<div class="kpi {escape(direction)}">'
+        f'<i class="bi bi-{escape(icon)} kpi-wm"></i>'
+        f'<div class="kpi-top"><span class="kpi-lbl">{escape(label)}</span>{icon_html(icon, tone)}</div>'
+        f'<div class="{val_cls}">{escape(value)}</div>'
+        f'{foot}'
+        '</div>'
+    )
+
+
+def kpi_grid(cards: Iterable[str]) -> str:
+    return f'<div class="kpi-grid">{"".join(cards)}</div>'
+
+
+def panel_header(title: str, icon: str, meta: str = "", live: bool = False) -> str:
+    """Card heading with gradient icon, optional LIVE badge and right-aligned meta text."""
+    live_html = '<span class="hm-live">LIVE</span>' if live else ""
+    meta_html = f"<span>{escape(meta)}</span>" if meta else ""
+
+    return (
+        '<div class="hm-head">'
+        f'<h2><i class="bi bi-{escape(icon)}"></i>{escape(title)}</h2>'
+        f'<span class="hm-head-meta">{live_html}{meta_html}</span>'
+        '</div>'
+    )
 # ============================================================================
 # END OF UI HELPERS
 # ============================================================================

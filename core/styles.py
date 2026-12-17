@@ -1,7 +1,5 @@
 # core/styles.py
-
 from typing import NamedTuple
-
 
 # ==========================================================
 # GLOBAL TYPOGRAPHY

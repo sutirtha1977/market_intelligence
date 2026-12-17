@@ -292,7 +292,7 @@ def render_symbol_directory(records):
 
     st.dataframe(
         df,
-        use_container_width=True,
+        width='stretch',
         hide_index=True,
         height=490,
         column_config={
@@ -686,7 +686,7 @@ def handle_symbols_operations():
             if st.button(
                 "← Previous",
                 disabled=current_page <= 1,
-                use_container_width=True,
+                width="stretch",
                 key="symbols_previous",
             ):
                 st.session_state.symbols_page = (
@@ -706,7 +706,7 @@ def handle_symbols_operations():
             if st.button(
                 "Next →",
                 disabled=current_page >= total_pages,
-                use_container_width=True,
+                width="stretch",
                 key="symbols_next",
             ):
                 st.session_state.symbols_page = (

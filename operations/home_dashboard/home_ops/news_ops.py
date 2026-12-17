@@ -1,14 +1,21 @@
 # operations/home_dashboard/home_ops/news_ops.py
 
 import html
+import logging
 
 import pandas as pd
+
+from core.ui_helpers import live_fragment, panel_header, render_html
+
 import streamlit as st
+
+log = logging.getLogger(__name__)
 
 USE_LIVE_NEWS = True          # flip to False to hide the live feed
 NEWS_LIMIT = 15
 NEWS_SOURCE = "Economic Times"
 NEWS_TZ = "Asia/Kolkata"
+REFRESH_EVERY = "300s"        # matches the cache TTL below
 
 
 def _to_local(raw):
@@ -64,39 +71,44 @@ def _day_label(dt) -> str:
     return dt.strftime("%a, %d %b")
 
 
+@live_fragment(REFRESH_EVERY)
 def handle_news_section():
-    news = _get_news()
-    items = news["items"]
+    try:
+        news = _get_news()
+        items = news["items"]
 
-    rows = []
-    last_day = None
-    for it in items:
-        dt = it["dt"]
-        day = _day_label(dt)
-        if day != last_day:
-            rows.append(f'<div class="news-day">{html.escape(day)}</div>')
-            last_day = day
+        rows = []
+        last_day = None
+        for it in items:
+            dt = it["dt"]
+            day = _day_label(dt)
+            if day != last_day:
+                rows.append(f'<div class="news-day">{html.escape(day)}</div>')
+                last_day = day
 
-        title = html.escape(it["title"])
-        if it["link"]:
-            title = (
-                f'<a href="{html.escape(it["link"], quote=True)}" target="_blank" '
-                f'rel="noopener noreferrer">{title}</a>'
+            title = html.escape(it["title"])
+            if it["link"]:
+                title = (
+                    f'<a href="{html.escape(it["link"], quote=True)}" target="_blank" '
+                    f'rel="noopener noreferrer">{title}</a>'
+                )
+            tm = dt.strftime("%H:%M") if dt is not None else "–"
+            rows.append(f'<div class="news-row"><span class="tm">{tm}</span><span>{title}</span></div>')
+
+        if not rows:
+            rows.append(
+                '<div class="news-empty">News is unavailable right now. It will retry on the next refresh.</div>'
             )
-        tm = dt.strftime("%H:%M") if dt is not None else "–"
-        rows.append(f'<div class="news-row"><span class="tm">{tm}</span><span>{title}</span></div>')
 
-    if not rows:
-        rows.append(
-            '<div class="news-empty">News is unavailable right now. It will retry on the next refresh.</div>'
+        meta = NEWS_SOURCE + (f' · {news["fetched_at"]} IST' if news["fetched_at"] else "")
+
+        render_html(
+            '<div class="card">'
+            + panel_header("Market News", "newspaper", meta=meta, live=bool(items))
+            + f'<div class="news-scroll">{"".join(rows)}</div>'
+            + '</div>'
         )
 
-    updated = f' · Updated {news["fetched_at"]} IST' if news["fetched_at"] else ""
-    st.markdown(
-        '<div class="card">'
-        f'<div class="news-head"><h2><i class="bi bi-newspaper"></i>Market News</h2>'
-        f'<span class="news-meta">{html.escape(NEWS_SOURCE)}{updated}</span></div>'
-        f'<div class="news-scroll">{"".join(rows)}</div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
+    except Exception:
+        log.exception("News section failed")
+        st.info("News is temporarily unavailable.")
