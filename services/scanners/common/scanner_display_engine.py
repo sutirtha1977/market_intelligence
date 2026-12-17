@@ -1,4 +1,3 @@
-
 # services/scanners/common/scanner_display_engine.py
 
 import pandas as pd
@@ -55,7 +54,23 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
     df["signal_date"] = pd.to_datetime(
         df["signal_date"],
         errors="coerce"
-    ).dt.strftime("%d-%b-%Y")
+    )
+
+    # --------------------------------------------------
+    # SORT BY SIGNAL DATE (LATEST FIRST)
+    # --------------------------------------------------
+
+    df = df.sort_values(
+        by="signal_date",
+        ascending=False,
+        na_position="last"
+    )
+
+    # --------------------------------------------------
+    # FORMAT SIGNAL DATE FOR DISPLAY
+    # --------------------------------------------------
+
+    df["signal_date"] = df["signal_date"].dt.strftime("%d-%b-%Y")
 
     # --------------------------------------------------
     # MARKET CAP FORMATTING (₹ CRORES)
