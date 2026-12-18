@@ -52,6 +52,7 @@ def fetch_scanner_signals_with_latest_data(cur, asset_type):
                     s.scanner_name,
                     s.scanner_bias,
                     s.symbol_id,
+                    s.symbol,
                     s.signal_date,
                     s.signal_timeframe,
                     s.signal_open,
@@ -188,6 +189,7 @@ def fetch_scanner_signals_with_latest_data(cur, asset_type):
                 s.scanner_name,
                 s.scanner_bias,
                 s.symbol_id,
+                s.symbol,
                 s.signal_date,
                 s.signal_timeframe,
 

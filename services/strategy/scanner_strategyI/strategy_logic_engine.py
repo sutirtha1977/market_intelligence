@@ -62,7 +62,7 @@ def scanner_logic(
     # -----------------------------------------------------
 
     wma_rsi_condition = (
-        df["signal_wma_rsi_9_21"] > 50
+        df["signal_wma_rsi_9_21"] < 50
     )
 
     # -----------------------------------------------------
@@ -70,7 +70,7 @@ def scanner_logic(
     # -----------------------------------------------------
 
     price_change_condition = (
-        (df["signal_pct_price_change"] >= -10) &
+        (df["signal_pct_price_change"] >= -5) &
         (df["signal_pct_price_change"] < 0)
     )
 

@@ -3,9 +3,6 @@
 
 import pandas as pd
 
-from config.india_futures import SYMBOL_START_DATE
-
-
 # --------------------------------------------------------------------------
 def logic_engine(
     df: pd.DataFrame,
@@ -38,6 +35,5 @@ def logic_engine(
     signals = df.loc[base_filter].copy()
 
     return signals
-
 
 # --------------------------------------------------------------------------

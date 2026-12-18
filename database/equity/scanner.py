@@ -19,6 +19,7 @@ def create_scanner_tables(cur):
             scanner_bias TEXT,
 
             symbol_id INTEGER NOT NULL,
+            symbol TEXT NOT NULL,
             signal_date DATE NOT NULL,
 
             signal_timeframe TEXT NOT NULL,

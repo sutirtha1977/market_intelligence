@@ -132,7 +132,7 @@ def data_logic(
             JOIN {indicator_table} i
                 ON i.symbol_id = p.symbol_id
                AND i.date = p.date
-               AND i.timeframe = '1wk'
+               AND i.timeframe = '1d'
 
             JOIN {symbol_table} s
                 ON s.symbol_id = p.symbol_id
@@ -140,7 +140,7 @@ def data_logic(
             LEFT JOIN {info_table} si
                 ON si.symbol_id = s.symbol_id
 
-            WHERE p.timeframe = '1wk'
+            WHERE p.timeframe = '1d'
 
               AND s.is_active IS TRUE
               AND s.is_future IS TRUE
