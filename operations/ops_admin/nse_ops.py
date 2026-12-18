@@ -32,16 +32,16 @@ ROW_COLUMNS = [0.5, 4, 2.4, 1.6]
 STYLE = """
 <style>
 :root {
-    --brand: #4F46E5;
-    --brand-2: #7C3AED;
-    --brand-soft: #EEF2FF;
-    --ink: #0F172A;
-    --muted: #64748B;
-    --line: #E5E7EB;
-    --ok: #059669;
-    --ok-soft: #D1FAE5;
-    --bad: #DC2626;
-    --bad-soft: #FEE2E2;
+    --brand: var(--accent, var(--mi-accent, #3454D1));
+    --brand-2: var(--accent-end, var(--mi-accent, #3454D1));
+    --brand-soft: var(--accent-soft, var(--mi-accent-soft, #E8ECFB));
+    --ink: var(--mi-text, #111827);
+    --muted: var(--mi-text-secondary, #4B5563);
+    --line: var(--mi-border, #E4E7EC);
+    --ok: var(--mi-up, #087F5B);
+    --ok-soft: var(--mi-up-bg, #E6F4EF);
+    --bad: var(--mi-down, #C92A2A);
+    --bad-soft: var(--mi-down-bg, #FBEAEA);
 }
 
 /* ---------- KPI cards ---------- */
@@ -54,7 +54,7 @@ STYLE = """
 .kpi {
     padding: 14px 16px;
     border-radius: 14px;
-    background: #FFFFFF;
+    background: var(--mi-surface, #FFFFFF);
     border: 1px solid var(--line);
     border-top: 4px solid var(--k, var(--brand));
     box-shadow: 0 4px 14px rgba(15, 23, 42, .06);
@@ -76,7 +76,7 @@ STYLE = """
 }
 .kpi-bar {
     margin-top: 10px; height: 6px;
-    background: #E2E8F0; border-radius: 999px; overflow: hidden;
+    background: var(--mi-border, #E2E8F0); border-radius: 999px; overflow: hidden;
 }
 .kpi-bar > span {
     display: block; height: 100%; border-radius: 999px;
@@ -88,9 +88,9 @@ STYLE = """
 [class*="st-key-row_"] {
     padding: .7rem 1rem;
     margin-bottom: .5rem;
-    background: #FFFFFF;
+    background: var(--mi-surface, #FFFFFF);
     border: 1px solid var(--line);
-    border-left: 4px solid #CBD5E1;
+    border-left: 4px solid var(--mi-border, #CBD5E1);
     border-radius: 14px;
     box-shadow: 0 3px 10px rgba(15, 23, 42, .05);
     transition: box-shadow .2s ease;
@@ -107,7 +107,7 @@ STYLE = """
 
 .st-key-row_failed {
     border-left-color: var(--bad);
-    background: #FFFBFB;
+    background: var(--mi-down-bg, #FFFBFB);
 }
 
 .row-title { font-size: 1.05rem; font-weight: 700; color: var(--ink); line-height: 1.25; }
@@ -120,7 +120,7 @@ STYLE = """
     border-radius: 50%;
     font-size: .95rem; font-weight: 800;
 }
-.badge-idle   { background: #F1F5F9; color: #64748B; border: 1px solid #CBD5E1; }
+.badge-idle   { background: var(--mi-surface-alt, #F1F5F9); color: var(--muted); border: 1px solid var(--line); }
 .badge-done   { background: linear-gradient(135deg, #059669, #34D399); color: #FFFFFF;
                 box-shadow: 0 4px 10px rgba(5, 150, 105, .35); }
 .badge-failed { background: linear-gradient(135deg, #DC2626, #F87171); color: #FFFFFF;
@@ -132,7 +132,7 @@ STYLE = """
     padding: 4px 12px; border-radius: 999px;
     font-size: .82rem; font-weight: 600; white-space: nowrap;
 }
-.chip-idle   { background: #F1F5F9; color: #64748B; }
+.chip-idle   { background: var(--mi-surface-alt, #F1F5F9); color: var(--muted); }
 .chip-done   { background: var(--ok-soft); color: #047857; }
 .chip-failed { background: var(--bad-soft); color: #B91C1C; }
 
@@ -166,8 +166,8 @@ STYLE = """
     min-height: 2.8rem;
     white-space: nowrap;
     border-radius: 10px;
-    background: #FFFFFF;
-    border: 1px solid #C7D2FE;
+    background: var(--mi-surface, #FFFFFF);
+    border: 1px solid var(--mi-border, #C7D2FE);
     color: var(--brand);
     font-weight: 600;
     transition: all .15s ease;

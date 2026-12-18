@@ -12,7 +12,6 @@ from core.styles import (
     DEFAULT_ACCENT,
     FONT_FAMILY,
     FONT_SIZE,
-    get_color,
 )
 
 __all__ = [
@@ -49,8 +48,8 @@ def _px(value: str, offset: int = 0) -> str:
 def _button_css(start: str | None = None, end: str | None = None) -> str:
     start = start or "var(--accent, #3B82F6)"
     end = end or "var(--accent-end, #1D4ED8)"
-    disabled_bg = get_color("gray-20", "#E2E8F0")
-    disabled_text = get_color("gray-70", "#475569")
+    disabled_bg = "var(--mi-surface-alt, #E2E8F0)"
+    disabled_text = "var(--mi-text-secondary, #475569)"
 
     return f"""
     div.stButton > button, div.stDownloadButton > button {{
@@ -113,13 +112,15 @@ def get_horizontal_tab_styles(
     accent: Accent | tuple[str, str, str, str] | None = None,
 ) -> dict[str, dict[str, str]]:
     """Primary tab bar: floating white pill bar, vivid gradient on the active tab."""
-    a = _accent(accent)
+    a = _accent(accent) if accent is not None else None
+    active_start = a.main if a else "var(--accent, var(--mi-accent, #3454D1))"
+    active_end = a.end if a else "var(--accent-end, var(--mi-accent, #3454D1))"
 
     return {
         "container": {
             "padding": "5px",
-            "background": COLOR_MAP["white"],
-            "border": f"1px solid {COLOR_MAP['border-light']}",
+            "background": "var(--mi-surface, #FFFFFF)",
+            "border": "1px solid var(--mi-border, #E4E7EC)",
             "border-radius": "14px",
             "box-shadow": CARD_SHADOW,
         },
@@ -130,18 +131,18 @@ def get_horizontal_tab_styles(
             "font-weight": "500",
             "letter-spacing": "0.2px",
             "text-align": "center",
-            "color": COLOR_MAP["text-secondary"],
+            "color": "var(--mi-text-secondary, #4B5563)",
             "background": "transparent",
             "padding": "7px 14px",
             "border-radius": "10px",
             "transition": "all 0.2s ease",
-            "--hover-color": a.soft,
+            "--hover-color": "var(--mi-accent-soft, #E8ECFB)",
         },
         "nav-link-selected": {
-            "background": f"linear-gradient(135deg, {a.main}, {a.end})",
-            "color": COLOR_MAP["white"],
+            "background": f"linear-gradient(135deg, {active_start}, {active_end})",
+            "color": "#FFFFFF",
             "font-weight": "600",
-            "box-shadow": f"0 6px 14px {a.main}45",
+            "box-shadow": f"0 6px 14px color-mix(in srgb, {active_start} 28%, transparent)",
         },
     }
 
@@ -150,13 +151,16 @@ def get_horizontal_internal_tab_styles(
     accent: Accent | tuple[str, str, str, str] | None = None,
 ) -> dict[str, dict[str, str]]:
     """Secondary (in-page) tabs: slim underline tabs with a tinted active state."""
-    a = _accent(accent)
+    a = _accent(accent) if accent is not None else None
+    active = a.main if a else "var(--accent, var(--mi-accent, #3454D1))"
+    active_dark = a.dark if a else "var(--accent-dark, var(--mi-accent-dark, #243B99))"
+    active_soft = a.soft if a else "var(--accent-soft, var(--mi-accent-soft, #E8ECFB))"
 
     return {
         "container": {
             "padding": "0",
             "background": "transparent",
-            "border-bottom": f"1px solid {COLOR_MAP['border-light']}",
+            "border-bottom": "1px solid var(--mi-border, #E4E7EC)",
             "margin-bottom": "10px",
         },
         "nav": {"gap": "6px"},
@@ -166,17 +170,17 @@ def get_horizontal_internal_tab_styles(
             "font-weight": "500",
             "padding": "6px 12px",
             "border-radius": "8px 8px 0 0",
-            "color": COLOR_MAP["text-secondary"],
+            "color": "var(--mi-text-secondary, #4B5563)",
             "background": "transparent",
             "border-bottom": "2px solid transparent",
             "transition": "all 0.2s ease",
-            "--hover-color": a.soft,
+            "--hover-color": active_soft,
         },
         "nav-link-selected": {
-            "color": a.dark,
+            "color": active_dark,
             "font-weight": "600",
-            "background": a.soft,
-            "border-bottom": f"2px solid {a.main}",
+            "background": active_soft,
+            "border-bottom": f"2px solid {active}",
         },
     }
 
@@ -185,7 +189,11 @@ def get_vertical_tab_styles(
     accent: Accent | tuple[str, str, str, str] | None = None,
 ) -> dict[str, dict[str, str]]:
     """Sidebar navigation: rounded rows, filled gradient on the active row."""
-    a = _accent(accent)
+    a = _accent(accent) if accent is not None else None
+    active_start = a.main if a else "var(--accent, var(--mi-accent, #3454D1))"
+    active_end = a.end if a else "var(--accent-end, var(--mi-accent, #3454D1))"
+    active_dark = a.dark if a else "var(--accent-dark, var(--mi-accent-dark, #243B99))"
+    active_soft = a.soft if a else "var(--accent-soft, var(--mi-accent-soft, #E8ECFB))"
 
     return {
         "container": {"padding": "6px", "background": "transparent"},
@@ -197,19 +205,19 @@ def get_vertical_tab_styles(
             "text-align": "left",
             "margin": "3px 0",
             "padding": "10px 14px",
-            "color": COLOR_MAP["text-secondary"],
+            "color": "var(--mi-text-secondary, #4B5563)",
             "border-radius": "12px",
             "background": "transparent",
             "border-left": "3px solid transparent",
             "transition": "all 0.2s ease",
-            "--hover-color": a.soft,
+            "--hover-color": active_soft,
         },
         "nav-link-selected": {
-            "background": f"linear-gradient(135deg, {a.main}, {a.end})",
-            "color": COLOR_MAP["white"],
+            "background": f"linear-gradient(135deg, {active_start}, {active_end})",
+            "color": "#FFFFFF",
             "font-weight": "600",
-            "border-left": f"3px solid {a.dark}",
-            "box-shadow": f"0 6px 14px {a.main}40",
+            "border-left": f"3px solid {active_dark}",
+            "box-shadow": f"0 6px 14px color-mix(in srgb, {active_start} 25%, transparent)",
         },
     }
 
@@ -220,10 +228,15 @@ def get_vertical_tab_styles(
 
 @lru_cache(maxsize=1)
 def _css_parts() -> dict[str, str]:
-    C = COLOR_MAP
     acc = "var(--accent, %s)" % DEFAULT_ACCENT.main
     acc_dark = "var(--accent-dark, %s)" % DEFAULT_ACCENT.dark
     acc_soft = "var(--accent-soft, %s)" % DEFAULT_ACCENT.soft
+    surface = "var(--mi-surface, #FFFFFF)"
+    surface_alt = "var(--mi-surface-alt, #F9FAFB)"
+    border = "var(--mi-border, #E4E7EC)"
+    text = "var(--mi-text, #111827)"
+    text_secondary = "var(--mi-text-secondary, #4B5563)"
+    text_muted = "var(--mi-text-muted, #6B7280)"
 
     # Shared helpers (all derived from the accent variables, so every section
     # of the app keeps its own colour).
@@ -234,9 +247,9 @@ def _css_parts() -> dict[str, str]:
     select = f"""
     div[data-baseweb="select"] > div {{
         min-height: 38px;
-        border: 1px solid {C['border-light']} !important;
+        border: 1px solid {border} !important;
         border-radius: 10px !important;
-        background: {C['white']} !important;
+        background: {surface} !important;
         transition: border-color .18s ease, box-shadow .18s ease;
     }}
     div[data-baseweb="select"] > div:hover {{
@@ -250,14 +263,14 @@ def _css_parts() -> dict[str, str]:
         font-family: {FONT_FAMILY} !important;
         font-size: {FONT_SIZE} !important;
         font-weight: 500;
-        color: {C['text-primary']} !important;
+        color: {text} !important;
     }}
     div[data-baseweb="select"] svg {{ color: {acc} !important; }}
     ul[role="listbox"] {{
         padding: 6px;
-        border: 1px solid {C['border-light']} !important;
+        border: 1px solid {border} !important;
         border-radius: 12px !important;
-        background: {C['white']};
+        background: {surface};
         box-shadow: 0 12px 28px rgba(15, 23, 42, .14);
     }}
     li[role="option"] {{
@@ -265,7 +278,7 @@ def _css_parts() -> dict[str, str]:
         margin: 1px 0;
         font-family: {FONT_FAMILY} !important;
         font-size: {FONT_SIZE};
-        color: {C['text-secondary']};
+        color: {text_secondary};
         border-radius: 8px;
         transition: background .15s ease, color .15s ease;
     }}
@@ -281,7 +294,7 @@ def _css_parts() -> dict[str, str]:
     }}
     ul[role="listbox"]::-webkit-scrollbar {{ width: 6px; }}
     ul[role="listbox"]::-webkit-scrollbar-thumb {{
-        background: {C['gray-30']};
+        background: {border};
         border-radius: 10px;
     }}
     """
@@ -294,9 +307,9 @@ def _css_parts() -> dict[str, str]:
     }}
     [data-testid="stRadio"] label {{
         padding: 5px 14px;
-        border: 1px solid {C['border-light']};
+        border: 1px solid {border};
         border-radius: 999px;
-        background: {C['white']};
+        background: {surface};
         cursor: pointer;
         transition: all .18s ease;
     }}
@@ -305,7 +318,7 @@ def _css_parts() -> dict[str, str]:
         font-family: {FONT_FAMILY};
         font-size: 13px;
         font-weight: 500;
-        color: {C['text-secondary']};
+        color: {text_secondary};
     }}
     [data-testid="stRadio"] label:hover {{
         border-color: {acc};
@@ -317,7 +330,7 @@ def _css_parts() -> dict[str, str]:
         box-shadow: {glow};
     }}
     [data-testid="stRadio"] label:has(input:checked) p {{
-        color: {C['white']};
+        color: #FFFFFF;
         font-weight: 600;
     }}
     """
@@ -325,10 +338,10 @@ def _css_parts() -> dict[str, str]:
     expander = f"""
     [data-testid="stExpander"] {{
         overflow: hidden;
-        border: 1px solid {C['border-light']} !important;
+        border: 1px solid {border} !important;
         border-left: 4px solid {acc} !important;
         border-radius: 14px !important;
-        background: {C['bg-card']} !important;
+        background: {surface} !important;
         box-shadow: {CARD_SHADOW};
         transition: box-shadow .2s ease;
     }}
@@ -337,7 +350,7 @@ def _css_parts() -> dict[str, str]:
     }}
     [data-testid="stExpander"] details summary {{
         padding: .7rem 1rem !important;
-        background: linear-gradient(90deg, {acc_soft}, {C['white']}) !important;
+        background: linear-gradient(90deg, {acc_soft}, {surface}) !important;
         transition: filter .15s ease;
     }}
     [data-testid="stExpander"] details summary:hover {{ filter: brightness(.98); }}
@@ -348,53 +361,53 @@ def _css_parts() -> dict[str, str]:
     [data-testid="stExpander"] details summary svg {{ color: {acc} !important; }}
     [data-testid="stExpander"] details > div {{
         padding: 1rem 1.25rem !important;
-        background: {C['bg-surface']} !important;
+        background: {surface_alt} !important;
     }}
     """
 
     inputs = f"""
     [data-baseweb="input"], [data-baseweb="textarea"] {{
-        border: 1px solid {C['border-light']} !important;
+        border: 1px solid {border} !important;
         border-radius: 10px !important;
-        background: {C['gray-5']} !important;
+        background: {surface_alt} !important;
         transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
     }}
     [data-baseweb="input"]:hover, [data-baseweb="textarea"]:hover {{
-        border-color: {C['gray-50']} !important;
+        border-color: {text_muted} !important;
     }}
     [data-baseweb="input"]:focus-within, [data-baseweb="textarea"]:focus-within {{
         border-color: {acc} !important;
-        background: {C['white']} !important;
+        background: {surface} !important;
         box-shadow: {ring};
     }}
     [data-baseweb="input"]:has(input:disabled) {{
-        background: {C['gray-10']} !important;
-        border-color: {C['border-light']} !important;
+        background: {surface_alt} !important;
+        border-color: {border} !important;
         opacity: .85;
     }}
     [data-baseweb="input"] input, [data-baseweb="textarea"] textarea {{
         font-family: {FONT_FAMILY};
         font-size: {FONT_SIZE};
-        color: {C['text-primary']};
+        color: {text};
     }}
     [data-baseweb="input"] input::placeholder,
     [data-baseweb="textarea"] textarea::placeholder {{
-        color: {C['text-muted']};
+        color: {text_muted};
     }}
     [data-testid="stWidgetLabel"] p {{
         font-family: {FONT_FAMILY};
         font-size: 13px;
         font-weight: 600;
         letter-spacing: .2px;
-        color: {C['text-secondary']};
+        color: {text_secondary};
     }}
     """
 
     cards = f"""
     [data-testid="stVerticalBlockBorderWrapper"] {{
-        border: 1px solid {C['border-light']} !important;
+        border: 1px solid {border} !important;
         border-radius: 14px !important;
-        background: {C['white']};
+        background: {surface};
         box-shadow: {CARD_SHADOW};
     }}
     """
@@ -415,7 +428,7 @@ def _css_parts() -> dict[str, str]:
     [data-testid="stProgress"] p {{
         font-family: {FONT_FAMILY};
         font-size: 13px;
-        color: {C['text-secondary']};
+        color: {text_secondary};
     }}
     """
 
@@ -484,7 +497,7 @@ _HOME_CSS = """
 .card, .card * {font-family:{{font}}; font-variant-numeric:tabular-nums;}
 .card {
     position:relative; overflow:hidden;
-    background:linear-gradient(180deg,#FFFFFF 0%,{{bg-surface}} 100%);
+    background:linear-gradient(180deg,var(--mi-surface,#FFFFFF) 0%,{{bg-surface}} 100%);
     border:1px solid {{card-border}}; border-radius:16px;
     padding:16px 20px; color:{{text-primary}}; font-size:13.5px; line-height:1.4;
     box-shadow:{{shadow}};
@@ -550,7 +563,7 @@ _HOME_CSS = """
     position:relative; overflow:hidden;
     padding:16px 18px 15px 22px; border-radius:16px;
     border:1px solid {{card-border}};
-    background:linear-gradient(135deg,color-mix(in srgb,var(--k) 9%,#FFFFFF) 0%,#FFFFFF 62%);
+    background:linear-gradient(135deg,color-mix(in srgb,var(--k) 9%,var(--mi-surface,#FFFFFF)) 0%,var(--mi-surface,#FFFFFF) 62%);
     box-shadow:{{shadow}};
     animation:hm-rise .55s ease both;
     transition:transform .2s ease, box-shadow .2s ease;
@@ -653,11 +666,11 @@ _HOME_CSS = """
 .srt-grid {display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:6px;}
 .srt-tile {display:flex; justify-content:space-between; align-items:baseline; gap:6px;
            padding:6px 9px; border-radius:8px; border:1px solid {{border-light}}; border-left:3px solid {{gray-30}};
-           font-size:12px; line-height:1.25; background:#FFFFFF;
+           font-size:12px; line-height:1.25; background:var(--mi-surface,#FFFFFF);
            transition:transform 140ms ease, box-shadow 140ms ease;}
 .srt-tile:hover {transform:translateY(-2px); box-shadow:0 8px 14px -8px rgba(15,23,42,.5);}
-.srt-tile.up   {border-left-color:{{bullish}}; background:linear-gradient(90deg,{{bullish-bg}}99,#FFFFFF 70%);}
-.srt-tile.down {border-left-color:{{bearish}}; background:linear-gradient(90deg,{{bearish-bg}}99,#FFFFFF 70%);}
+.srt-tile.up   {border-left-color:{{bullish}}; background:linear-gradient(90deg,{{bullish-bg}}99,var(--mi-surface,#FFFFFF) 70%);}
+.srt-tile.down {border-left-color:{{bearish}}; background:linear-gradient(90deg,{{bearish-bg}}99,var(--mi-surface,#FFFFFF) 70%);}
 .srt-tile .n {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:{{text-primary}}; font-weight:500;}
 .srt-tile .v {font-weight:800; color:{{text-primary}};}
 .srt-tile.up .v   {color:{{green-90}};}
@@ -673,7 +686,7 @@ _HOME_CSS = """
 .news-scroll {max-height:420px; overflow-y:auto; padding-right:6px;}
 .news-scroll::-webkit-scrollbar {width:6px;}
 .news-scroll::-webkit-scrollbar-thumb {background:{{gray-30}}; border-radius:6px;}
-.news-day {position:sticky; top:0; z-index:1; background:#FFFFFF; padding:10px 4px 6px;
+.news-day {position:sticky; top:0; z-index:1; background:var(--mi-surface,#FFFFFF); padding:10px 4px 6px;
            font-size:11.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase;
            color:var(--accent-dark,{{blue-80}}); border-bottom:2px solid var(--accent-soft,{{blue-100}});}
 .news-row {display:grid; grid-template-columns:52px 1fr; gap:10px; padding:9px 6px; margin:0 -6px;
@@ -696,10 +709,47 @@ def _build_home_css() -> str:
         "shadow": CARD_SHADOW,
         "shadow-hover": "0 14px 30px -14px color-mix(in srgb, var(--accent, #2563EB) 45%, transparent)",
     }
+    theme_colors = {
+        "gray-0": "var(--mi-surface, #FFFFFF)",
+        "gray-5": "var(--mi-surface-alt, #F9FAFB)",
+        "gray-10": "var(--mi-surface-alt, #F9FAFB)",
+        "gray-20": "var(--mi-border, #E4E7EC)",
+        "gray-30": "var(--mi-border, #E4E7EC)",
+        "gray-50": "var(--mi-text-muted, #6B7280)",
+        "gray-70": "var(--mi-text-secondary, #4B5563)",
+        "bg-surface": "var(--mi-surface-alt, #F9FAFB)",
+        "card-border": "var(--mi-border, #E4E7EC)",
+        "text-primary": "var(--mi-text, #111827)",
+        "text-secondary": "var(--mi-text-secondary, #4B5563)",
+        "text-muted": "var(--mi-text-muted, #6B7280)",
+        "border-light": "var(--mi-border, #E4E7EC)",
+        "table-border": "var(--mi-border, #E4E7EC)",
+        "bullish": "var(--mi-up, #087F5B)",
+        "bullish-bg": "var(--mi-up-bg, #E6F4EF)",
+        "bearish": "var(--mi-down, #C92A2A)",
+        "bearish-bg": "var(--mi-down-bg, #FBEAEA)",
+        "green-40": "var(--mi-up-bg, #E6F4EF)",
+        "green-90": "var(--mi-up, #087F5B)",
+        "red-30": "var(--mi-down-bg, #FBEAEA)",
+        "red-90": "var(--mi-down, #C92A2A)",
+        "violet-70": "var(--mi-accent, #3454D1)",
+        "violet-30": "var(--mi-border, #E4E7EC)",
+        "ai-accent-bg": "var(--mi-accent-soft, #E8ECFB)",
+        "blue-60": "var(--mi-accent, #3454D1)",
+        "blue-70": "var(--mi-accent, #3454D1)",
+        "blue-80": "var(--mi-accent-dark, #243B99)",
+        "blue-100": "var(--mi-accent-soft, #E8ECFB)",
+        "blue-50": "var(--mi-accent, #3454D1)",
+        "teal-50": "var(--mi-accent, #3454D1)",
+    }
 
     def sub(match):
         key = match.group(1)
-        return extra[key] if key in extra else COLOR_MAP[key]
+        if key in extra:
+            return extra[key]
+        if key in theme_colors:
+            return theme_colors[key]
+        return COLOR_MAP[key]
 
     return re.sub(r"\{\{([\w-]+)\}\}", sub, _HOME_CSS)
 

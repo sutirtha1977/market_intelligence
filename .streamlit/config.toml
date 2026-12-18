@@ -1,15 +1,50 @@
 [theme]
-base = "light"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap"
+baseFontSize = 14
+baseFontWeight = 400
+baseRadius = "8px"
+buttonRadius = "8px"
+showWidgetBorder = true
+paddingTop = "1.25rem"
+paddingBottom = "2rem"
+chartCategoricalColors = ["#3454D1", "#087F5B", "#A23B72", "#6B52AE", "#C92A2A", "#C17B14", "#475467"]
+chartSequentialColors = ["#F5F7FF", "#E6EBFC", "#CBD5FA", "#A9BAF3", "#8399E8", "#6179D5", "#4A62C0", "#3B51A7", "#2F428A", "#24356B"]
+chartDivergingColors = ["#7F1D1D", "#B42318", "#D92D20", "#FDA29B", "#FEE4E2", "#E4E7EC", "#D1FADF", "#75E0A7", "#32D583", "#087F5B"]
+
+[theme.light]
 primaryColor = "#3454D1"
 backgroundColor = "#F6F7F9"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#111827"
 borderColor = "#E4E7EC"
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-baseFontSize = 14
-baseRadius = "8px"
 greenColor = "#087F5B"
 redColor = "#C92A2A"
 
-[theme.sidebar]
+[theme.light.sidebar]
 backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F9FAFB"
+textColor = "#344054"
+linkColor = "#3454D1"
+borderColor = "#E4E7EC"
+primaryColor = "#3454D1"
+
+[theme.dark]
+primaryColor = "#8EA2FF"
+backgroundColor = "#0B0F17"
+secondaryBackgroundColor = "#121826"
+textColor = "#E5E7EB"
+borderColor = "#263044"
+greenColor = "#3DD68C"
+redColor = "#FF6B6B"
+chartCategoricalColors = ["#8EA2FF", "#3DD68C", "#F472B6", "#B39DDB", "#FF6B6B", "#F4B860", "#A0AEC0"]
+chartSequentialColors = ["#171F30", "#202B42", "#2C3A59", "#3A4B70", "#4A5D88", "#5C70A0", "#7185B7", "#8A9BCC", "#AAB7DD", "#D1D9EF"]
+chartDivergingColors = ["#5A1717", "#842018", "#A6312A", "#D26B67", "#43292B", "#263044", "#1C4935", "#21724A", "#2AA568", "#3DD68C"]
+
+[theme.dark.sidebar]
+backgroundColor = "#0E1525"
+secondaryBackgroundColor = "#141D31"
+textColor = "#D8E0EF"
+linkColor = "#AFC0FF"
+borderColor = "#28344A"
+primaryColor = "#8EA2FF"

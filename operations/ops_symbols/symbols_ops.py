@@ -4,8 +4,12 @@
 import math
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
+from plotly.subplots import make_subplots
 
+from core.tokens import DARK, LIGHT
+from services.equity.yahoo.yahoo_data_service import fetch_asset_data
 from services.symbol.symbol_query_service import (
     get_asset_types,
     get_symbol_filter_options,
@@ -29,15 +33,15 @@ PAGE_STYLE = """
 }
 
 .symbols-subtitle {
-    color: #64748B;
+    color: var(--mi-text-secondary, #64748B);
     font-size: 0.88rem;
     margin-top: -0.45rem;
     margin-bottom: 1.2rem;
 }
 
 .symbols-panel {
-    background: var(--secondary-background-color);
-    border: 1px solid rgba(128, 128, 128, 0.18);
+    background: var(--mi-surface, var(--secondary-background-color));
+    border: 1px solid var(--mi-border, rgba(128, 128, 128, 0.18));
     border-radius: 14px;
     padding: 1rem;
     margin-bottom: 0.8rem;
@@ -50,7 +54,7 @@ PAGE_STYLE = """
 }
 
 .symbols-detail-subtitle {
-    color: #64748B;
+    color: var(--mi-text-secondary, #64748B);
     font-size: 0.85rem;
 }
 
@@ -60,12 +64,12 @@ PAGE_STYLE = """
     margin-top: 0.9rem;
     margin-bottom: 0.5rem;
     padding-bottom: 0.35rem;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+    border-bottom: 1px solid var(--mi-border, rgba(128, 128, 128, 0.2));
 }
 
 div[data-testid="stMetric"] {
-    background: var(--secondary-background-color);
-    border: 1px solid rgba(128, 128, 128, 0.15);
+    background: var(--mi-surface, var(--secondary-background-color));
+    border: 1px solid var(--mi-border, rgba(128, 128, 128, 0.15));
     border-radius: 12px;
     padding: 0.8rem;
 }
@@ -292,9 +296,10 @@ def render_symbol_directory(records):
 
     st.dataframe(
         df,
-        width='stretch',
+        width="stretch",
         hide_index=True,
         height=490,
+        alt="Filtered symbol directory",
         column_config={
             "Symbol": st.column_config.TextColumn(
                 "Symbol",
@@ -415,6 +420,191 @@ def render_symbol_details(details):
             "Yahoo Finance information has not been populated "
             "for this symbol yet."
         )
+
+
+@st.cache_data(ttl="15m")
+def _load_price_chart_data(
+    symbol_id: int,
+    asset_key: str,
+    bars: int,
+    timeframe: str,
+) -> pd.DataFrame:
+    return fetch_asset_data(
+        symbol_id=symbol_id,
+        asset_key=asset_key,
+        days=bars,
+        timeframe=timeframe,
+    )
+
+
+def _build_price_chart(
+    data: pd.DataFrame,
+    palette: dict[str, str],
+) -> go.Figure:
+    chart_data = data.copy().sort_values("date")
+    for column in ("open", "high", "low", "close"):
+        chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
+    chart_data = chart_data.dropna(subset=["open", "high", "low", "close"])
+
+    fig = make_subplots(
+        rows=2,
+        cols=1,
+        shared_xaxes=True,
+        row_heights=[0.72, 0.28],
+        vertical_spacing=0.06,
+    )
+    fig.add_trace(
+        go.Candlestick(
+            x=chart_data["date"],
+            open=chart_data["open"],
+            high=chart_data["high"],
+            low=chart_data["low"],
+            close=chart_data["close"],
+            name="OHLC",
+            increasing_line_color=palette["up"],
+            increasing_fillcolor=palette["up"],
+            decreasing_line_color=palette["down"],
+            decreasing_fillcolor=palette["down"],
+            showlegend=False,
+        ),
+        row=1,
+        col=1,
+    )
+
+    indicator_lines = (
+        ("ema_9", "EMA 9", palette["accent"]),
+        ("bb_upper", "Bollinger upper", palette["muted"]),
+        ("bb_middle", "Bollinger middle", palette["text_2"]),
+        ("bb_lower", "Bollinger lower", palette["muted"]),
+    )
+    for column, label, color in indicator_lines:
+        if column in chart_data:
+            values = pd.to_numeric(chart_data[column], errors="coerce")
+            if values.notna().any():
+                fig.add_trace(
+                    go.Scatter(
+                        x=chart_data["date"],
+                        y=values,
+                        mode="lines",
+                        name=label,
+                        line={"color": color, "width": 1.2},
+                    ),
+                    row=1,
+                    col=1,
+                )
+
+    if "rsi_9" in chart_data:
+        rsi = pd.to_numeric(chart_data["rsi_9"], errors="coerce")
+        if rsi.notna().any():
+            fig.add_trace(
+                go.Scatter(
+                    x=chart_data["date"],
+                    y=rsi,
+                    mode="lines",
+                    name="RSI 9",
+                    line={"color": palette["accent"], "width": 1.5},
+                ),
+                row=2,
+                col=1,
+            )
+            for level in (30, 70):
+                fig.add_hline(
+                    y=level,
+                    line_color=palette["border"],
+                    line_dash="dot",
+                    row=2,
+                    col=1,
+                )
+
+    fig.update_layout(
+        height=540,
+        margin={"l": 8, "r": 8, "t": 28, "b": 8},
+        paper_bgcolor=palette["surface"],
+        plot_bgcolor=palette["surface"],
+        font={"color": palette["text"], "family": "Inter, sans-serif", "size": 11},
+        hovermode="x unified",
+        legend={"orientation": "h", "y": 1.04, "x": 0},
+        xaxis_rangeslider_visible=False,
+    )
+    fig.update_yaxes(
+        title_text="Price",
+        gridcolor=palette["border"],
+        zerolinecolor=palette["border"],
+        row=1,
+        col=1,
+    )
+    fig.update_yaxes(
+        title_text="RSI",
+        range=[0, 100],
+        gridcolor=palette["border"],
+        zerolinecolor=palette["border"],
+        row=2,
+        col=1,
+    )
+    fig.update_xaxes(gridcolor=palette["border"], row=2, col=1)
+    return fig
+
+
+def render_symbol_price_chart(
+    symbol_id: int,
+    asset_key: str,
+    symbol: str,
+    symbol_table: str,
+) -> None:
+    controls = st.columns(2, vertical_alignment="bottom")
+    with controls[0]:
+        timeframe = st.segmented_control(
+            "Interval",
+            options=["1d", "1wk", "1mo"],
+            default="1d",
+            key=f"symbols_chart_interval_{symbol_table}",
+        ) or "1d"
+    with controls[1]:
+        bars = st.selectbox(
+            "History",
+            options=[90, 180, 365],
+            format_func=lambda value: f"{value} bars",
+            key=f"symbols_chart_history_{symbol_table}",
+        )
+
+    with st.spinner("Loading stored price and indicator data..."):
+        data = _load_price_chart_data(
+            symbol_id=int(symbol_id),
+            asset_key=asset_key,
+            bars=bars,
+            timeframe=timeframe,
+        )
+
+    if data.empty:
+        st.info("No stored price history is available for this symbol and interval.")
+        return
+
+    required_columns = {"date", "open", "high", "low", "close"}
+    missing_columns = required_columns.difference(data.columns)
+    if missing_columns:
+        st.error(
+            "Price chart data is missing required fields: "
+            + ", ".join(sorted(missing_columns))
+        )
+        return
+
+    chart_data = data.copy()
+    for column in ("open", "high", "low", "close"):
+        chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
+    if chart_data.dropna(subset=["open", "high", "low", "close"]).empty:
+        st.info("No valid OHLC observations are available for this symbol and interval.")
+        return
+
+    palette = DARK if getattr(st.context.theme, "type", "light") == "dark" else LIGHT
+    st.plotly_chart(
+        _build_price_chart(chart_data, palette),
+        width="stretch",
+        alt=f"{symbol} OHLC prices with available technical indicators",
+    )
+    st.caption(
+        "Stored OHLC prices with available EMA, Bollinger Bands and RSI indicators. "
+        "Analytical data only; no investment recommendation."
+    )
 
 
 # =========================================================
@@ -729,13 +919,29 @@ def handle_symbols_operations():
                     symbol_table=symbol_table,
                     symbol_id=selected_symbol_id,
                 )
-
-                render_symbol_details(details)
-
             except Exception as exc:
-                st.error(
-                    f"Unable to load symbol details: {exc}"
-                )
+                st.error(f"Unable to load symbol details: {exc}")
+                return
+
+            detail_view = st.segmented_control(
+                "Symbol view",
+                options=["Overview", "Price & indicators"],
+                default="Overview",
+                key=f"symbols_detail_view_{symbol_table}",
+            )
+
+            if detail_view == "Price & indicators":
+                try:
+                    render_symbol_price_chart(
+                        symbol_id=selected_symbol_id,
+                        asset_key=selected_asset,
+                        symbol=str(details.get("symbol") or "Selected symbol"),
+                        symbol_table=symbol_table,
+                    )
+                except Exception as exc:
+                    st.error(f"Unable to load price chart data: {exc}")
+            else:
+                render_symbol_details(details)
 
         else:
             st.info(

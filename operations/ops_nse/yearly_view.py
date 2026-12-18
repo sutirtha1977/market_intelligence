@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
+from core.tokens import DARK, LIGHT
 from services.nse.nse_overview_service import get_index_yearly_heatmap
 
 MONTHS = [calendar.month_abbr[i] for i in range(1, 13)]
@@ -51,13 +52,19 @@ def _annual_return(row: pd.Series) -> float:
 
 
 def _kpi(col, label, value, sub=None, positive=None):
-    color = "#2e7d32" if positive else "#c62828" if positive is False else "#37474f"
+    color = (
+        "var(--mi-up, #087F5B)"
+        if positive
+        else "var(--mi-down, #C92A2A)"
+        if positive is False
+        else "var(--mi-text, #111827)"
+    )
     col.markdown(
         f"""
-        <div style="border:1px solid #e0e0e0;border-radius:8px;padding:8px 12px;background:#fafafa">
-            <div style="font-size:11px;color:#78909c;text-transform:uppercase;letter-spacing:.5px">{label}</div>
+        <div style="border:1px solid var(--mi-border,#E4E7EC);border-radius:8px;padding:8px 12px;background:var(--mi-surface,#FFFFFF)">
+            <div style="font-size:11px;color:var(--mi-text-muted,#6B7280);text-transform:uppercase;letter-spacing:.5px">{label}</div>
             <div style="font-size:20px;font-weight:600;color:{color}">{value}</div>
-            <div style="font-size:11px;color:#90a4ae">{sub or "&nbsp;"}</div>
+            <div style="font-size:11px;color:var(--mi-text-secondary,#4B5563)">{sub or "&nbsp;"}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -65,7 +72,16 @@ def _kpi(col, label, value, sub=None, positive=None):
 
 
 # --------------------------------------------------------------------------
-def _build_heatmap(df: pd.DataFrame, show_annual: bool, clip: float) -> go.Figure:
+def _active_palette() -> dict[str, str]:
+    return DARK if getattr(st.context.theme, "type", "light") == "dark" else LIGHT
+
+
+def _build_heatmap(
+    df: pd.DataFrame,
+    show_annual: bool,
+    clip: float,
+    palette: dict[str, str] = LIGHT,
+) -> go.Figure:
     annual = df.apply(_annual_return, axis=1)
     avg = df.mean()
     win_rate = (df > 0).sum() / df.notna().sum() * 100
@@ -135,15 +151,19 @@ def _build_heatmap(df: pd.DataFrame, show_annual: bool, clip: float) -> go.Figur
     fig.update_layout(
         height=max(420, 26 * len(df) + 140),
         margin=dict(l=10, r=10, t=30, b=10),
-        paper_bgcolor="white", plot_bgcolor="white",
-        font=dict(family="Inter, Segoe UI, sans-serif", size=11, color="#37474f"),
+        paper_bgcolor=palette["surface"],
+        plot_bgcolor=palette["surface"],
+        font=dict(family="Inter, Segoe UI, sans-serif", size=11, color=palette["text"]),
     )
     return fig
 
 
-def _build_annual_bar(df: pd.DataFrame) -> go.Figure:
+def _build_annual_bar(
+    df: pd.DataFrame,
+    palette: dict[str, str] = LIGHT,
+) -> go.Figure:
     annual = df.apply(_annual_return, axis=1)
-    colors = ["#2e7d32" if v >= 0 else "#c62828" for v in annual.values]
+    colors = [palette["up"] if v >= 0 else palette["down"] for v in annual.values]
     fig = go.Figure(
         go.Bar(
             x=annual.index.astype(str), y=annual.values, marker_color=colors,
@@ -151,12 +171,13 @@ def _build_annual_bar(df: pd.DataFrame) -> go.Figure:
             hovertemplate="<b>%{x}</b><br>%{y:.2f}%<extra></extra>",
         )
     )
-    fig.add_hline(y=0, line_color="#90a4ae", line_width=1)
+    fig.add_hline(y=0, line_color=palette["border"], line_width=1)
     fig.update_layout(
         height=300, margin=dict(l=10, r=10, t=10, b=10),
-        paper_bgcolor="white", plot_bgcolor="white",
-        yaxis=dict(title="Annual %", gridcolor="#eceff1"),
-        font=dict(size=11),
+        paper_bgcolor=palette["surface"],
+        plot_bgcolor=palette["surface"],
+        yaxis=dict(title="Annual %", gridcolor=palette["border"]),
+        font=dict(size=11, color=palette["text"]),
     )
     return fig
 
@@ -166,7 +187,10 @@ def display_year_wise_heatmap(asset_key="nse_india_index"):
 
     # ---------- Controls ----------
     selected_index = st.pills(
-        "Select Index:", options=ALL_INDICES, default=ALL_INDICES[0], selection_mode="single"
+        "Select an index",
+        options=ALL_INDICES,
+        default=ALL_INDICES[0],
+        selection_mode="single",
     ) or ALL_INDICES[0]
 
     c1, c2, c3 = st.columns([2, 2, 1.5])
@@ -206,24 +230,35 @@ def display_year_wise_heatmap(asset_key="nse_india_index"):
     st.write("")
 
     # ---------- Charts ----------
+    palette = _active_palette()
     tab_heat, tab_bar, tab_data = st.tabs(["Heatmap", "Annual returns", "Data"])
 
     with tab_heat:
-        st.plotly_chart(_build_heatmap(df, show_annual, clip),
-                        width="stretch", config={"displayModeBar": False})
+        st.plotly_chart(
+            _build_heatmap(df, show_annual, clip, palette),
+            width="stretch",
+            config={"displayModeBar": False},
+            alt=f"Monthly returns for {selected_index} from {year_range[0]} to {year_range[1]}",
+        )
         st.caption("Monthly % returns · Annual = compounded monthly returns · "
                    "Avg % = mean per calendar month · Win % = share of positive months")
 
     with tab_bar:
-        st.plotly_chart(_build_annual_bar(df), width="stretch",
-                        config={"displayModeBar": False})
+        st.plotly_chart(
+            _build_annual_bar(df, palette),
+            width="stretch",
+            config={"displayModeBar": False},
+            alt=f"Annual compounded returns for {selected_index}",
+        )
 
     with tab_data:
         out = df.copy()
         out["Year"] = df.apply(_annual_return, axis=1)
         st.dataframe(
             out.style.background_gradient(cmap="RdYlGn", vmin=-clip, vmax=clip).format("{:.2f}"),
-            width="stretch", height=420,
+            width="stretch",
+            height=420,
+            alt=f"Monthly and annual return data for {selected_index}",
         )
         st.download_button(
             "Download CSV", out.round(2).to_csv().encode(),

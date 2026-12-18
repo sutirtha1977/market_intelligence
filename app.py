@@ -10,6 +10,7 @@ from core.styles import (
 )
 from core.widgets import apply_widget_styles
 from core.navigation import run_navigation
+from core.tokens import css_variables
 # ============================================================================
 # MARKET STATUS (NSE cash session, IST, Mon-Fri 09:15-15:30)
 # Exchange holidays are not considered here.
@@ -40,14 +41,14 @@ def get_app_css():
 
     html, body, [data-testid="stAppViewContainer"] {{
         font-family: 'Inter', {FONT_FAMILY};
-        background: {THEME["background"]};
+        background: var(--mi-bg, {THEME["background"]});
     }}
 
     [data-testid="stAppViewContainer"] {{
         background:
-            radial-gradient(900px 320px at 90% -100px, var(--accent-soft, #DBEAFE) 0%, transparent 70%),
-            radial-gradient(700px 300px at -5% 110%, var(--accent-soft, #DBEAFE) 0%, transparent 70%),
-            {THEME["background"]};
+            radial-gradient(900px 320px at 90% -100px, var(--mi-accent-soft, #DBEAFE) 0%, transparent 70%),
+            radial-gradient(700px 300px at -5% 110%, var(--mi-accent-soft, #DBEAFE) 0%, transparent 70%),
+            var(--mi-bg, {THEME["background"]});
     }}
 
     /* Slim brand strip across the top of the page */
@@ -74,36 +75,36 @@ def get_app_css():
         margin-top: 0.4rem;
         padding-left: 0.6rem;
         border-left: 3px solid var(--accent, #2563EB);
-        color: {THEME["text"]};
+        color: var(--mi-text, {THEME["text"]});
         font-size: 1.02rem;
         font-weight: 700;
     }}
 
     [data-testid="stMainBlockContainer"] h4 {{
-        color: {THEME["text_secondary"]};
+        color: var(--mi-text-secondary, {THEME["text_secondary"]});
         font-size: 0.9rem;
         font-weight: 650;
     }}
 
     ::-webkit-scrollbar {{ width: 8px; height: 8px; }}
-    ::-webkit-scrollbar-thumb {{ background: #CBD5E1; border-radius: 8px; }}
+    ::-webkit-scrollbar-thumb {{ background: var(--mi-border, #CBD5E1); border-radius: 8px; }}
     ::-webkit-scrollbar-thumb:hover {{ background: var(--accent, #2563EB); }}
 
-    /* ---------- Sidebar (light) ---------- */
+    /* ---------- Sidebar ---------- */
 
     section[data-testid="stSidebar"] {{
-        background: linear-gradient(180deg, {THEME["side_top"]} 0%, {THEME["side_mid"]} 60%, {THEME["side_bottom"]} 100%);
-        border-right: 1px solid {THEME["border"]};
+        background: var(--mi-sidebar, {THEME["side_top"]});
+        border-right: 1px solid var(--mi-border, {THEME["border"]});
     }}
 
     [data-testid="stSidebar"] label,
     [data-testid="stSidebar"] p,
     [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {{
-        color: {THEME["side_text"]};
+        color: var(--mi-sidebar-text, {THEME["side_text"]});
     }}
 
     [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {{
-        color: {THEME["side_muted"]};
+        color: var(--mi-sidebar-muted, {THEME["side_muted"]});
         font-size: 0.64rem;
         font-weight: 700;
         letter-spacing: 0.14em;
@@ -111,11 +112,11 @@ def get_app_css():
     }}
 
     [data-testid="stSidebar"] hr {{
-        border-color: {THEME["border"]};
+        border-color: var(--mi-border, {THEME["border"]});
     }}
 
     [data-testid="stSidebarCollapseButton"] button {{
-        color: {THEME["side_muted"]};
+        color: var(--mi-sidebar-muted, {THEME["side_muted"]});
     }}
 
     .sidebar-card {{
@@ -126,9 +127,9 @@ def get_app_css():
         overflow: hidden;
         padding: 0.8rem 0.9rem;
         margin: 0.3rem 0 1rem;
-        border: 1px solid {THEME["border"]};
+        border: 1px solid var(--mi-border, {THEME["border"]});
         border-radius: 14px;
-        background: linear-gradient(135deg, #FFFFFF 0%, var(--accent-soft, #DBEAFE) 190%);
+        background: linear-gradient(135deg, var(--mi-surface, #FFFFFF) 0%, var(--mi-accent-soft, #DBEAFE) 190%);
         box-shadow: {THEME["card_shadow"]};
     }}
 
@@ -160,7 +161,7 @@ def get_app_css():
     }}
 
     .sidebar-title {{
-        color: {THEME["text"]};
+        color: var(--mi-text, {THEME["text"]});
         font-size: 1rem;
         font-weight: 800;
         letter-spacing: 0.03em;
@@ -169,7 +170,7 @@ def get_app_css():
 
     .sidebar-tagline {{
         margin-top: 0.1rem;
-        color: {THEME["side_muted"]};
+        color: var(--mi-sidebar-muted, {THEME["side_muted"]});
         font-size: 0.66rem;
         letter-spacing: 0.02em;
     }}
@@ -180,22 +181,22 @@ def get_app_css():
         gap: 0.55rem;
         margin-top: 0.8rem;
         padding: 0.6rem 0.8rem;
-        border: 1px solid {THEME["border"]};
+        border: 1px solid var(--mi-border, {THEME["border"]});
         border-radius: 12px;
-        background: #FFFFFF;
+        background: var(--mi-surface, #FFFFFF);
         box-shadow: {THEME["card_shadow"]};
-        color: {THEME["side_text"]};
+        color: var(--mi-sidebar-text, {THEME["side_text"]});
         font-size: 0.72rem;
     }}
 
     .sidebar-status b {{
-        color: {THEME["text"]};
+        color: var(--mi-text, {THEME["text"]});
         font-weight: 650;
     }}
 
     .sidebar-status small {{
         display: block;
-        color: {THEME["side_muted"]};
+        color: var(--mi-sidebar-muted, {THEME["side_muted"]});
         font-size: 0.64rem;
     }}
 
@@ -234,9 +235,9 @@ def get_app_css():
         margin-bottom: 1.1rem;
         padding: 0.95rem 1.2rem;
         border-radius: 16px;
-        color: {THEME["text"]};
-        border: 1px solid {THEME["border"]};
-        background: linear-gradient(100deg, var(--accent-soft, #DBEAFE) 0%, #FFFFFF 62%);
+        color: var(--mi-text, {THEME["text"]});
+        border: 1px solid var(--mi-border, {THEME["border"]});
+        background: linear-gradient(100deg, var(--mi-accent-soft, #DBEAFE) 0%, var(--mi-surface, #FFFFFF) 62%);
         box-shadow: {THEME["card_shadow"]};
     }}
 
@@ -301,7 +302,7 @@ def get_app_css():
 
     .hero-sub {{
         margin: 0.15rem 0 0;
-        color: {THEME["text_secondary"]};
+        color: var(--mi-text-secondary, {THEME["text_secondary"]});
         font-size: 0.78rem;
     }}
 
@@ -318,10 +319,10 @@ def get_app_css():
         align-items: center;
         gap: 0.4rem;
         padding: 0.28rem 0.7rem;
-        border: 1px solid {THEME["border"]};
+        border: 1px solid var(--mi-border, {THEME["border"]});
         border-radius: 999px;
-        color: {THEME["text_secondary"]};
-        background: #FFFFFF;
+        color: var(--mi-text-secondary, {THEME["text_secondary"]});
+        background: var(--mi-surface, #FFFFFF);
         font-size: 0.7rem;
         font-weight: 600;
         white-space: nowrap;
@@ -338,9 +339,9 @@ def get_app_css():
         position: relative;
         overflow: hidden;
         padding: 0.8rem 1rem;
-        border: 1px solid {THEME["border"]};
+        border: 1px solid var(--mi-border, {THEME["border"]});
         border-radius: 14px;
-        background: linear-gradient(160deg, #FFFFFF 55%, var(--accent-soft, #DBEAFE) 220%);
+        background: linear-gradient(160deg, var(--mi-surface, #FFFFFF) 55%, var(--mi-accent-soft, #DBEAFE) 220%);
         box-shadow: {THEME["card_shadow"]};
         transition: box-shadow 150ms ease, transform 150ms ease;
     }}
@@ -359,14 +360,14 @@ def get_app_css():
     }}
 
     [data-testid="stMetricLabel"] {{
-        color: {THEME["text_secondary"]};
+        color: var(--mi-text-secondary, {THEME["text_secondary"]});
         font-size: 0.74rem;
         font-weight: 600;
         letter-spacing: 0.02em;
     }}
 
     [data-testid="stMetricValue"] {{
-        color: {THEME["text"]};
+        color: var(--mi-text, {THEME["text"]});
         font-size: 1.45rem;
         font-weight: 750;
     }}
@@ -376,16 +377,16 @@ def get_app_css():
         display: inline-flex;
         gap: 0.2rem;
         padding: 0.22rem;
-        border: 1px solid {THEME["border"]};
+        border: 1px solid var(--mi-border, {THEME["border"]});
         border-radius: 11px;
-        background: #FFFFFF;
+        background: var(--mi-surface, #FFFFFF);
     }}
 
     .stTabs [data-baseweb="tab"] {{
         height: auto;
         padding: 0.35rem 0.85rem;
         border-radius: 8px;
-        color: {THEME["text_secondary"]};
+        color: var(--mi-text-secondary, {THEME["text_secondary"]});
         font-size: 0.8rem;
         font-weight: 600;
     }}
@@ -402,7 +403,7 @@ def get_app_css():
 
     [data-testid="stDataFrame"], [data-testid="stTable"] {{
         overflow: hidden;
-        border: 1px solid {THEME["border"]};
+        border: 1px solid var(--mi-border, {THEME["border"]});
         border-radius: 12px;
         box-shadow: {THEME["card_shadow"]};
     }}
@@ -412,8 +413,8 @@ def get_app_css():
     .footer-card {{
         margin-top: 2.5rem;
         padding: 0.75rem;
-        border-top: 1px solid {THEME["border"]};
-        color: {THEME["text_muted"]};
+        border-top: 1px solid var(--mi-border, {THEME["border"]});
+        color: var(--mi-text-muted, {THEME["text_muted"]});
         text-align: center;
         font-size: 0.7rem;
     }}
@@ -454,11 +455,13 @@ def setup_page():
 
     st.set_page_config(
         page_title="Analytics Platform",
-        page_icon="💹",
+        page_icon=":material/monitoring:",
         layout="wide",
         initial_sidebar_state="expanded"
     )
 
+    theme_type = getattr(st.context.theme, "type", "light")
+    st.html(css_variables(theme_type))
     st.html(get_app_css())
     apply_widget_styles()
 

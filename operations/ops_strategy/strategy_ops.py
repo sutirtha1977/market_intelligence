@@ -342,6 +342,7 @@ def render_results(scanner: Scanner) -> None:
             width="stretch",
             hide_index=True,
             column_config=column_config,
+            alt="Strategy backtest signals",
         )
 
     except Exception as e:

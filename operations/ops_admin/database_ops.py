@@ -32,8 +32,8 @@ CARD_STYLE = """
 [class*="st-key-card_"] {
     padding: 1rem 1.25rem;
     margin-bottom: .6rem;
-    background: #FFFFFF;
-    border: 1px solid #E5E7EB;
+    background: var(--mi-surface, #FFFFFF);
+    border: 1px solid var(--mi-border, #E5E7EB);
     border-left: 4px solid var(--accent, #2563EB);
     border-radius: 14px;
     box-shadow: 0 4px 14px rgba(15, 23, 42, .06);
@@ -59,8 +59,8 @@ CARD_STYLE = """
     );
     box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
 }
-.card-head .title { font-size: 1.15rem; font-weight: 700; color: #0F172A; line-height: 1.25; }
-.card-head .desc  { font-size: .95rem; color: #64748B; margin-top: 2px; }
+.card-head .title { font-size: 1.15rem; font-weight: 700; color: var(--mi-text, #0F172A); line-height: 1.25; }
+.card-head .desc  { font-size: .95rem; color: var(--mi-text-secondary, #64748B); margin-top: 2px; }
 
 /* ---------- section label ---------- */
 .sec-label {
@@ -68,11 +68,11 @@ CARD_STYLE = """
     margin: 1.1rem 0 .55rem;
     font-size: .85rem; font-weight: 700;
     letter-spacing: 1.2px; text-transform: uppercase;
-    color: #475569;
+    color: var(--mi-text-secondary, #475569);
 }
 .sec-label::after {
     content: ""; flex: 1; height: 1px;
-    background: linear-gradient(90deg, #CBD5E1, transparent);
+    background: linear-gradient(90deg, var(--mi-border, #CBD5E1), transparent);
 }
 
 /* ---------- action buttons: full width, equal height, accent gradient ---------- */
@@ -116,7 +116,7 @@ CARD_STYLE = """
 
 /* ---------- checkbox / alerts ---------- */
 [class*="st-key-card_"] [data-testid="stCheckbox"] p {
-    font-size: .95rem; font-weight: 600; color: #334155;
+    font-size: .95rem; font-weight: 600; color: var(--mi-text-secondary, #334155);
 }
 [data-testid="stAlert"] { border-radius: 12px; font-size: 1rem; }
 </style>

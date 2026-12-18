@@ -92,6 +92,7 @@ def handle_signals_operations():
             df,
             width="stretch",
             hide_index=True,
+            alt="Stored scanner signals",
         )
 
     except Exception as e:

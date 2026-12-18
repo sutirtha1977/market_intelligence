@@ -28,9 +28,9 @@ PAGE_STYLE = """
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 
 :root {
-    --sc-border: rgba(128, 128, 128, 0.22);
-    --sc-muted: rgba(128, 128, 128, 0.95);
-    --sc-soft: rgba(128, 128, 128, 0.08);
+    --sc-border: var(--mi-border, rgba(128, 128, 128, 0.22));
+    --sc-muted: var(--mi-text-secondary, rgba(128, 128, 128, 0.95));
+    --sc-soft: var(--mi-surface-alt, rgba(128, 128, 128, 0.08));
 }
 
 html, body, [class*="st-"], .stMarkdown, button, input {
@@ -653,6 +653,7 @@ def render_results(scanner: Scanner) -> None:
             width="stretch",
             hide_index=True,
             column_config=column_config,
+            alt=f"{scanner.key.title()} scanner signals",
         )
 
         # ---- Export ----

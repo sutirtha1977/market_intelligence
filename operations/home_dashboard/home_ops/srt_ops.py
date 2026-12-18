@@ -31,7 +31,6 @@ from typing import List
 import streamlit as st
 
 from core.styles import (
-    COLOR_MAP,
     FONT_FAMILY,
     FONT_SIZE,
     CARD_SHADOW,
@@ -84,28 +83,28 @@ def _theme():
         "font": FONT_FAMILY,
         "font_size": FONT_SIZE,
 
-        "primary": COLOR_MAP["primary"],
-        "primary_light": COLOR_MAP["primary-light"],
+        "primary": "var(--accent, var(--mi-accent, #3454D1))",
+        "primary_light": "var(--accent-soft, var(--mi-accent-soft, #E8ECFB))",
 
-        "bullish": COLOR_MAP["bullish"],
-        "bullish_bg": COLOR_MAP["bullish-bg"],
+        "bullish": "var(--mi-up, #087F5B)",
+        "bullish_bg": "var(--mi-up-bg, #E6F4EF)",
 
-        "bearish": COLOR_MAP["bearish"],
-        "bearish_bg": COLOR_MAP["bearish-bg"],
+        "bearish": "var(--mi-down, #C92A2A)",
+        "bearish_bg": "var(--mi-down-bg, #FBEAEA)",
 
-        "neutral": COLOR_MAP["neutral"],
-        "neutral_bg": COLOR_MAP["neutral-bg"],
+        "neutral": "var(--mi-text-secondary, #4B5563)",
+        "neutral_bg": "var(--mi-surface-alt, #F9FAFB)",
 
-        "background": COLOR_MAP["app-bg"],
-        "surface": COLOR_MAP["bg-card"],
-        "surface_alt": COLOR_MAP["bg-surface"],
+        "background": "var(--mi-bg, #F6F7F9)",
+        "surface": "var(--mi-surface, #FFFFFF)",
+        "surface_alt": "var(--mi-surface-alt, #F9FAFB)",
 
-        "text": COLOR_MAP["text-primary"],
-        "text_secondary": COLOR_MAP["text-secondary"],
-        "text_muted": COLOR_MAP["text-muted"],
+        "text": "var(--mi-text, #111827)",
+        "text_secondary": "var(--mi-text-secondary, #4B5563)",
+        "text_muted": "var(--mi-text-muted, #6B7280)",
 
-        "border": COLOR_MAP["card-border"],
-        "border_muted": COLOR_MAP["border-muted"],
+        "border": "var(--mi-border, #E4E7EC)",
+        "border_muted": "var(--mi-border, #E4E7EC)",
 
         "shadow": CARD_SHADOW,
         "shadow_hover": CARD_SHADOW_HOVER,
@@ -187,17 +186,6 @@ def _render_srt_styles():
 # HELPERS
 # ==========================================================
 
-def _rgba(hex_color: str, alpha: float) -> str:
-
-    h = hex_color.lstrip("#")
-
-    r = int(h[0:2], 16)
-    g = int(h[2:4], 16)
-    b = int(h[4:6], 16)
-
-    return f"rgba({r},{g},{b},{alpha:.2f})"
-
-
 def _clean(rows) -> List[dict]:
     """Keep rows with a usable name and numeric SRT."""
 
@@ -267,12 +255,12 @@ def _tile_bg(v: float) -> str:
     d = round(v, 2) - SRT_NEUTRAL
 
     if abs(d) < 1e-9:
-        return COLOR_MAP["neutral-bg"]
+        return "var(--mi-surface-alt, #F9FAFB)"
 
     base = (
-        COLOR_MAP["bullish"]
+        "var(--mi-up, #087F5B)"
         if d > 0
-        else COLOR_MAP["bearish"]
+        else "var(--mi-down, #C92A2A)"
     )
 
     alpha = (
@@ -283,7 +271,10 @@ def _tile_bg(v: float) -> str:
         )
     )
 
-    return _rgba(base, alpha)
+    return (
+        f"color-mix(in srgb, {base} {alpha:.0%}, "
+        "var(--mi-surface, #FFFFFF))"
+    )
 
 
 def _tile(row: dict) -> str:

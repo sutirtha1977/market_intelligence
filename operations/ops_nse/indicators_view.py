@@ -4,6 +4,7 @@ import streamlit as st
 from streamlit_option_menu import option_menu
 import base64
 from core.widgets import get_horizontal_internal_tab_styles
+from core.tokens import DARK, LIGHT
 
 # --------------------------------------------------------------------------
 def html_to_data_uri(html: str) -> str:
@@ -17,6 +18,7 @@ def render_rsi_view(timeframe):
 
     from services.nse.nse_overview_service import fetch_index_rsi_crossovers
 
+    palette = DARK if getattr(st.context.theme, "type", "light") == "dark" else LIGHT
     df_30_50 = fetch_index_rsi_crossovers(30, 50, timeframe=timeframe)
     df_50_80 = fetch_index_rsi_crossovers(50, 80, timeframe=timeframe)
 
@@ -76,7 +78,8 @@ def render_rsi_view(timeframe):
 
     body {{
         font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-        background: #f5f7fb;
+        background: {palette["bg"]};
+        color: {palette["text"]};
     }}
 
     .container {{
@@ -87,12 +90,12 @@ def render_rsi_view(timeframe):
     }}
 
     .card {{
-        background: linear-gradient(145deg, #ffffff, #eef2f7);
+        background: linear-gradient(145deg, {palette["surface"]}, {palette["surface_alt"]});
         border-radius: 16px;
         padding: 16px;
         box-shadow: 0 10px 25px rgba(0,0,0,0.08),
                     inset 0 1px 0 rgba(255,255,255,0.6);
-        border: 1px solid #e5e7eb;
+        border: 1px solid {palette["border"]};
         transition: all 0.25s ease;
     }}
 
@@ -128,28 +131,28 @@ def render_rsi_view(timeframe):
     th {{
         text-align: center;
         padding: 10px;
-        background: #f1f5f9;
-        color: #334155;
-        border-bottom: 1px solid #e5e7eb;
+        background: {palette["surface_alt"]};
+        color: {palette["text_2"]};
+        border-bottom: 1px solid {palette["border"]};
         font-weight: 600;
     }}
 
     td {{
         padding: 10px;
         text-align: center;
-        border-bottom: 1px solid #f1f5f9;
-        color: #334155;
+        border-bottom: 1px solid {palette["border"]};
+        color: {palette["text_2"]};
         font-size: 11px;
     }}
 
     .symbol {{
         text-align: left;
         font-weight: 600;
-        color: #0f172a;
+        color: {palette["text"]};
     }}
 
     tr:hover {{
-        background: #f9fafb;
+        background: {palette["surface_alt"]};
     }}
 
     .rsi-pill {{
@@ -161,27 +164,27 @@ def render_rsi_view(timeframe):
     }}
 
     .rsi-low {{
-        background: #dcfce7;
-        color: #166534;
+        background: {palette["up_bg"]};
+        color: {palette["up"]};
     }}
 
     .rsi-mid {{
-        background: #fef3c7;
-        color: #92400e;
+        background: color-mix(in srgb, #f59e0b 16%, {palette["surface"]});
+        color: {"#F4B860" if palette is DARK else "#92400e"};
     }}
 
     .rsi-high {{
-        background: #fee2e2;
-        color: #991b1b;
+        background: {palette["down_bg"]};
+        color: {palette["down"]};
     }}
 
     .empty {{
         padding: 30px;
         text-align: center;
-        color: #64748b;
-        border: 1px dashed #e5e7eb;
+        color: {palette["muted"]};
+        border: 1px dashed {palette["border"]};
         border-radius: 12px;
-        background: white;
+        background: {palette["surface"]};
     }}
 
     </style>
@@ -192,7 +195,11 @@ def render_rsi_view(timeframe):
     </div>
     """
 
-    st.iframe(html_to_data_uri(html), height=600)
+    st.iframe(
+        html_to_data_uri(html),
+        height=600,
+        alt=f"NSE index RSI crossover tables for the {timeframe} timeframe",
+    )
 
 # --------------------------------------------------------------------------
 def index_daily_tab():

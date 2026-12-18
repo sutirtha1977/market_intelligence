@@ -27,8 +27,8 @@ PAGE_STYLE = """
 /* ---------- card ---------- */
 [class*="st-key-card_"] {
     padding: 1.1rem 1.35rem 1.2rem;
-    background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
-    border: 1px solid #E5E7EB;
+    background: linear-gradient(180deg, var(--mi-surface, #FFFFFF) 0%, var(--mi-surface-alt, #F8FAFC) 100%);
+    border: 1px solid var(--mi-border, #E5E7EB);
     border-top: 4px solid var(--accent, #2563EB);
     border-radius: 16px;
     box-shadow: 0 6px 20px rgba(15, 23, 42, .07);
@@ -49,19 +49,19 @@ PAGE_STYLE = """
     );
     box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
 }
-.card-head .title { font-size: 1.2rem; font-weight: 800; color: #0F172A; line-height: 1.25; }
-.card-head .desc  { font-size: .95rem; color: #64748B; margin-top: 2px; }
+.card-head .title { font-size: 1.2rem; font-weight: 800; color: var(--mi-text, #0F172A); line-height: 1.25; }
+.card-head .desc  { font-size: .95rem; color: var(--mi-text-secondary, #64748B); margin-top: 2px; }
 
 /* ---------- inputs ---------- */
 [class*="st-key-card_"] label[data-testid="stWidgetLabel"] p {
-    font-size: .92rem !important; font-weight: 600; color: #334155;
+    font-size: .92rem !important; font-weight: 600; color: var(--mi-text-secondary, #334155);
 }
 [class*="st-key-card_"] div[data-baseweb="select"] > div,
 [class*="st-key-card_"] div[data-baseweb="input"] > div {
     min-height: 42px;
     border-radius: 10px !important;
-    border-color: #E5E7EB !important;
-    background: #FFFFFF !important;
+    border-color: var(--mi-border, #E5E7EB) !important;
+    background: var(--mi-surface, #FFFFFF) !important;
     font-size: 1rem;
 }
 [class*="st-key-card_"] div[data-baseweb="select"] > div:hover,
@@ -75,7 +75,7 @@ PAGE_STYLE = """
 }
 [class*="st-key-card_"] hr {
     margin: .9rem 0 !important;
-    border-color: #E5E7EB !important;
+    border-color: var(--mi-border, #E5E7EB) !important;
 }
 
 /* ---------- action buttons: accent gradient ---------- */
@@ -109,7 +109,7 @@ PAGE_STYLE = """
     background: linear-gradient(90deg, #2563EB, #7C3AED) !important;
     border-radius: 999px;
 }
-[data-testid="stProgress"] p { font-size: .95rem; color: #475569; }
+[data-testid="stProgress"] p { font-size: .95rem; color: var(--mi-text-secondary, #475569); }
 [data-testid="stAlert"] { border-radius: 12px; font-size: 1rem; }
 </style>
 """
