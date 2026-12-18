@@ -1,4 +1,3 @@
-# services/scanners/your_scanner/data_logic.py
 
 import pandas as pd
 
@@ -40,7 +39,7 @@ def data_logic(
 
                 p.date AS signal_date,
                 p.timeframe AS signal_timeframe,
-                
+
                 -- -----------------------------------------
                 -- COMPANY INFORMATION
                 -- -----------------------------------------
@@ -92,6 +91,7 @@ def data_logic(
                 -- -----------------------------------------
                 -- CHANDELIER EXIT
                 -- -----------------------------------------
+
                 i.ce_long_stop AS signal_ce_long_stop,
                 i.ce_short_stop AS signal_ce_short_stop,
 
@@ -116,7 +116,16 @@ def data_logic(
                 -- -----------------------------------------
 
                 i.obv AS signal_obv,
-                i.obv_sma_21 AS signal_obv_sma_21
+                i.obv_sma_21 AS signal_obv_sma_21,
+
+                -- -----------------------------------------
+                -- PREVIOUS WEEK CHANDELIER DIRECTION
+                -- -----------------------------------------
+
+                LAG(i.ce_direction) OVER (
+                    PARTITION BY p.symbol_id
+                    ORDER BY p.date
+                ) AS previous_ce_direction
 
             FROM {price_table} p
 
@@ -132,6 +141,13 @@ def data_logic(
                 ON si.symbol_id = s.symbol_id
 
             WHERE p.timeframe = '1wk'
+
+              AND s.is_active IS TRUE
+              AND s.is_future IS TRUE
+
+              -- -------------------------------------------
+              -- DATE RANGE WITH PREVIOUS WEEK HISTORY
+              -- -------------------------------------------
 
               AND p.date BETWEEN
                   CAST(%(start)s AS DATE) - INTERVAL '60 days'
@@ -164,7 +180,7 @@ def data_logic(
         )
 
         -- -------------------------------------------------
-        -- WEEKLY BB UPPER BREAKOUT + CE BUY
+        -- WEEKLY CE BEARISH REVERSAL + OBV CONDITION
         -- -------------------------------------------------
 
         SELECT *
@@ -176,21 +192,22 @@ def data_logic(
             AND CAST(%(end)s AS DATE)
 
           -- -----------------------------------------------
-          -- CONDITION 1: WEEKLY CLOSE ABOVE BB UPPER
+          -- CONDITION 1: CE DIRECTION CHANGED 1 TO -1
           -- -----------------------------------------------
 
-          AND signal_close IS NOT NULL
-          AND signal_bb_upper IS NOT NULL
-
-          AND signal_close > signal_bb_upper
+          AND previous_ce_direction = 1
+          AND signal_ce_direction = -1
 
           -- -----------------------------------------------
-          -- CONDITION 2: CHANDELIER EXIT BUY SIGNAL
+          -- CONDITION 2: OBV BELOW ITS 21-WEEK SMA
           -- -----------------------------------------------
 
-          AND signal_ce_buy_signal IS TRUE
+          AND signal_obv IS NOT NULL
+          AND signal_obv_sma_21 IS NOT NULL
 
-        ORDER BY signal_date, symbol
+          AND signal_obv < signal_obv_sma_21
+
+        ORDER BY signal_date DESC, symbol
     """
 
     # -----------------------------------------------------

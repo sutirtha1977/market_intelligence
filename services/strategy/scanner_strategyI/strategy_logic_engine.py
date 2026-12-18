@@ -1,6 +1,4 @@
 
-# services/scanners/your_scanner/scanner_logic_engine.py
-
 import pandas as pd
 
 
@@ -23,18 +21,10 @@ def scanner_logic(
         "symbol_id",
         "symbol",
         "signal_date",
-        "marketcap",
-        "signal_close",
 
-        "signal_rsi_3",
-        "signal_rsi_9",
-        "signal_ema_rsi_9_3",
         "signal_wma_rsi_9_21",
-
-        "signal_obv",
-        "signal_obv_sma_21",
-
-        "signal_pct_price_change",
+        "signal_ema_rsi_9_3",
+        "signal_rsi_9",
     ]
 
     missing = [
@@ -51,7 +41,9 @@ def scanner_logic(
     # REMOVE ROWS WITH MISSING REQUIRED VALUES
     # -----------------------------------------------------
 
-    df = df.dropna(subset=required_columns).copy()
+    df = df.dropna(
+        subset=required_columns
+    ).copy()
 
     if df.empty:
         return pd.DataFrame()
@@ -61,58 +53,35 @@ def scanner_logic(
     # -----------------------------------------------------
 
     rsi_condition = (
-        (df["signal_rsi_3"] > df["signal_rsi_9"]) &
-        (df["signal_rsi_9"] > df["signal_ema_rsi_9_3"]) &
-        (
-            df["signal_ema_rsi_9_3"] >
-            df["signal_wma_rsi_9_21"]
-        )
+        (df["signal_wma_rsi_9_21"] > df["signal_ema_rsi_9_3"]) &
+        (df["signal_ema_rsi_9_3"] > df["signal_rsi_9"])
     )
 
     # -----------------------------------------------------
-    # CONDITION 2: BULLISH OBV
+    # CONDITION 2: WMA RSI ABOVE 50
     # -----------------------------------------------------
 
-    obv_condition = (
-        df["signal_obv"] >
-        df["signal_obv_sma_21"]
+    wma_rsi_condition = (
+        df["signal_wma_rsi_9_21"] > 50
     )
 
     # -----------------------------------------------------
-    # CONDITION 3: MARKET CAP > 5 BILLION
-    # -----------------------------------------------------
-
-    marketcap_condition = (
-        df["marketcap"] / 10_000_000 > 500
-    )
-
-    # -----------------------------------------------------
-    # CONDITION 4: PRICE CHANGE < 10%
+    # CONDITION 3: PRICE CHANGE BETWEEN -10% AND 0%
     # -----------------------------------------------------
 
     price_change_condition = (
-        df["signal_pct_price_change"] < 10
+        (df["signal_pct_price_change"] >= -10) &
+        (df["signal_pct_price_change"] < 0)
     )
 
-    # -----------------------------------------------------
-    # CONDITION 5: SIGNAL CLOSE >= 100
-    # -----------------------------------------------------
-
-    price_condition = (
-        df["signal_close"] >= 100
-    )
-    
     # -----------------------------------------------------
     # FINAL FILTER
-    # ALL FOUR CONDITIONS MUST BE TRUE
     # -----------------------------------------------------
 
     final_filter = (
         rsi_condition &
-        obv_condition &
-        marketcap_condition &
-        price_change_condition &
-        price_condition
+        wma_rsi_condition &
+        price_change_condition
     )
 
     result = df.loc[final_filter].copy()
@@ -127,7 +96,8 @@ def scanner_logic(
     return (
         result
         .sort_values(
-            ["signal_date", "symbol"]
+            ["signal_date", "symbol"],
+            ascending=[False, True]
         )
         .reset_index(drop=True)
     )
