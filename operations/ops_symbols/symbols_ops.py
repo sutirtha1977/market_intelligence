@@ -8,6 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
+from config.db_config import ASSET_CHOICE_MAP
 from core.tokens import DARK, LIGHT
 from services.equity.yahoo.yahoo_data_service import fetch_asset_data
 from services.symbol.symbol_query_service import (
@@ -628,11 +629,20 @@ def handle_symbols_operations():
     # -----------------------------------------------------
 
     asset_types = get_asset_types()
-    asset_names = list(asset_types.keys())
+    asset_labels = {
+        asset_key: label
+        for label, asset_key in ASSET_CHOICE_MAP.items()
+        if asset_key in asset_types
+    }
+
+    if not asset_labels:
+        st.error("No supported asset types are configured.")
+        return
 
     selected_asset = st.selectbox(
-        "Asset Type",
-        options=asset_names,
+        "Asset type",
+        options=list(asset_labels),
+        format_func=lambda asset_key: asset_labels[asset_key],
         key="symbols_asset_type",
     )
 
