@@ -1,6 +1,7 @@
 #operations/ops_symbols/symbols_ops.py
 
 
+from html import escape
 import math
 
 import pandas as pd
@@ -26,61 +27,50 @@ from services.symbol.symbol_query_service import (
 
 PAGE_STYLE = """
 <style>
-.symbols-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 1rem;
-}
-
-.symbols-subtitle {
-    color: var(--mi-text-secondary, #64748B);
-    font-size: 0.88rem;
-    margin-top: -0.45rem;
-    margin-bottom: 1.2rem;
-}
-
-.symbols-panel {
-    background: var(--mi-surface, var(--secondary-background-color));
-    border: 1px solid var(--mi-border, rgba(128, 128, 128, 0.18));
-    border-radius: 14px;
-    padding: 1rem;
-    margin-bottom: 0.8rem;
-}
-
 .symbols-detail-title {
-    font-size: 1.2rem;
+    color: var(--mi-text, #111827);
+    font-size: 1.35rem;
     font-weight: 700;
-    margin-bottom: 0.15rem;
+    line-height: 1.25;
 }
 
 .symbols-detail-subtitle {
     color: var(--mi-text-secondary, #64748B);
-    font-size: 0.85rem;
+    font-size: 0.9rem;
+    margin-top: 0.15rem;
 }
 
 .symbols-section-title {
-    font-size: 0.95rem;
+    color: var(--mi-text, #111827);
+    font-size: 0.92rem;
     font-weight: 700;
-    margin-top: 0.9rem;
-    margin-bottom: 0.5rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 1px solid var(--mi-border, rgba(128, 128, 128, 0.2));
+    margin-top: 1rem;
+    margin-bottom: 0.65rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--mi-border, #E4E7EC);
 }
 
 div[data-testid="stMetric"] {
-    background: var(--mi-surface, var(--secondary-background-color));
-    border: 1px solid var(--mi-border, rgba(128, 128, 128, 0.15));
+    height: 100%;
+    background: linear-gradient(145deg, var(--mi-surface, #FFFFFF), var(--mi-surface-alt, #F9FAFB));
+    border: 1px solid var(--mi-border, #E4E7EC);
     border-radius: 12px;
-    padding: 0.8rem;
+    padding: 0.85rem 1rem;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
 }
 
-div[data-testid="stMetricLabel"] {
+div[data-testid="stMetricLabel"] p {
+    color: var(--mi-text-secondary, #4B5563);
     font-size: 0.78rem;
 }
 
 div[data-testid="stMetricValue"] {
     font-size: 1.45rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+    .symbols-detail-title { font-size: 1.2rem; }
 }
 </style>
 """
@@ -265,10 +255,10 @@ def render_detail_section(title, fields, details):
 # SYMBOL DIRECTORY TABLE
 # =========================================================
 
-def render_symbol_directory(records):
+def render_symbol_directory(records, key: str):
     if not records:
         st.info("No symbols match the selected filters.")
-        return
+        return None
 
     df = pd.DataFrame(records)
 
@@ -295,16 +285,20 @@ def render_symbol_directory(records):
         inplace=True,
     )
 
-    st.dataframe(
+    return st.dataframe(
         df,
         width="stretch",
         hide_index=True,
-        height=490,
+        height=460,
         alt="Filtered symbol directory",
+        key=key,
+        on_select="rerun",
+        selection_mode="single-row",
         column_config={
             "Symbol": st.column_config.TextColumn(
                 "Symbol",
                 width="small",
+                pinned=True,
             ),
             "Company / Instrument": st.column_config.TextColumn(
                 "Company / Instrument",
@@ -338,35 +332,6 @@ def render_symbol_details(details):
     if not details:
         st.info("Select a symbol to view its information.")
         return
-
-    symbol = details.get("symbol") or "Unknown"
-    name = details.get("name") or "Company information unavailable"
-
-    st.markdown(
-        f'<div class="symbols-detail-title">{symbol}</div>',
-        unsafe_allow_html=True,
-    )
-
-    st.markdown(
-        f'<div class="symbols-detail-subtitle">{name}</div>',
-        unsafe_allow_html=True,
-    )
-
-    st.write("")
-
-    status_col, future_col = st.columns(2)
-
-    with status_col:
-        if details.get("is_active"):
-            st.success("Active")
-        else:
-            st.warning("Inactive")
-
-    with future_col:
-        if details.get("is_future"):
-            st.info("Future")
-        else:
-            st.caption("Cash / Spot")
 
     st.markdown('<div class="symbols-section-title">Identity</div>',
                 unsafe_allow_html=True)
@@ -421,6 +386,27 @@ def render_symbol_details(details):
             "Yahoo Finance information has not been populated "
             "for this symbol yet."
         )
+
+
+def render_symbol_heading(details):
+    symbol = details.get("symbol") or "Unknown"
+    name = details.get("name") or "Company information unavailable"
+
+    st.markdown(
+        f'<div class="symbols-detail-title">{escape(str(symbol))}</div>'
+        f'<div class="symbols-detail-subtitle">{escape(str(name))}</div>',
+        unsafe_allow_html=True,
+    )
+    with st.container(horizontal=True, gap="small"):
+        if details.get("is_active"):
+            st.badge("Active", icon=":material/check_circle:", color="green")
+        else:
+            st.badge("Inactive", icon=":material/block:", color="red")
+
+        if details.get("is_future"):
+            st.badge("Future", icon=":material/schedule:", color="orange")
+        else:
+            st.badge("Cash / Spot", icon=":material/show_chart:", color="blue")
 
 
 @st.cache_data(ttl="15m")
@@ -613,20 +599,12 @@ def render_symbol_price_chart(
 # =========================================================
 
 def handle_symbols_operations():
-
     st.markdown(PAGE_STYLE, unsafe_allow_html=True)
 
-    st.title("Symbols")
-    st.markdown(
-        '<div class="symbols-subtitle">'
-        'Browse and inspect symbols across your configured markets.'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-
-    # -----------------------------------------------------
-    # ASSET TYPE
-    # -----------------------------------------------------
+    title_col, universe_col = st.columns([3, 1.25], vertical_alignment="bottom")
+    with title_col:
+        st.title("Symbol intelligence")
+        st.caption("Explore your market universe, company profiles, and price history.")
 
     asset_types = get_asset_types()
     asset_labels = {
@@ -639,101 +617,82 @@ def handle_symbols_operations():
         st.error("No supported asset types are configured.")
         return
 
-    selected_asset = st.selectbox(
-        "Asset type",
-        options=list(asset_labels),
-        format_func=lambda asset_key: asset_labels[asset_key],
-        key="symbols_asset_type",
-    )
+    with universe_col:
+        selected_asset = st.selectbox(
+            "Market universe",
+            options=list(asset_labels),
+            format_func=lambda asset_key: asset_labels[asset_key],
+            key="symbols_asset_type",
+        )
 
     symbol_table = asset_types[selected_asset]
 
-    # -----------------------------------------------------
-    # SUMMARY METRICS
-    # -----------------------------------------------------
-
     try:
         summary = get_symbol_summary(symbol_table)
-
     except Exception as exc:
         st.error(f"Unable to load symbol summary: {exc}")
         return
 
-    metric_columns = st.columns(4)
-
     metric_data = [
-        ("Total Symbols", summary["total"]),
-        ("Active", summary["active"]),
-        ("Inactive", summary["inactive"]),
-        ("With Yahoo Info", summary["with_info"]),
+        ("Total symbols", summary["total"]),
+        ("Active symbols", summary["active"]),
+        ("Inactive symbols", summary["inactive"]),
+        ("With company profile", summary["with_info"]),
     ]
-
-    for column, (label, value) in zip(
-        metric_columns,
-        metric_data,
-    ):
-        column.metric(label, f"{value:,}")
-
-    st.divider()
-
-    # -----------------------------------------------------
-    # FILTER OPTIONS
-    # -----------------------------------------------------
+    with st.container(horizontal=True, gap="small"):
+        for label, value in metric_data:
+            st.metric(label, f"{value:,}", border=True)
 
     try:
-        filter_options = get_symbol_filter_options(
-            symbol_table
-        )
-
+        filter_options = get_symbol_filter_options(symbol_table)
     except Exception as exc:
         st.error(f"Unable to load symbol filters: {exc}")
         return
 
-    # -----------------------------------------------------
-    # DIRECTORY FILTERS
-    # -----------------------------------------------------
-
-    filter_col1, filter_col2, filter_col3, filter_col4 = (
-        st.columns([2.2, 1.1, 1.1, 1.1])
-    )
-
-    with filter_col1:
-        search = st.text_input(
-            "Search",
-            placeholder="Symbol or company name...",
-            key="symbols_search",
+    with st.container(border=True):
+        st.markdown("#### Refine the directory")
+        filter_col1, filter_col2, filter_col3, filter_col4, page_size_col = st.columns(
+            [2.2, 1, 1.2, 1.2, 0.9],
+            vertical_alignment="bottom",
         )
 
-    with filter_col2:
-        status = st.selectbox(
-            "Status",
-            ["All", "Active", "Inactive"],
-            key="symbols_status",
-        )
+        with filter_col1:
+            search = st.text_input(
+                "Search symbols",
+                placeholder="Ticker or company name",
+                key="symbols_search",
+            )
 
-    with filter_col3:
-        exchange_options = [
-            "All",
-            *filter_options["exchanges"],
-        ]
+        with filter_col2:
+            status = st.selectbox(
+                "Status",
+                ["All", "Active", "Inactive"],
+                key="symbols_status",
+            )
 
-        exchange = st.selectbox(
-            "Exchange",
-            exchange_options,
-            key="symbols_exchange",
-        )
+        with filter_col3:
+            exchange_options = ["All", *filter_options["exchanges"]]
+            exchange = st.selectbox(
+                "Exchange",
+                exchange_options,
+                key="symbols_exchange",
+            )
 
-    with filter_col4:
-        sector_options = [
-            "All",
-            *filter_options["sectors"],
-        ]
+        with filter_col4:
+            sector_options = ["All", *filter_options["sectors"]]
+            sector = st.selectbox(
+                "Sector",
+                sector_options,
+                key="symbols_sector",
+            )
 
-        sector = st.selectbox(
-            "Sector",
-            sector_options,
-            key="symbols_sector",
-        )
+        with page_size_col:
+            page_size = st.selectbox(
+                "Rows per page",
+                PAGE_SIZE_OPTIONS,
+                index=1,
+                key="symbols_page_size",
+            )
 
     exchange_filter = (
         None if exchange == "All" else exchange
@@ -743,21 +702,6 @@ def handle_symbols_operations():
         None if sector == "All" else sector
     )
 
-    # -----------------------------------------------------
-    # PAGINATION SETTINGS
-    # -----------------------------------------------------
-
-    page_size_col, page_info_col = st.columns([1, 3])
-
-    with page_size_col:
-        page_size = st.selectbox(
-            "Rows per page",
-            PAGE_SIZE_OPTIONS,
-            index=1,
-            key="symbols_page_size",
-        )
-
-    # Reset page when filters or asset type change.
     filter_signature = (
         selected_asset,
         search,
@@ -767,23 +711,20 @@ def handle_symbols_operations():
         page_size,
     )
 
+    st.session_state.setdefault("symbols_directory_generation", 0)
     if st.session_state.get(
         "symbols_filter_signature"
     ) != filter_signature:
-
         st.session_state.symbols_page = 1
-        st.session_state.symbols_filter_signature = (
-            filter_signature
+        st.session_state.symbols_filter_signature = filter_signature
+        st.session_state.symbols_directory_generation = (
+            st.session_state.get("symbols_directory_generation", 0) + 1
         )
 
     current_page = st.session_state.get(
         "symbols_page",
         1,
     )
-
-    # -----------------------------------------------------
-    # LOAD DIRECTORY
-    # -----------------------------------------------------
 
     try:
         result = get_symbol_page(
@@ -802,162 +743,112 @@ def handle_symbols_operations():
 
     total_pages = result["total_pages"]
 
-    # Correct page if the filtered result set shrinks.
     if current_page > total_pages:
         st.session_state.symbols_page = total_pages
         st.rerun()
 
     records = result["records"]
 
-    with page_info_col:
-        st.caption(
-            f'{result["total_records"]:,} matching symbols'
-            f' · Page {result["page"]} of {total_pages}'
-        )
-
-    # -----------------------------------------------------
-    # SPLIT VIEW
-    # -----------------------------------------------------
-
-    directory_col, detail_col = st.columns(
-        [1.25, 1],
-        gap="large",
+    directory_key = (
+        f"symbols_directory_{symbol_table}_"
+        f'{st.session_state["symbols_directory_generation"]}_{current_page}'
     )
-
-    with directory_col:
-
-        st.subheader("Symbol Directory")
-
-        render_symbol_directory(records)
-
-        # -------------------------------------------------
-        # SYMBOL SELECTION
-        # -------------------------------------------------
-
-        if records:
-
-            symbol_lookup = {
-                row["symbol_id"]: (
-                    f'{row.get("symbol") or "Unknown"}'
-                    f' — {row.get("name") or "No name"}'
-                )
-                for row in records
-            }
-
-            selection_key = (
-                f"symbols_selected_{symbol_table}"
+    with st.container(border=True):
+        directory_title_col, count_col = st.columns([2, 1])
+        with directory_title_col:
+            st.subheader("Symbol directory")
+            st.caption("Select a row to load its profile and price data.")
+        with count_col:
+            st.markdown(
+                f"**{result['total_records']:,} matching symbols**  \n"
+                f"Page {result['page']} of {total_pages}"
             )
 
-            current_selection = st.session_state.get(
-                selection_key
-            )
+        selection = render_symbol_directory(records, key=directory_key)
 
-            valid_ids = list(symbol_lookup.keys())
+    selected_symbol_id = None
+    selected_rows = selection.selection.rows if selection is not None else []
+    if selected_rows:
+        selected_row = selected_rows[0]
+        if 0 <= selected_row < len(records):
+            selected_symbol_id = records[selected_row]["symbol_id"]
 
-            if current_selection not in valid_ids:
-                current_selection = valid_ids[0]
+    previous_col, page_col, next_col = st.columns([1, 2, 1])
+    with previous_col:
+        if st.button(
+            "Previous page",
+            icon=":material/arrow_back:",
+            disabled=current_page <= 1,
+            width="stretch",
+            key="symbols_previous",
+        ):
+            st.session_state.symbols_page = current_page - 1
+            st.rerun()
 
-            selected_symbol_id = st.selectbox(
-                "Select symbol to inspect",
-                options=valid_ids,
-                index=valid_ids.index(current_selection),
-                format_func=lambda value: symbol_lookup[value],
-                key=f"symbols_selector_{symbol_table}",
-            )
-
-            st.session_state[selection_key] = (
-                selected_symbol_id
-            )
-
-        else:
-            selected_symbol_id = None
-
-        # -------------------------------------------------
-        # PAGINATION
-        # -------------------------------------------------
-
-        st.divider()
-
-        previous_col, page_col, next_col = st.columns(
-            [1, 2, 1]
+    with page_col:
+        st.markdown(
+            f"<div style='text-align:center; padding-top:8px;'>"
+            f"Page <b>{current_page}</b> of {total_pages}"
+            "</div>",
+            unsafe_allow_html=True,
         )
 
-        with previous_col:
-            if st.button(
-                "← Previous",
-                disabled=current_page <= 1,
-                width="stretch",
-                key="symbols_previous",
-            ):
-                st.session_state.symbols_page = (
-                    current_page - 1
-                )
-                st.rerun()
+    with next_col:
+        if st.button(
+            "Next page",
+            icon=":material/arrow_forward:",
+            disabled=current_page >= total_pages,
+            width="stretch",
+            key="symbols_next",
+        ):
+            st.session_state.symbols_page = current_page + 1
+            st.rerun()
 
-        with page_col:
-            st.markdown(
-                f"<div style='text-align:center; padding-top:8px;'>"
-                f"Page <b>{current_page}</b> / {total_pages}"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
+    st.space("medium")
+    st.subheader("Selected symbol")
 
-        with next_col:
-            if st.button(
-                "Next →",
-                disabled=current_page >= total_pages,
-                width="stretch",
-                key="symbols_next",
-            ):
-                st.session_state.symbols_page = (
-                    current_page + 1
-                )
-                st.rerun()
+    if selected_symbol_id is None:
+        st.info("Click a symbol row above to view its profile and price indicators.")
+        return
 
-    # -----------------------------------------------------
-    # DETAIL PANEL
-    # -----------------------------------------------------
+    try:
+        details = get_symbol_details(
+            symbol_table=symbol_table,
+            symbol_id=selected_symbol_id,
+        )
+    except Exception as exc:
+        st.error(f"Unable to load symbol details: {exc}")
+        return
 
-    with detail_col:
+    if not details:
+        st.info("No details are available for the selected symbol.")
+        return
 
-        st.subheader("Symbol Information")
-
-        if selected_symbol_id is not None:
-
-            try:
-                details = get_symbol_details(
-                    symbol_table=symbol_table,
-                    symbol_id=selected_symbol_id,
-                )
-            except Exception as exc:
-                st.error(f"Unable to load symbol details: {exc}")
-                return
-
+    with st.container(border=True):
+        heading_col, view_col = st.columns([3, 1.5], vertical_alignment="center")
+        with heading_col:
+            render_symbol_heading(details)
+        with view_col:
             detail_view = st.segmented_control(
-                "Symbol view",
+                "View",
                 options=["Overview", "Price & indicators"],
                 default="Overview",
                 key=f"symbols_detail_view_{symbol_table}",
             )
 
-            if detail_view == "Price & indicators":
-                try:
-                    render_symbol_price_chart(
-                        symbol_id=selected_symbol_id,
-                        asset_key=selected_asset,
-                        symbol=str(details.get("symbol") or "Selected symbol"),
-                        symbol_table=symbol_table,
-                    )
-                except Exception as exc:
-                    st.error(f"Unable to load price chart data: {exc}")
-            else:
-                render_symbol_details(details)
-
+        st.space("small")
+        if detail_view == "Price & indicators":
+            try:
+                render_symbol_price_chart(
+                    symbol_id=selected_symbol_id,
+                    asset_key=selected_asset,
+                    symbol=str(details.get("symbol") or "Selected symbol"),
+                    symbol_table=symbol_table,
+                )
+            except Exception as exc:
+                st.error(f"Unable to load price chart data: {exc}")
         else:
-            st.info(
-                "No symbol selected. Adjust your filters "
-                "or search for a symbol."
-            )
+            render_symbol_details(details)
 
 
 
