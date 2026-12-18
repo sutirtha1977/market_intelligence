@@ -42,7 +42,7 @@ def get_app_css():
 
     /* Slightly larger base size for readability */
     html {{
-        font-size: 15px;
+        font-size: 14px;
     }}
 
     html, body, [data-testid="stAppViewContainer"] {{

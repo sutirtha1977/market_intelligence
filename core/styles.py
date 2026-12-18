@@ -336,7 +336,30 @@ def get_accent_css(menu: str) -> str:
     </style>
     """
 
+# ---- Redesign tokens (step 1) ----
+from core.tokens import FONT, LIGHT as T
 
+FONT_FAMILY = FONT
+CARD_SHADOW = "0 1px 3px rgba(16, 24, 40, 0.06)"
+CARD_SHADOW_HOVER = "0 4px 12px rgba(16, 24, 40, 0.10)"
+
+COLOR_MAP.update({
+    "app-bg": T["bg"], "bg-card": T["surface"], "bg-surface": T["surface_alt"],
+    "text-primary": T["text"], "text-secondary": T["text_2"], "text-muted": T["muted"],
+    "card-border": T["border"], "border-light": T["border"],
+    "primary": T["accent"], "primary-light": T["accent_soft"],
+    "bullish": T["up"], "bullish-bg": T["up_bg"],
+    "bearish": T["down"], "bearish-bg": T["down_bg"],
+})
+THEME.update({
+    "background": T["bg"], "primary": T["accent"], "text": T["text"],
+    "text_secondary": T["text_2"], "text_muted": T["muted"], "border": T["border"],
+    "card_shadow": CARD_SHADOW, "card_shadow_hover": CARD_SHADOW_HOVER,
+    "up": T["up"], "up_bg": T["up_bg"], "down": T["down"], "down_bg": T["down_bg"],
+})
+_ACCENT = Accent(T["accent"], T["accent_dark"], T["accent_soft"], T["accent"])
+SECTION_ACCENTS.update({name: _ACCENT for name in SECTION_ACCENTS})
+DEFAULT_ACCENT = _ACCENT
 # ==========================================================
 # END OF DESIGN SYSTEM
 # ==========================================================
