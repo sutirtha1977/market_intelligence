@@ -1,7 +1,5 @@
 # app.py
-
 import streamlit as st
-from streamlit_option_menu import option_menu
 from html import escape
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
@@ -9,19 +7,14 @@ from zoneinfo import ZoneInfo
 from core.styles import (
     FONT_FAMILY,
     THEME,
-    get_accent_css,
-    get_section_accent,
 )
-from core.widgets import apply_widget_styles, get_vertical_tab_styles
-
-
+from core.widgets import apply_widget_styles
+from core.navigation import run_navigation
 # ============================================================================
 # MARKET STATUS (NSE cash session, IST, Mon-Fri 09:15-15:30)
 # Exchange holidays are not considered here.
 # ============================================================================
-
 IST = ZoneInfo("Asia/Kolkata")
-
 
 def get_market_status():
     now = datetime.now(IST)
@@ -453,7 +446,6 @@ def get_app_css():
     </style>
     """
 
-
 # ============================================================================
 # PAGE CONFIGURATION
 # ============================================================================
@@ -470,7 +462,6 @@ def setup_page():
     st.html(get_app_css())
     apply_widget_styles()
 
-
 # ============================================================================
 # SESSION STATE
 # ============================================================================
@@ -484,18 +475,6 @@ def initialize_session_state():
 
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
-
-
-def handle_menu_change(selected_menu):
-
-    if selected_menu and st.session_state.current_menu != selected_menu:
-
-        st.session_state.current_menu = selected_menu
-        st.session_state.current_operation = None
-
-        # Rerun so the accent color and sidebar highlight match the new section
-        st.rerun()
-
 
 # ============================================================================
 # SECTION HEADER
@@ -538,7 +517,6 @@ def render_section_header(
         </div>
     """)
 
-
 # ============================================================================
 # SIDEBAR HEADER / STATUS
 # ============================================================================
@@ -572,85 +550,6 @@ def render_sidebar_status():
         </div>
     """)
 
-
-# ============================================================================
-# SIDEBAR NAVIGATION
-# ============================================================================
-
-def render_sidebar_menu():
-
-    menu_options = [
-        "Market Overview",
-        "Equity Overview",
-        # "INDIA Equity",
-        # "USA Equity",
-        "NSE Indices",
-        "Scanner Signals",
-        "Scanners",
-        "Strategy Engine",
-        "System Admin",
-    ]
-
-    icons = [
-        "house-fill",
-        "bar-chart-fill",
-        # "globe",
-        # "currency-dollar",
-        "graph-up-arrow",
-        "clock-history",
-        "search-heart-fill",
-        "cpu-fill",
-        "gear-fill",
-    ]
-
-    menu_map = {
-        "Market Overview": "home",
-        "Equity Overview": "symbol_operations",
-        # "INDIA Equity": "india_equity",
-        # "USA Equity": "usa_equity",
-        "NSE Indices": "nse_index_overview",
-        "Scanner Signals": "signal_operations",
-        "Scanners": "scanner_operations",
-        "Strategy Engine": "strategy_operations",
-        "System Admin": "admin_operations",
-    }
-
-    current_menu = st.session_state.current_menu
-    accent = get_section_accent(current_menu)
-
-    reverse_menu_map = {
-        value: key for key, value in menu_map.items()
-    }
-
-    default_option = reverse_menu_map.get(
-        current_menu,
-        "Home"
-    )
-
-    default_index = menu_options.index(default_option)
-
-    with st.sidebar:
-
-        render_sidebar_header()
-
-        st.caption("NAVIGATION")
-
-        menu_choice = option_menu(
-            menu_title=None,
-            options=menu_options,
-            icons=icons,
-            default_index=default_index,
-            orientation="vertical",
-            key="main_navigation",
-
-            styles=get_vertical_tab_styles(accent)
-        )
-
-        render_sidebar_status()
-
-    return menu_map.get(menu_choice, "home")
-
-
 # ============================================================================
 # CONTENT ROUTING
 # ============================================================================
@@ -658,11 +557,6 @@ def render_sidebar_menu():
 def render_content_box(menu):
 
     if menu == "home":
-        render_section_header(
-            "MARKET OVERVIEW",
-            "Real-time market insights and performance analytics",
-            "graph-up-arrow"
-        )
         from operations.home_dashboard.home_view import handle_home_operations
         handle_home_operations()
 
@@ -763,22 +657,9 @@ def render_footer():
 # ============================================================================
 
 def main():
-
     setup_page()
-
     initialize_session_state()
-
-    selected_menu = render_sidebar_menu()
-
-    handle_menu_change(selected_menu)
-
-    # Accent variables for the active section (must come after menu handling)
-    st.html(get_accent_css(st.session_state.current_menu))
-
-    render_content_box(
-        st.session_state.current_menu
-    )
-
+    run_navigation(render_content_box, render_sidebar_header, render_sidebar_status)
     render_footer()
 
 

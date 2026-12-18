@@ -125,8 +125,7 @@ def save_scanner_signals(
                 "symbol_id",
                 "signal_date",
                 "signal_timeframe"
-            ],
-            inplace=True
+            ]
         )
 
         signals["symbol_id"] = (
@@ -153,8 +152,7 @@ def save_scanner_signals(
                 "signal_date",
                 "signal_timeframe"
             ],
-            keep="last",
-            inplace=True
+            keep="last"
         )
 
         if signals.empty:
