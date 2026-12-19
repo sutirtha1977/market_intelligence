@@ -1,5 +1,4 @@
-#operations/ops_symbols/symbols_ops.py
-
+# operations/ops_symbols/symbols_ops.py
 
 from html import escape
 import math
@@ -333,8 +332,10 @@ def render_symbol_details(details):
         st.info("Select a symbol to view its information.")
         return
 
-    st.markdown('<div class="symbols-section-title">Identity</div>',
-                unsafe_allow_html=True)
+    st.markdown(
+        '<div class="symbols-section-title">Identity</div>',
+        unsafe_allow_html=True,
+    )
 
     identity = [
         ("Exchange", details.get("exchange")),
@@ -397,17 +398,38 @@ def render_symbol_heading(details):
         f'<div class="symbols-detail-subtitle">{escape(str(name))}</div>',
         unsafe_allow_html=True,
     )
+
     with st.container(horizontal=True, gap="small"):
         if details.get("is_active"):
-            st.badge("Active", icon=":material/check_circle:", color="green")
+            st.badge(
+                "Active",
+                icon=":material/check_circle:",
+                color="green",
+            )
         else:
-            st.badge("Inactive", icon=":material/block:", color="red")
+            st.badge(
+                "Inactive",
+                icon=":material/block:",
+                color="red",
+            )
 
         if details.get("is_future"):
-            st.badge("Future", icon=":material/schedule:", color="orange")
+            st.badge(
+                "Future",
+                icon=":material/schedule:",
+                color="orange",
+            )
         else:
-            st.badge("Cash / Spot", icon=":material/show_chart:", color="blue")
+            st.badge(
+                "Cash / Spot",
+                icon=":material/show_chart:",
+                color="blue",
+            )
 
+
+# =========================================================
+# PRICE CHART DATA
+# =========================================================
 
 @st.cache_data(ttl="15m")
 def _load_price_chart_data(
@@ -424,14 +446,26 @@ def _load_price_chart_data(
     )
 
 
+# =========================================================
+# PRICE CHART BUILDER
+# =========================================================
+
 def _build_price_chart(
     data: pd.DataFrame,
     palette: dict[str, str],
 ) -> go.Figure:
+
     chart_data = data.copy().sort_values("date")
+
     for column in ("open", "high", "low", "close"):
-        chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
-    chart_data = chart_data.dropna(subset=["open", "high", "low", "close"])
+        chart_data[column] = pd.to_numeric(
+            chart_data[column],
+            errors="coerce",
+        )
+
+    chart_data = chart_data.dropna(
+        subset=["open", "high", "low", "close"]
+    )
 
     fig = make_subplots(
         rows=2,
@@ -440,6 +474,11 @@ def _build_price_chart(
         row_heights=[0.72, 0.28],
         vertical_spacing=0.06,
     )
+
+    # -----------------------------------------------------
+    # PRICE PANEL - CANDLESTICK
+    # -----------------------------------------------------
+
     fig.add_trace(
         go.Candlestick(
             x=chart_data["date"],
@@ -458,61 +497,135 @@ def _build_price_chart(
         col=1,
     )
 
-    indicator_lines = (
-        ("ema_9", "EMA 9", palette["accent"]),
-        ("bb_upper", "Bollinger upper", palette["muted"]),
-        ("bb_middle", "Bollinger middle", palette["text_2"]),
-        ("bb_lower", "Bollinger lower", palette["muted"]),
-    )
-    for column, label, color in indicator_lines:
-        if column in chart_data:
-            values = pd.to_numeric(chart_data[column], errors="coerce")
-            if values.notna().any():
-                fig.add_trace(
-                    go.Scatter(
-                        x=chart_data["date"],
-                        y=values,
-                        mode="lines",
-                        name=label,
-                        line={"color": color, "width": 1.2},
-                    ),
-                    row=1,
-                    col=1,
-                )
+    # -----------------------------------------------------
+    # PRICE PANEL - BOLLINGER BANDS
+    # EMA 9 REMOVED
+    # -----------------------------------------------------
 
-    if "rsi_9" in chart_data:
-        rsi = pd.to_numeric(chart_data["rsi_9"], errors="coerce")
-        if rsi.notna().any():
+    indicator_lines = (
+        ("bb_upper", "Bollinger Upper", palette["muted"]),
+        ("bb_middle", "Bollinger Middle", palette["text_2"]),
+        ("bb_lower", "Bollinger Lower", palette["muted"]),
+    )
+
+    for column, label, color in indicator_lines:
+
+        if column not in chart_data:
+            continue
+
+        values = pd.to_numeric(
+            chart_data[column],
+            errors="coerce",
+        )
+
+        if values.notna().any():
             fig.add_trace(
                 go.Scatter(
                     x=chart_data["date"],
-                    y=rsi,
+                    y=values,
                     mode="lines",
-                    name="RSI 9",
-                    line={"color": palette["accent"], "width": 1.5},
+                    name=label,
+                    line={
+                        "color": color,
+                        "width": 1.2,
+                    },
+                ),
+                row=1,
+                col=1,
+            )
+
+    # -----------------------------------------------------
+    # RSI PANEL
+    # RSI 9
+    # EMA RSI 9,3
+    # WMA RSI 9,21
+    # -----------------------------------------------------
+
+    rsi_lines = (
+        ("rsi_9", "RSI 9", palette["accent"]),
+        ("ema_rsi_9_3", "EMA RSI 9,3", palette["up"]),
+        ("wma_rsi_9_21", "WMA RSI 9,21", palette["down"]),
+    )
+
+    rsi_data_available = False
+
+    for column, label, color in rsi_lines:
+
+        if column not in chart_data:
+            continue
+
+        values = pd.to_numeric(
+            chart_data[column],
+            errors="coerce",
+        )
+
+        if values.notna().any():
+
+            rsi_data_available = True
+
+            fig.add_trace(
+                go.Scatter(
+                    x=chart_data["date"],
+                    y=values,
+                    mode="lines",
+                    name=label,
+                    line={
+                        "color": color,
+                        "width": 1.5,
+                    },
+                    connectgaps=False,
                 ),
                 row=2,
                 col=1,
             )
-            for level in (30, 70):
-                fig.add_hline(
-                    y=level,
-                    line_color=palette["border"],
-                    line_dash="dot",
-                    row=2,
-                    col=1,
-                )
+
+    # -----------------------------------------------------
+    # RSI REFERENCE LEVELS
+    # -----------------------------------------------------
+
+    if rsi_data_available:
+
+        for level in (30, 70):
+            fig.add_hline(
+                y=level,
+                line_color=palette["border"],
+                line_dash="dot",
+                row=2,
+                col=1,
+            )
+
+    # -----------------------------------------------------
+    # CHART LAYOUT
+    # -----------------------------------------------------
 
     fig.update_layout(
         height=540,
-        margin={"l": 8, "r": 8, "t": 28, "b": 8},
+        margin={
+            "l": 8,
+            "r": 8,
+            "t": 28,
+            "b": 8,
+        },
         paper_bgcolor=palette["surface"],
         plot_bgcolor=palette["surface"],
-        font={"color": palette["text"], "family": "Inter, sans-serif", "size": 11},
+        font={
+            "color": palette["text"],
+            "family": "Inter, sans-serif",
+            "size": 11,
+        },
         hovermode="x unified",
-        legend={"orientation": "h", "y": 1.04, "x": 0},
+        legend={
+            "orientation": "h",
+            "y": 1.04,
+            "x": 0,
+        },
         xaxis_rangeslider_visible=False,
     )
+
+    # -----------------------------------------------------
+    # PRICE AXIS
+    # -----------------------------------------------------
+
     fig.update_yaxes(
         title_text="Price",
         gridcolor=palette["border"],
@@ -520,6 +633,11 @@ def _build_price_chart(
         row=1,
         col=1,
     )
+
+    # -----------------------------------------------------
+    # RSI AXIS
+    # -----------------------------------------------------
+
     fig.update_yaxes(
         title_text="RSI",
         range=[0, 100],
@@ -528,9 +646,19 @@ def _build_price_chart(
         row=2,
         col=1,
     )
-    fig.update_xaxes(gridcolor=palette["border"], row=2, col=1)
+
+    fig.update_xaxes(
+        gridcolor=palette["border"],
+        row=2,
+        col=1,
+    )
+
     return fig
 
+
+# =========================================================
+# RENDER PRICE CHART
+# =========================================================
 
 def render_symbol_price_chart(
     symbol_id: int,
@@ -538,7 +666,12 @@ def render_symbol_price_chart(
     symbol: str,
     symbol_table: str,
 ) -> None:
-    controls = st.columns(2, vertical_alignment="bottom")
+
+    controls = st.columns(
+        2,
+        vertical_alignment="bottom",
+    )
+
     with controls[0]:
         timeframe = st.segmented_control(
             "Interval",
@@ -546,6 +679,7 @@ def render_symbol_price_chart(
             default="1d",
             key=f"symbols_chart_interval_{symbol_table}",
         ) or "1d"
+
     with controls[1]:
         bars = st.selectbox(
             "History",
@@ -555,6 +689,7 @@ def render_symbol_price_chart(
         )
 
     with st.spinner("Loading stored price and indicator data..."):
+
         data = _load_price_chart_data(
             symbol_id=int(symbol_id),
             asset_key=asset_key,
@@ -563,11 +698,22 @@ def render_symbol_price_chart(
         )
 
     if data.empty:
-        st.info("No stored price history is available for this symbol and interval.")
+        st.info(
+            "No stored price history is available "
+            "for this symbol and interval."
+        )
         return
 
-    required_columns = {"date", "open", "high", "low", "close"}
+    required_columns = {
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+    }
+
     missing_columns = required_columns.difference(data.columns)
+
     if missing_columns:
         st.error(
             "Price chart data is missing required fields: "
@@ -576,20 +722,41 @@ def render_symbol_price_chart(
         return
 
     chart_data = data.copy()
+
     for column in ("open", "high", "low", "close"):
-        chart_data[column] = pd.to_numeric(chart_data[column], errors="coerce")
-    if chart_data.dropna(subset=["open", "high", "low", "close"]).empty:
-        st.info("No valid OHLC observations are available for this symbol and interval.")
+        chart_data[column] = pd.to_numeric(
+            chart_data[column],
+            errors="coerce",
+        )
+
+    if chart_data.dropna(
+        subset=["open", "high", "low", "close"]
+    ).empty:
+
+        st.info(
+            "No valid OHLC observations are available "
+            "for this symbol and interval."
+        )
         return
 
-    palette = DARK if getattr(st.context.theme, "type", "light") == "dark" else LIGHT
+    palette = (
+        DARK
+        if getattr(st.context.theme, "type", "light") == "dark"
+        else LIGHT
+    )
+
     st.plotly_chart(
         _build_price_chart(chart_data, palette),
         width="stretch",
-        alt=f"{symbol} OHLC prices with available technical indicators",
+        alt=(
+            f"{symbol} OHLC prices with Bollinger Bands, "
+            "RSI 9, EMA RSI 9,3 and WMA RSI 9,21"
+        ),
     )
+
     st.caption(
-        "Stored OHLC prices with available EMA, Bollinger Bands and RSI indicators. "
+        "Stored OHLC prices with available Bollinger Bands "
+        "and RSI indicators (RSI 9, EMA RSI 9,3 and WMA RSI 9,21). "
         "Analytical data only; no investment recommendation."
     )
 
@@ -599,14 +766,25 @@ def render_symbol_price_chart(
 # =========================================================
 
 def handle_symbols_operations():
-    st.markdown(PAGE_STYLE, unsafe_allow_html=True)
 
-    title_col, universe_col = st.columns([3, 1.25], vertical_alignment="bottom")
+    st.markdown(
+        PAGE_STYLE,
+        unsafe_allow_html=True,
+    )
+
+    title_col, universe_col = st.columns(
+        [3, 1.25],
+        vertical_alignment="bottom",
+    )
+
     with title_col:
         st.title("Symbol intelligence")
-        st.caption("Explore your market universe, company profiles, and price history.")
+        st.caption(
+            "Explore your market universe, company profiles, and price history."
+        )
 
     asset_types = get_asset_types()
+
     asset_labels = {
         asset_key: label
         for label, asset_key in ASSET_CHOICE_MAP.items()
@@ -627,8 +805,13 @@ def handle_symbols_operations():
 
     symbol_table = asset_types[selected_asset]
 
+    # -----------------------------------------------------
+    # SYMBOL SUMMARY
+    # -----------------------------------------------------
+
     try:
         summary = get_symbol_summary(symbol_table)
+
     except Exception as exc:
         st.error(f"Unable to load symbol summary: {exc}")
         return
@@ -639,18 +822,30 @@ def handle_symbols_operations():
         ("Inactive symbols", summary["inactive"]),
         ("With company profile", summary["with_info"]),
     ]
+
     with st.container(horizontal=True, gap="small"):
         for label, value in metric_data:
-            st.metric(label, f"{value:,}", border=True)
+            st.metric(
+                label,
+                f"{value:,}",
+                border=True,
+            )
+
+    # -----------------------------------------------------
+    # FILTER OPTIONS
+    # -----------------------------------------------------
 
     try:
         filter_options = get_symbol_filter_options(symbol_table)
+
     except Exception as exc:
         st.error(f"Unable to load symbol filters: {exc}")
         return
 
     with st.container(border=True):
+
         st.markdown("#### Refine the directory")
+
         filter_col1, filter_col2, filter_col3, filter_col4, page_size_col = st.columns(
             [2.2, 1, 1.2, 1.2, 0.9],
             vertical_alignment="bottom",
@@ -671,7 +866,11 @@ def handle_symbols_operations():
             )
 
         with filter_col3:
-            exchange_options = ["All", *filter_options["exchanges"]]
+            exchange_options = [
+                "All",
+                *filter_options["exchanges"],
+            ]
+
             exchange = st.selectbox(
                 "Exchange",
                 exchange_options,
@@ -679,7 +878,11 @@ def handle_symbols_operations():
             )
 
         with filter_col4:
-            sector_options = ["All", *filter_options["sectors"]]
+            sector_options = [
+                "All",
+                *filter_options["sectors"],
+            ]
+
             sector = st.selectbox(
                 "Sector",
                 sector_options,
@@ -702,6 +905,10 @@ def handle_symbols_operations():
         None if sector == "All" else sector
     )
 
+    # -----------------------------------------------------
+    # PAGINATION STATE
+    # -----------------------------------------------------
+
     filter_signature = (
         selected_asset,
         search,
@@ -711,20 +918,36 @@ def handle_symbols_operations():
         page_size,
     )
 
-    st.session_state.setdefault("symbols_directory_generation", 0)
+    st.session_state.setdefault(
+        "symbols_directory_generation",
+        0,
+    )
+
     if st.session_state.get(
         "symbols_filter_signature"
     ) != filter_signature:
+
         st.session_state.symbols_page = 1
-        st.session_state.symbols_filter_signature = filter_signature
+
+        st.session_state.symbols_filter_signature = (
+            filter_signature
+        )
+
         st.session_state.symbols_directory_generation = (
-            st.session_state.get("symbols_directory_generation", 0) + 1
+            st.session_state.get(
+                "symbols_directory_generation",
+                0,
+            ) + 1
         )
 
     current_page = st.session_state.get(
         "symbols_page",
         1,
     )
+
+    # -----------------------------------------------------
+    # LOAD SYMBOL PAGE
+    # -----------------------------------------------------
 
     try:
         result = get_symbol_page(
@@ -753,27 +976,52 @@ def handle_symbols_operations():
         f"symbols_directory_{symbol_table}_"
         f'{st.session_state["symbols_directory_generation"]}_{current_page}'
     )
+
+    # -----------------------------------------------------
+    # SYMBOL DIRECTORY
+    # -----------------------------------------------------
+
     with st.container(border=True):
+
         directory_title_col, count_col = st.columns([2, 1])
+
         with directory_title_col:
             st.subheader("Symbol directory")
-            st.caption("Select a row to load its profile and price data.")
+            st.caption(
+                "Select a row to load its profile and price data."
+            )
+
         with count_col:
             st.markdown(
                 f"**{result['total_records']:,} matching symbols**  \n"
                 f"Page {result['page']} of {total_pages}"
             )
 
-        selection = render_symbol_directory(records, key=directory_key)
+        selection = render_symbol_directory(
+            records,
+            key=directory_key,
+        )
 
     selected_symbol_id = None
-    selected_rows = selection.selection.rows if selection is not None else []
+
+    selected_rows = (
+        selection.selection.rows
+        if selection is not None
+        else []
+    )
+
     if selected_rows:
         selected_row = selected_rows[0]
+
         if 0 <= selected_row < len(records):
             selected_symbol_id = records[selected_row]["symbol_id"]
 
+    # -----------------------------------------------------
+    # PAGINATION CONTROLS
+    # -----------------------------------------------------
+
     previous_col, page_col, next_col = st.columns([1, 2, 1])
+
     with previous_col:
         if st.button(
             "Previous page",
@@ -804,11 +1052,18 @@ def handle_symbols_operations():
             st.session_state.symbols_page = current_page + 1
             st.rerun()
 
+    # -----------------------------------------------------
+    # SELECTED SYMBOL
+    # -----------------------------------------------------
+
     st.space("medium")
     st.subheader("Selected symbol")
 
     if selected_symbol_id is None:
-        st.info("Click a symbol row above to view its profile and price indicators.")
+        st.info(
+            "Click a symbol row above to view its profile "
+            "and price indicators."
+        )
         return
 
     try:
@@ -816,6 +1071,7 @@ def handle_symbols_operations():
             symbol_table=symbol_table,
             symbol_id=selected_symbol_id,
         )
+
     except Exception as exc:
         st.error(f"Unable to load symbol details: {exc}")
         return
@@ -824,31 +1080,49 @@ def handle_symbols_operations():
         st.info("No details are available for the selected symbol.")
         return
 
+    # -----------------------------------------------------
+    # SYMBOL DETAIL VIEW
+    # -----------------------------------------------------
+
     with st.container(border=True):
-        heading_col, view_col = st.columns([3, 1.5], vertical_alignment="center")
+
+        heading_col, view_col = st.columns(
+            [3, 1.5],
+            vertical_alignment="center",
+        )
+
         with heading_col:
             render_symbol_heading(details)
+
         with view_col:
             detail_view = st.segmented_control(
                 "View",
-                options=["Overview", "Price & indicators"],
+                options=[
+                    "Overview",
+                    "Price & indicators",
+                ],
                 default="Overview",
                 key=f"symbols_detail_view_{symbol_table}",
             )
 
         st.space("small")
+
         if detail_view == "Price & indicators":
+
             try:
                 render_symbol_price_chart(
                     symbol_id=selected_symbol_id,
                     asset_key=selected_asset,
-                    symbol=str(details.get("symbol") or "Selected symbol"),
+                    symbol=str(
+                        details.get("symbol") or "Selected symbol"
+                    ),
                     symbol_table=symbol_table,
                 )
+
             except Exception as exc:
-                st.error(f"Unable to load price chart data: {exc}")
+                st.error(
+                    f"Unable to load price chart data: {exc}"
+                )
+
         else:
             render_symbol_details(details)
-
-
-
