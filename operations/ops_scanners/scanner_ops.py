@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 from streamlit_option_menu import option_menu
@@ -594,6 +595,337 @@ def _signals_frame(data: Any) -> pd.DataFrame | None:
     return data
 
 
+def _demo_candles(seed: int) -> pd.DataFrame:
+    offsets = np.arange(-60, 61)
+    rng = np.random.default_rng(seed)
+    close = (
+        100
+        + 0.07 * (offsets + 60)
+        + 2.5 * np.sin(offsets / 10)
+        + rng.normal(0, 0.35, size=len(offsets))
+    )
+    open_price = np.empty_like(close)
+    open_price[0] = close[0] + rng.normal(0, 0.4)
+    open_price[1:] = close[:-1] + rng.normal(0, 0.4, size=len(offsets) - 1)
+    wick = rng.uniform(0.2, 0.8, size=len(offsets))
+
+    return pd.DataFrame({
+        "offset": offsets.astype(str),
+        "open": open_price.round(2),
+        "close": close.round(2),
+        "low": (np.minimum(open_price, close) - wick).round(2),
+        "high": (np.maximum(open_price, close) + wick).round(2),
+    })
+
+
+def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
+    offsets = np.arange(-60, 61)
+    data = _demo_candles(seed)
+    signal_candle = data.loc[data["offset"] == "0"].iloc[0]
+    data["RSI"] = (
+        50
+        + 17 * np.sin(offsets / (7 + seed % 5) + seed / 10)
+        + 5 * np.cos(offsets / 3 + seed / 13)
+    ).clip(0, 100).round(1)
+    data["RS"] = (
+        0.22 * np.sin(offsets / (8 + seed % 4) + seed / 8)
+        + 0.08 * np.cos(offsets / 3.5)
+    ).round(3)
+    obv_rng = np.random.default_rng(seed + 100)
+    data["OBV"] = (
+        50_000 + np.cumsum(obv_rng.normal(0, 220, size=len(offsets)))
+    ).round(0)
+    rsi_color = (
+        COLOR_MAP["blue-60"]
+        if timeframe == "Weekly"
+        else COLOR_MAP["violet-70"]
+    )
+
+    return {
+        "dataset": {"source": data},
+        "animation": False,
+        "tooltip": {
+            "trigger": "axis",
+            "confine": True,
+            "axisPointer": {
+                "type": "cross",
+                "lineStyle": {
+                    "color": COLOR_MAP["text-muted"],
+                    "type": "dashed",
+                },
+            },
+        },
+        "axisPointer": {"link": [{"xAxisIndex": "all"}]},
+        "grid": [
+            {
+                "left": 48,
+                "right": 12,
+                "top": "2%",
+                "height": "52%",
+                "containLabel": True,
+            },
+            {
+                "left": 48,
+                "right": 12,
+                "top": "58%",
+                "height": "11%",
+                "containLabel": True,
+            },
+            {
+                "left": 48,
+                "right": 12,
+                "top": "72%",
+                "height": "11%",
+                "containLabel": True,
+            },
+            {
+                "left": 48,
+                "right": 12,
+                "top": "86%",
+                "height": "11%",
+                "containLabel": True,
+            },
+        ],
+        "xAxis": [
+            {
+                "type": "category",
+                "gridIndex": 0,
+                "axisLabel": {"show": False},
+                "axisLine": {"show": False},
+            },
+            {
+                "type": "category",
+                "gridIndex": 1,
+                "axisLabel": {"show": False},
+                "axisLine": {"show": False},
+            },
+            {
+                "type": "category",
+                "gridIndex": 2,
+                "axisLabel": {"show": False},
+                "axisLine": {"show": False},
+            },
+            {
+                "type": "category",
+                "gridIndex": 3,
+                "name": "Candles from signal",
+                "nameLocation": "middle",
+                "nameGap": 26,
+                "axisLabel": {
+                    "interval": 29,
+                    "color": COLOR_MAP["text-muted"],
+                    "fontSize": 10,
+                },
+                "axisLine": {
+                    "lineStyle": {"color": COLOR_MAP["border-light"]},
+                },
+            },
+        ],
+        "yAxis": [
+            {
+                "type": "value",
+                "gridIndex": 0,
+                "name": "Price",
+                "scale": True,
+                "axisLabel": {
+                    "color": COLOR_MAP["text-muted"],
+                    "fontSize": 10,
+                },
+                "axisLine": {"show": False},
+                "splitLine": {
+                    "show": True,
+                    "lineStyle": {
+                        "color": COLOR_MAP["border-light"],
+                        "type": "dashed",
+                    },
+                },
+            },
+            {
+                "type": "value",
+                "gridIndex": 1,
+                "name": "RSI",
+                "min": 0,
+                "max": 100,
+                "splitNumber": 2,
+                "axisLabel": {
+                    "color": COLOR_MAP["text-muted"],
+                    "fontSize": 10,
+                },
+                "axisLine": {"show": False},
+                "splitLine": {
+                    "show": True,
+                    "lineStyle": {
+                        "color": COLOR_MAP["border-light"],
+                        "type": "dashed",
+                    },
+                },
+            },
+            {
+                "type": "value",
+                "gridIndex": 2,
+                "name": "RS",
+                "scale": True,
+                "axisLabel": {
+                    "color": COLOR_MAP["text-muted"],
+                    "fontSize": 10,
+                },
+                "axisLine": {"show": False},
+                "splitLine": {
+                    "show": True,
+                    "lineStyle": {
+                        "color": COLOR_MAP["border-light"],
+                        "type": "dashed",
+                    },
+                },
+            },
+            {
+                "type": "value",
+                "gridIndex": 3,
+                "name": "OBV",
+                "scale": True,
+                "axisLabel": {
+                    "color": COLOR_MAP["text-muted"],
+                    "fontSize": 10,
+                },
+                "axisLine": {"show": False},
+                "splitLine": {
+                    "show": True,
+                    "lineStyle": {
+                        "color": COLOR_MAP["border-light"],
+                        "type": "dashed",
+                    },
+                },
+            },
+        ],
+        "series": [
+            {
+                "type": "candlestick",
+                "xAxisIndex": 0,
+                "yAxisIndex": 0,
+                "encode": {
+                    "x": "offset",
+                    "y": ["open", "close", "low", "high"],
+                },
+                "itemStyle": {
+                    "color": COLOR_MAP["bullish"],
+                    "color0": COLOR_MAP["bearish"],
+                    "borderColor": COLOR_MAP["bullish"],
+                    "borderColor0": COLOR_MAP["bearish"],
+                },
+                "markLine": {
+                    "silent": True,
+                    "symbol": "none",
+                    "label": {
+                        "formatter": "{b}",
+                        "position": "insideEndTop",
+                        "fontSize": 10,
+                    },
+                    "lineStyle": {
+                        "type": "dashed",
+                        "color": COLOR_MAP["text-muted"],
+                    },
+                    "data": [
+                        {
+                            "name": "Signal",
+                            "xAxis": "0",
+                            "label": {"show": False},
+                        },
+                        {
+                            "name": "Signal High",
+                            "yAxis": float(signal_candle["high"]),
+                            "lineStyle": {
+                                "color": COLOR_MAP["bullish"],
+                                "width": 1.5,
+                            },
+                        },
+                        {
+                            "name": "Signal Low",
+                            "yAxis": float(signal_candle["low"]),
+                            "lineStyle": {
+                                "color": COLOR_MAP["bearish"],
+                                "width": 1.5,
+                            },
+                        },
+                    ],
+                },
+            },
+            {
+                "type": "line",
+                "name": "RSI",
+                "xAxisIndex": 1,
+                "yAxisIndex": 1,
+                "encode": {"x": "offset", "y": "RSI"},
+                "showSymbol": False,
+                "smooth": True,
+                "lineStyle": {"color": rsi_color, "width": 1.8},
+                "markLine": {
+                    "silent": True,
+                    "symbol": "none",
+                    "label": {"show": False},
+                    "lineStyle": {
+                        "type": "dashed",
+                        "color": COLOR_MAP["text-muted"],
+                    },
+                    "data": [
+                        {"yAxis": 30, "label": {"show": False}},
+                        {"yAxis": 70, "label": {"show": False}},
+                        {"xAxis": "0", "label": {"show": False}},
+                    ],
+                },
+            },
+            {
+                "type": "line",
+                "name": "RS",
+                "xAxisIndex": 2,
+                "yAxisIndex": 2,
+                "encode": {"x": "offset", "y": "RS"},
+                "showSymbol": False,
+                "smooth": True,
+                "lineStyle": {
+                    "color": COLOR_MAP["teal-50"],
+                    "width": 1.8,
+                },
+                "markLine": {
+                    "silent": True,
+                    "symbol": "none",
+                    "label": {"show": False},
+                    "lineStyle": {
+                        "type": "dashed",
+                        "color": COLOR_MAP["text-muted"],
+                    },
+                    "data": [
+                        {"yAxis": 0, "label": {"show": False}},
+                        {"xAxis": "0", "label": {"show": False}},
+                    ],
+                },
+            },
+            {
+                "type": "line",
+                "name": "OBV",
+                "xAxisIndex": 3,
+                "yAxisIndex": 3,
+                "encode": {"x": "offset", "y": "OBV"},
+                "showSymbol": False,
+                "smooth": True,
+                "lineStyle": {
+                    "color": COLOR_MAP["orange-70"],
+                    "width": 1.8,
+                },
+                "markLine": {
+                    "silent": True,
+                    "symbol": "none",
+                    "label": {"show": False},
+                    "lineStyle": {
+                        "type": "dashed",
+                        "color": COLOR_MAP["text-muted"],
+                    },
+                    "data": [{"xAxis": "0", "label": {"show": False}}],
+                },
+            },
+        ],
+    }
+
+
 def _prepare_signals(
     df: pd.DataFrame,
 ) -> tuple[pd.DataFrame, str | None]:
@@ -657,7 +989,7 @@ def _empty_state(title: str, text: str) -> None:
 
 def render_results(scanner: Scanner) -> None:
     """
-    Results: year filter + export, summary strip, then the signals table.
+    Render the year-filtered signals and chart workspace.
     """
 
     data = st.session_state.get(scanner.results_key)
@@ -804,15 +1136,90 @@ def render_results(scanner: Scanner) -> None:
             column_config[date_col] = st.column_config.DateColumn(
                 "Signal date",
                 format="DD-MMM-YYYY",
-                width="medium",
+                width=120,
+                pinned=True,
             )
 
-        st.dataframe(
-            table,
-            width="stretch",
-            hide_index=True,
-            column_config=column_config,
+        signals_pane, charts_pane = st.columns(
+            [0.85, 3.15],
+            gap="medium",
+            vertical_alignment="top",
         )
+
+        with signals_pane:
+            st.markdown("#### Signals")
+            selection = st.dataframe(
+                table,
+                width="stretch",
+                height=480,
+                hide_index=True,
+                column_config=column_config,
+                on_select="rerun",
+                selection_mode="single-row",
+                key=(
+                    f"{scanner.key}_signals_{selected_year}_"
+                    f"{ran_at or 'not-run'}"
+                ),
+                alt=f"{scanner.key.title()} scanner signals",
+            )
+
+        selected_rows = selection.selection.rows
+        selected_signal = (
+            table.iloc[selected_rows[0]]
+            if selected_rows and selected_rows[0] < len(table)
+            else None
+        )
+
+        selected_context = None
+        if selected_signal is not None and symbol_col:
+            selected_symbol = str(selected_signal[symbol_col])
+            signal_date = (
+                selected_signal[date_col]
+                if date_col
+                else None
+            )
+            signal_date_text = (
+                signal_date.strftime("%d-%b-%Y")
+                if signal_date is not None and pd.notna(signal_date)
+                else "Signal date unavailable"
+            )
+            selected_context = (
+                f"{html.escape(selected_symbol)} | "
+                f"{html.escape(signal_date_text)}"
+            )
+
+        with charts_pane:
+            st.markdown("#### Price charts")
+            st.caption(
+                "Illustrative synthetic data only; not live market data."
+            )
+            if selected_context:
+                st.caption(f"Selected signal: {selected_context}")
+            else:
+                st.caption("Select a signal row to link the charts to it.")
+
+            weekly_pane, daily_pane = st.columns(2, gap="small")
+
+            for pane, timeframe, seed in (
+                (weekly_pane, "Weekly", 17),
+                (daily_pane, "Daily", 31),
+            ):
+                with pane:
+                    with st.container(border=True):
+                        st.markdown(f"##### {timeframe}")
+                        st.echarts_chart(
+                            _demo_price_indicator_spec(seed, timeframe),
+                            width="stretch",
+                            height=620,
+                            key=(
+                                f"{scanner.key}_{selected_year}_"
+                                f"{timeframe.lower()}_demo"
+                            ),
+                            alt=(
+                                f"Synthetic {timeframe.lower()} price, RSI, "
+                                "RS, and OBV around a signal"
+                            ),
+                        )
 
     except Exception as e:
 
@@ -843,7 +1250,7 @@ def render_header(scanner: Scanner) -> None:
 def render_scanner(scanner: Scanner) -> None:
     """
     Header, options toolbar (parameters + run button),
-    collapsible rules, then full-width results.
+    collapsible rules, then the signals and chart workspace.
     """
 
     render_header(scanner)
