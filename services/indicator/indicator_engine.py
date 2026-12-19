@@ -556,6 +556,11 @@ def calculate_indicators(
 
     out["obv"] = obv
 
+    out["obv_sma_10"] = talib.SMA(
+        obv,
+        timeperiod=10
+    )
+
     out["obv_sma_21"] = talib.SMA(
         obv,
         timeperiod=21
@@ -685,6 +690,7 @@ def refresh_indicators(
 
             # OBV
             "obv",
+            "obv_sma_10",
             "obv_sma_21"
         ]
 

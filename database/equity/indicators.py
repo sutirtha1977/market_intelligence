@@ -80,12 +80,6 @@ INDICATOR_COLUMNS = {
     "rs_ma_falling": "BOOLEAN",
 
     # -----------------------------------------------------
-    # VOLATILITY / ATR
-    # -----------------------------------------------------
-
-    # "atr_10": "DOUBLE PRECISION",
-
-    # -----------------------------------------------------
     # CHANDELIER EXIT
     # -----------------------------------------------------
 
@@ -101,6 +95,7 @@ INDICATOR_COLUMNS = {
     # -----------------------------------------------------
 
     "obv": "DOUBLE PRECISION",
+    "obv_sma_10": "DOUBLE PRECISION",
     "obv_sma_21": "DOUBLE PRECISION",
 }
 
@@ -170,12 +165,6 @@ INDICATOR_COLUMN_REMARKS = {
     "rs_ma_falling": "TRUE when the Relative Strength moving average is falling.",
 
     # -----------------------------------------------------
-    # VOLATILITY / ATR
-    # -----------------------------------------------------
-
-    "atr_10": "10-period Average True Range, measuring market volatility.",
-
-    # -----------------------------------------------------
     # CHANDELIER EXIT
     # -----------------------------------------------------
 
@@ -210,6 +199,7 @@ INDICATOR_COLUMN_REMARKS = {
 
     "obv": "On Balance Volume calculated from closing price and trading volume.",
 
+    "obv_sma_10": "10-period Simple Moving Average of On Balance Volume.",
     "obv_sma_21": "21-period Simple Moving Average of On Balance Volume.",
 }
 

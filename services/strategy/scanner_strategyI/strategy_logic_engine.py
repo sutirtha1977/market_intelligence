@@ -20,14 +20,10 @@ def scanner_logic(
         "symbol_id",
         "symbol",
         "signal_date",
-
         "signal_wma_rsi_9_21",
         "signal_ema_rsi_9_3",
         "signal_rsi_9",
-
-        "signal_pct_price_change",
-        "signal_close",
-        "signal_sma_20",
+        "signal_rs",
     ]
 
     missing = [
@@ -61,28 +57,11 @@ def scanner_logic(
     )
 
     # -----------------------------------------------------
-    # CONDITION 2: PRICE CHANGE BETWEEN -5% AND 0%
-    # -----------------------------------------------------
-
-    price_change_condition = (
-        (df["signal_pct_price_change"] >= -5) &
-        (df["signal_pct_price_change"] < 0)
-    )
-
-    # -----------------------------------------------------
-    # CONDITION 3: RELATIVE STRENGTH BELOW ZERO
+    # CONDITION 2: RELATIVE STRENGTH BELOW ZERO
     # -----------------------------------------------------
 
     rs_condition = (
         df["signal_rs"] < 0
-    )
-
-    # -----------------------------------------------------
-    # CONDITION 4: CLOSE BELOW SMA 20
-    # -----------------------------------------------------
-
-    price_sma_condition = (
-        df["signal_close"] < df["signal_sma_20"]
     )
 
     # -----------------------------------------------------
@@ -91,8 +70,6 @@ def scanner_logic(
 
     final_filter = (
         rsi_condition &
-        price_change_condition &
-        price_sma_condition &
         rs_condition
     )
 

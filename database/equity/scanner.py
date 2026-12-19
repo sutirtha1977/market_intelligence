@@ -62,6 +62,16 @@ def create_scanner_tables(cur):
         log("⚡ Created idx_ss_scan")
 
         # =====================================================
+        # RECENT SIGNALS BY ASSET
+        # =====================================================
+        cur.execute("""
+        CREATE INDEX IF NOT EXISTS idx_ss_asset_date
+        ON scanner_signals (asset_type, signal_date DESC);
+        """)
+
+        log("⚡ Created idx_ss_asset_date")
+
+        # =====================================================
         # FAST SYMBOL HISTORY LOOKUPS
         # =====================================================
         cur.execute("""

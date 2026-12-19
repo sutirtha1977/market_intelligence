@@ -40,7 +40,7 @@ def data_logic(
 
                 p.date AS signal_date,
                 p.timeframe AS signal_timeframe,
-                
+
                 -- -----------------------------------------
                 -- COMPANY INFORMATION
                 -- -----------------------------------------
@@ -61,6 +61,7 @@ def data_logic(
 
                 p.volume AS signal_volume,
                 p.delv_pct AS signal_delv_pct,
+                p.pct_price_change AS signal_pct_price_change,
 
                 -- -----------------------------------------
                 -- MOVING AVERAGES
@@ -92,6 +93,7 @@ def data_logic(
                 -- -----------------------------------------
                 -- CHANDELIER EXIT
                 -- -----------------------------------------
+
                 i.ce_long_stop AS signal_ce_long_stop,
                 i.ce_short_stop AS signal_ce_short_stop,
 
@@ -136,31 +138,6 @@ def data_logic(
               AND p.date BETWEEN
                   CAST(%(start)s AS DATE) - INTERVAL '60 days'
                   AND CAST(%(end)s AS DATE)
-        ),
-
-        -- -------------------------------------------------
-        -- FINAL DATA
-        -- -------------------------------------------------
-
-        final_data AS (
-
-            SELECT
-                d.*,
-
-                CASE
-                    WHEN d.signal_open IS NOT NULL
-                         AND d.signal_open <> 0
-                    THEN
-                        (
-                            (
-                                d.signal_close -
-                                d.signal_open
-                            ) / d.signal_open
-                        ) * 100
-                    ELSE NULL
-                END AS signal_pct_price_change
-
-            FROM weekly_data d
         )
 
         -- -------------------------------------------------
@@ -169,7 +146,7 @@ def data_logic(
 
         SELECT *
 
-        FROM final_data
+        FROM weekly_data
 
         WHERE signal_date BETWEEN
             CAST(%(start)s AS DATE)

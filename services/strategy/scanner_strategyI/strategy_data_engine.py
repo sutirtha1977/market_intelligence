@@ -24,11 +24,11 @@ def data_logic(
     engine = get_engine()
 
     # -----------------------------------------------------
-    # DAILY DATA RETRIEVAL
+    # WEEKLY DATA RETRIEVAL
     # -----------------------------------------------------
 
     query = f"""
-        WITH daily_data AS (
+        WITH weekly_data AS (
 
             SELECT
                 p.symbol_id,
@@ -120,7 +120,7 @@ def data_logic(
                 i.obv_sma_21 AS signal_obv_sma_21,
 
                 -- -----------------------------------------
-                -- PREVIOUS DAILY CANDLE VALUES
+                -- PREVIOUS WEEKLY CANDLE VALUES
                 -- -----------------------------------------
 
                 LAG(i.ce_direction) OVER (
@@ -143,7 +143,7 @@ def data_logic(
             JOIN {indicator_table} i
                 ON i.symbol_id = p.symbol_id
                AND i.date = p.date
-               AND i.timeframe = '1d'
+               AND i.timeframe = '1wk'
 
             JOIN {symbol_table} s
                 ON s.symbol_id = p.symbol_id
@@ -151,7 +151,7 @@ def data_logic(
             LEFT JOIN {info_table} si
                 ON si.symbol_id = s.symbol_id
 
-            WHERE p.timeframe = '1d'
+            WHERE p.timeframe = '1wk'
 
               AND s.is_active IS TRUE
               AND s.is_future IS TRUE
@@ -187,7 +187,7 @@ def data_logic(
                     ELSE NULL
                 END AS signal_pct_price_change
 
-            FROM daily_data d
+            FROM weekly_data d
         )
 
         -- -------------------------------------------------
@@ -203,14 +203,14 @@ def data_logic(
             AND CAST(%(end)s AS DATE)
 
           -- -----------------------------------------------
-          -- CONDITION 1: CE DIRECTION CHANGED 1 TO -1
+          -- CONDITION 1: WEEKLY CE DIRECTION CHANGED 1 TO -1
           -- -----------------------------------------------
 
           AND previous_ce_direction = 1
           AND signal_ce_direction = -1
 
           -- -----------------------------------------------
-          -- CONDITION 2: OBV BELOW ITS 21-DAY SMA
+          -- CONDITION 2: OBV BELOW ITS 21-WEEK SMA
           -- -----------------------------------------------
 
           -- AND signal_obv IS NOT NULL
@@ -219,7 +219,7 @@ def data_logic(
           -- AND signal_obv < signal_obv_sma_21
 
           -- -----------------------------------------------
-          -- CONDITION 3: CLOSE CROSSED BELOW SMA 20
+          -- CONDITION 3: WEEKLY CLOSE CROSSED BELOW SMA 20
           -- -----------------------------------------------
 
           AND previous_close IS NOT NULL

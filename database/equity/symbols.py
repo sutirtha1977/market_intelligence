@@ -61,9 +61,24 @@ def create_symbol_table(cur, table):
                 ADD COLUMN IF NOT EXISTS name TEXT,
                 ADD COLUMN IF NOT EXISTS symbol TEXT,
                 ADD COLUMN IF NOT EXISTS exchange TEXT,
+                ADD COLUMN IF NOT EXISTS series TEXT,
                 ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE,
                 ADD COLUMN IF NOT EXISTS is_future BOOLEAN DEFAULT FALSE;
         """).format(table_id)
+    )
+
+    # -----------------------------------------------------
+    # CASE- AND WHITESPACE-INSENSITIVE SYMBOL LOOKUPS
+    # -----------------------------------------------------
+
+    cur.execute(
+        sql.SQL("""
+            CREATE INDEX IF NOT EXISTS {}
+            ON {} (UPPER(TRIM(symbol)));
+        """).format(
+            sql.Identifier(f"idx_{table}_normalized_symbol"),
+            table_id
+        )
     )
 
     # -----------------------------------------------------
