@@ -292,11 +292,3 @@ def fetch_scanner_signals_with_latest_data(cur, asset_type):
     except Exception as e:
         log(f"ERROR retrieving scanner data: {e}")
         raise
-
-
-# --------------------------------------------------------------------------
-# BACKWARD COMPATIBILITY
-# --------------------------------------------------------------------------
-
-def get_scanner_data(cur, asset_type):
-    return fetch_scanner_signals_with_latest_data(cur, asset_type)

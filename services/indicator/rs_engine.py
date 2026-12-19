@@ -51,18 +51,6 @@ def get_index_id(engine, symbol_table):
 
 
 # ==========================================================================
-# PINE RS CALCULATION
-# ==========================================================================
-
-def compute_rs_series(stock, index, length=LOOKBACK):
-
-    return (
-        (stock / stock.shift(length)) /
-        (index / index.shift(length))
-    ) - 1
-
-
-# ==========================================================================
 # VECTOR RISING / FALLING
 # ==========================================================================
 

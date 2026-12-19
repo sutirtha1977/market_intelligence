@@ -196,24 +196,6 @@ def show_message(key: str) -> None:
     st.session_state[key] = None
 
 
-def update_timeframe_progress(
-    progress_bar: Any,
-    timeframe: str,
-    completed: int,
-    total: int
-) -> None:
-    """Display graphical and numerical symbol progress."""
-
-    progress = min(completed / total, 1.0) if total > 0 else 0.0
-
-    progress_bar.progress(
-        progress,
-        text=(
-            f"{timeframe} | "
-            f"{completed:,} / {total:,} symbols processed"
-        )
-    )
-
 from typing import Iterable
 
 
