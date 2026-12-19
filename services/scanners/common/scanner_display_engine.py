@@ -13,6 +13,10 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
         "Signal Timeframe",
         "Sector",
         "Market Cap (Cr)",
+        "signal_high",
+        "signal_low",
+        "signal_close",
+        "signal_open",
     ]
 
     if df is None or df.empty:
@@ -30,7 +34,11 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
         "signal_date",
         "signal_timeframe",
         "marketcap",
-        "sector"
+        "sector",
+        "signal_high",
+        "signal_low",
+        "signal_close",
+        "signal_open",
     ]
 
     for col in required_columns:

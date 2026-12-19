@@ -326,16 +326,18 @@ def render_results(scanner: Scanner) -> None:
 
         st.caption(f"{len(table):,} signals")
 
-        column_config = (
-            {
-                date_col: st.column_config.DateColumn(
-                    date_col,
-                    format="DD-MMM-YYYY",
-                )
-            }
-            if date_col
-            else None
-        )
+        column_config = {
+            "signal_high": None,
+            "signal_low": None,
+            "signal_close": None,
+            "signal_open": None,
+        }
+
+        if date_col:
+            column_config[date_col] = st.column_config.DateColumn(
+                date_col,
+                format="DD-MMM-YYYY",
+            )
 
         st.dataframe(
             table,

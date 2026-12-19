@@ -1113,6 +1113,26 @@ def render_results(scanner: Scanner) -> None:
         # ---- Table ----
         column_config = {
             "ID": None,
+            "signal_high": st.column_config.NumberColumn(
+                "Signal high",
+                format="localized",
+                width="small",
+            ),
+            "signal_low": st.column_config.NumberColumn(
+                "Signal low",
+                format="localized",
+                width="small",
+            ),
+            "signal_close": st.column_config.NumberColumn(
+                "Signal close",
+                format="localized",
+                width="small",
+            ),
+            "signal_open": st.column_config.NumberColumn(
+                "Signal open",
+                format="localized",
+                width="small",
+            ),
             "Symbol": st.column_config.TextColumn(
                 width="small",
                 pinned=True,
@@ -1190,9 +1210,6 @@ def render_results(scanner: Scanner) -> None:
 
         with charts_pane:
             st.markdown("#### Price charts")
-            st.caption(
-                "Illustrative synthetic data only; not live market data."
-            )
             if selected_context:
                 st.caption(f"Selected signal: {selected_context}")
             else:
