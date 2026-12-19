@@ -1,4 +1,3 @@
-
 # services/scanners/weekly_buy/weekly_buy_logic_engine.py
 
 import pandas as pd
@@ -23,6 +22,8 @@ def logic_engine(
         "symbol_id",
         "symbol",
         "signal_date",
+        "marketcap",
+        "signal_rs",
 
         "signal_close",
         "signal_sma_20",
@@ -38,10 +39,6 @@ def logic_engine(
 
         "signal_pct_price_change",
     ]
-
-    # India equity-specific column
-    if asset_type == "yahoo_india_equity":
-        required_columns.append("signal_close")
 
     missing = [
         col for col in required_columns
@@ -81,7 +78,15 @@ def logic_engine(
     )
 
     # -----------------------------------------------------
-    # CONDITION 3: SMA 20 RISING
+    # CONDITION 3: MARKET CAP > 10 BILLION
+    # -----------------------------------------------------
+
+    marketcap_condition = (
+        df["marketcap"] / 10_000_000 > 1000
+    )
+
+    # -----------------------------------------------------
+    # CONDITION 4: SMA 20 RISING
     # -----------------------------------------------------
 
     sma_condition = (
@@ -89,7 +94,7 @@ def logic_engine(
     )
 
     # -----------------------------------------------------
-    # CONDITION 4: CLOSE ABOVE PREVIOUS WEEK CLOSE
+    # CONDITION 5: CLOSE ABOVE PREVIOUS WEEK CLOSE
     # -----------------------------------------------------
 
     previous_close_condition = (
@@ -97,7 +102,7 @@ def logic_engine(
     )
 
     # -----------------------------------------------------
-    # CONDITION 5: RSI HIERARCHY
+    # CONDITION 6: RSI HIERARCHY
     # -----------------------------------------------------
 
     rsi_condition = (
@@ -110,7 +115,7 @@ def logic_engine(
     )
 
     # -----------------------------------------------------
-    # CONDITION 6: RSI 3 ABOVE 50
+    # CONDITION 7: RSI 3 ABOVE 50
     # -----------------------------------------------------
 
     rsi_strength_condition = (
@@ -118,11 +123,19 @@ def logic_engine(
     )
 
     # -----------------------------------------------------
-    # CONDITION 7: PRICE CHANGE BELOW 10%
+    # CONDITION 8: PRICE CHANGE BELOW 10%
     # -----------------------------------------------------
 
     price_change_condition = (
         df["signal_pct_price_change"] < 10
+    )
+
+    # -----------------------------------------------------
+    # CONDITION 9: RELATIVE STRENGTH ABOVE ZERO
+    # -----------------------------------------------------
+
+    rs_condition = (
+        df["signal_rs"] >= 0
     )
 
     # -----------------------------------------------------
@@ -132,15 +145,17 @@ def logic_engine(
     final_filter = (
         close_condition &
         low_condition &
+        # marketcap_condition &
         sma_condition &
         previous_close_condition &
         rsi_condition &
         rsi_strength_condition &
-        price_change_condition
+        price_change_condition &
+        rs_condition
     )
 
     # -----------------------------------------------------
-    # APPLY INDIA EQUITY-SPECIFIC CONDITION
+    # INDIA EQUITY-SPECIFIC CONDITION
     # -----------------------------------------------------
 
     if asset_type == "yahoo_india_equity":

@@ -34,7 +34,7 @@ def run_scanner(
         scanner_bias: Signal direction (Buy or Sell).
         data_func: Function to extract market data.
         logic_func: Function to apply scanner conditions.
-        display_func: Function to format current-year signals.
+        display_func: Function to format signals for display.
         start_year: Starting year for scanner execution.
         lookback_years: Number of years to process.
 
@@ -45,11 +45,11 @@ def run_scanner(
         4. Apply scanner conditions.
         5. Save yearly signals to CSV.
         6. Upsert yearly signals into scanner_signals.
-        7. Collect current-year signals.
-        8. Format current-year signals for display.
+        7. Collect signals from each processed year.
+        8. Format all collected signals for display.
 
     Returns:
-        Formatted current-year signals.
+        Formatted signals from all processed years.
     """
 
     try:
@@ -85,7 +85,7 @@ def run_scanner(
 
         delete_files_in_folder(base_folder)
 
-        current_signals = pd.DataFrame()
+        all_signals = pd.DataFrame()
 
         total_saved = 0
 
@@ -178,13 +178,10 @@ def run_scanner(
 
                 total_saved += saved_count
 
-                # --------------------------------------------------
-                # KEEP CURRENT YEAR SIGNALS FOR UI
-                # --------------------------------------------------
-
-                if year == start_year:
-
-                    current_signals = signals.copy()
+                all_signals = pd.concat(
+                    [all_signals, signals],
+                    ignore_index=True
+                )
 
             except Exception as e:
 
@@ -199,13 +196,13 @@ def run_scanner(
                 continue
 
         # --------------------------------------------------
-        # DISPLAY CURRENT YEAR SIGNALS
+        # DISPLAY ALL SIGNALS
         # --------------------------------------------------
 
-        if current_signals.empty:
+        if all_signals.empty:
 
             log(
-                f"⚠️ No current-year signals: "
+                f"⚠️ No signals found: "
                 f"{scanner_name}"
             )
 
@@ -217,7 +214,7 @@ def run_scanner(
             return pd.DataFrame()
 
         display_df = display_func(
-            current_signals
+            all_signals
         )
 
         # --------------------------------------------------

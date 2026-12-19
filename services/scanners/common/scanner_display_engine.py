@@ -13,11 +13,6 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
         "Signal Timeframe",
         "Sector",
         "Market Cap (Cr)",
-        "Signal High",
-        "Signal Low",
-        "Signal Close",
-        "Signal Open",
-        "Signal % Change"
     ]
 
     if df is None or df.empty:
@@ -34,11 +29,6 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
         "symbol",
         "signal_date",
         "signal_timeframe",
-        "signal_high",
-        "signal_low",
-        "signal_close",
-        "signal_open",
-        "signal_pct_price_change",
         "marketcap",
         "sector"
     ]
@@ -93,12 +83,7 @@ def display_engine(df: pd.DataFrame) -> pd.DataFrame:
             "signal_date": "Signal Date",
             "signal_timeframe": "Signal Timeframe",
             "sector": "Sector",
-            "marketcap": "Market Cap (Cr)",
-            "signal_open": "Signal Open",
-            "signal_high": "Signal High",
-            "signal_low": "Signal Low",
-            "signal_close": "Signal Close",
-            "signal_pct_price_change": "Signal % Change"
+            "marketcap": "Market Cap (Cr)"
         },
         inplace=True
     )
