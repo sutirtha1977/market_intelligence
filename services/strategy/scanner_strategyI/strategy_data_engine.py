@@ -1,3 +1,4 @@
+# services/scanners/your_scanner/data_logic.py
 
 import pandas as pd
 
@@ -23,11 +24,11 @@ def data_logic(
     engine = get_engine()
 
     # -----------------------------------------------------
-    # WEEKLY DATA RETRIEVAL
+    # DAILY DATA RETRIEVAL
     # -----------------------------------------------------
 
     query = f"""
-        WITH weekly_data AS (
+        WITH daily_data AS (
 
             SELECT
                 p.symbol_id,
@@ -119,13 +120,23 @@ def data_logic(
                 i.obv_sma_21 AS signal_obv_sma_21,
 
                 -- -----------------------------------------
-                -- PREVIOUS WEEK CHANDELIER DIRECTION
+                -- PREVIOUS DAILY CANDLE VALUES
                 -- -----------------------------------------
 
                 LAG(i.ce_direction) OVER (
                     PARTITION BY p.symbol_id
                     ORDER BY p.date
-                ) AS previous_ce_direction
+                ) AS previous_ce_direction,
+
+                LAG(COALESCE(p.adj_close, p.close)) OVER (
+                    PARTITION BY p.symbol_id
+                    ORDER BY p.date
+                ) AS previous_close,
+
+                LAG(i.sma_20) OVER (
+                    PARTITION BY p.symbol_id
+                    ORDER BY p.date
+                ) AS previous_sma_20
 
             FROM {price_table} p
 
@@ -146,7 +157,7 @@ def data_logic(
               AND s.is_future IS TRUE
 
               -- -------------------------------------------
-              -- DATE RANGE WITH PREVIOUS WEEK HISTORY
+              -- DATE RANGE WITH HISTORICAL DATA
               -- -------------------------------------------
 
               AND p.date BETWEEN
@@ -176,11 +187,11 @@ def data_logic(
                     ELSE NULL
                 END AS signal_pct_price_change
 
-            FROM weekly_data d
+            FROM daily_data d
         )
 
         -- -------------------------------------------------
-        -- WEEKLY CE BEARISH REVERSAL + OBV CONDITION
+        -- FINAL SCANNER CONDITIONS
         -- -------------------------------------------------
 
         SELECT *
@@ -199,13 +210,24 @@ def data_logic(
           AND signal_ce_direction = -1
 
           -- -----------------------------------------------
-          -- CONDITION 2: OBV BELOW ITS 21-WEEK SMA
+          -- CONDITION 2: OBV BELOW ITS 21-DAY SMA
           -- -----------------------------------------------
 
-          AND signal_obv IS NOT NULL
-          AND signal_obv_sma_21 IS NOT NULL
+          -- AND signal_obv IS NOT NULL
+          -- AND signal_obv_sma_21 IS NOT NULL
 
-          AND signal_obv < signal_obv_sma_21
+          -- AND signal_obv < signal_obv_sma_21
+
+          -- -----------------------------------------------
+          -- CONDITION 3: CLOSE CROSSED BELOW SMA 20
+          -- -----------------------------------------------
+
+          AND previous_close IS NOT NULL
+          AND previous_sma_20 IS NOT NULL
+          AND signal_sma_20 IS NOT NULL
+
+          AND previous_close >= previous_sma_20
+          AND signal_close < signal_sma_20
 
         ORDER BY signal_date DESC, symbol
     """
