@@ -66,7 +66,7 @@ def get_app_css():
     }}
 
     [data-testid="stMainBlockContainer"] {{
-        max-width: 1480px;
+        max-width: none;
         padding: 2rem 1.75rem 2.5rem;
     }}
 
@@ -457,7 +457,7 @@ def setup_page():
         page_title="Analytics Platform",
         page_icon=":material/monitoring:",
         layout="wide",
-        initial_sidebar_state="expanded"
+        initial_sidebar_state="collapsed"
     )
 
     theme_type = getattr(st.context.theme, "type", "light")
