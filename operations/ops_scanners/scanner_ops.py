@@ -471,8 +471,10 @@ SCANNERS = (
         run=weekly_buy_entry_engine,
         tone=TONE_WEEKLY,
         conditions=(
-            "Relative Strength (RS) > 0",
             "Weekly Close > SMA(20)",
+            "Weekly Close > SMA(50)",
+            "Weekly Close > SMA(100)",
+            "Weekly Close > SMA(200)",
             "Weekly Low ≤ Lowest Low of Previous 4 Weeks",
             "SMA(20) is rising – Current SMA(20) > SMA(20) from 2 weeks ago",
             "Weekly Close ≥ Previous Week Close",

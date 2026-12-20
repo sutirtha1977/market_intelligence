@@ -64,6 +64,7 @@ def data_engine(
 
             i.sma_20 AS signal_sma_20,
             i.sma_50 AS signal_sma_50,
+            i.sma_100 AS signal_sma_100,
             i.sma_200 AS signal_sma_200,
 
             -- -----------------------------------------
@@ -130,10 +131,6 @@ def data_engine(
 
         WHERE p.timeframe = '1wk'
           AND p.date BETWEEN %(start)s AND %(end)s
-          AND i.rs > 0
-
-          -- AND i.rs > i.rs_ma
-          -- AND i.rs_ma_rising = TRUE
     ),
 
     weekly_with_lookbacks AS (

@@ -11,6 +11,12 @@ def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
     signal_filter = (
         # Weekly close > SMA(20).
         (df["signal_close"] > df["signal_sma_20"]) &
+        # Weekly close > SMA(50).
+        (df["signal_close"] > df["signal_sma_50"]) &
+        # Weekly close > SMA(100).
+        (df["signal_close"] > df["signal_sma_100"]) &
+        # Weekly close > SMA(200).
+        (df["signal_close"] > df["signal_sma_200"]) &        
         # Weekly low <= the lowest low of the previous 4 weeks.
         (df["signal_low"] <= df["min_low_4w_ago"]) &
         # Current SMA(20) > SMA(20) from 2 weeks ago.
