@@ -58,13 +58,13 @@ def data_engine(
         si."marketCap" AS marketcap,
         si.sector AS sector,
         
-        -- ---------------------------------------------
+        -- -----------------------------------------
         -- PRICE DATA
-        -- ---------------------------------------------
+        -- -----------------------------------------
 
-        p.open AS signal_open,
         p.high AS signal_high,
         p.low AS signal_low,
+        p.open AS signal_open,
 
         COALESCE(p.adj_close, p.close)
             AS signal_close,
@@ -73,24 +73,62 @@ def data_engine(
         p.delv_pct AS signal_delv_pct,
         p.pct_price_change AS signal_pct_price_change,
 
-        -- ---------------------------------------------
-        -- INDICATORS
-        -- ---------------------------------------------
+        -- -----------------------------------------
+        -- MOVING AVERAGES
+        -- -----------------------------------------
 
-        d.sma_20 AS signal_sma_20,
+        i.sma_20 AS signal_sma_20,
+        i.sma_50 AS signal_sma_50,
+        i.sma_200 AS signal_sma_200,
 
-        d.rsi_3 AS signal_rsi_3,
-        d.rsi_9 AS signal_rsi_9,
-        d.rsi_10_ema_21 AS signal_rsi_10_ema_21,
+        -- -----------------------------------------
+        -- RSI INDICATORS
+        -- -----------------------------------------
 
-        d.ema_rsi_9_3 AS signal_ema_rsi_9_3,
-        d.wma_rsi_9_21 AS signal_wma_rsi_9_21,
+        i.rsi_3 AS signal_rsi_3,
+        i.rsi_9 AS signal_rsi_9,
+        i.rsi_10_ema_21 AS signal_rsi_10_ema_21,
 
-        d.rs AS signal_rs,
-        d.rs_ma AS signal_rs_ma,
-        d.rs_slope AS signal_rs_slope,
-        d.rs_ma_rising AS signal_rs_ma_rising,
-        d.rs_ma_falling AS signal_rs_ma_falling,
+        i.ema_rsi_9_3 AS signal_ema_rsi_9_3,
+        i.wma_rsi_9_21 AS signal_wma_rsi_9_21,
+
+        -- -----------------------------------------
+        -- BOLLINGER BANDS
+        -- -----------------------------------------
+
+        i.bb_upper AS signal_bb_upper,
+        i.bb_middle AS signal_bb_middle,
+        i.bb_lower AS signal_bb_lower,
+
+        -- -----------------------------------------
+        -- CHANDELIER EXIT
+        -- -----------------------------------------
+
+        i.ce_long_stop AS signal_ce_long_stop,
+        i.ce_short_stop AS signal_ce_short_stop,
+
+        i.ce_direction AS signal_ce_direction,
+
+        i.ce_buy_signal AS signal_ce_buy_signal,
+        i.ce_sell_signal AS signal_ce_sell_signal,
+
+        -- -----------------------------------------
+        -- RELATIVE STRENGTH
+        -- -----------------------------------------
+
+        i.rs AS signal_rs,
+        i.rs_ma AS signal_rs_ma,
+        i.rs_slope AS signal_rs_slope,
+
+        i.rs_ma_rising AS signal_rs_ma_rising,
+        i.rs_ma_falling AS signal_rs_ma_falling,
+
+        -- -----------------------------------------
+        -- VOLUME INDICATORS
+        -- -----------------------------------------
+
+        i.obv AS signal_obv,
+        i.obv_sma_21 AS signal_obv_sma_21,
 
         -- ---------------------------------------------
         -- PREVIOUS WEEK VALUES
@@ -101,10 +139,10 @@ def data_engine(
 
     FROM {price_table} p
 
-    JOIN {indicator_table} d
-        ON d.symbol_id = p.symbol_id
-       AND d.date = p.date
-       AND d.timeframe = '1wk'
+    JOIN {indicator_table} i
+        ON i.symbol_id = p.symbol_id
+       AND i.date = p.date
+       AND i.timeframe = '1wk'
 
     JOIN {symbol_table} s
         ON s.symbol_id = p.symbol_id
@@ -159,7 +197,7 @@ def data_engine(
       AND prev.previous_close <= prev.previous_sma_20
 
       -- CURRENT WEEK CLOSE > CURRENT WEEK SMA 20
-      AND COALESCE(p.adj_close, p.close) > d.sma_20
+      AND COALESCE(p.adj_close, p.close) > i.sma_20
 
     ORDER BY p.date DESC, s.symbol;
 
