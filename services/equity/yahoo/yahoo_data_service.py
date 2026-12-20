@@ -1,9 +1,11 @@
 # services/equity/yahoo/yahoo_data_service.py
 
+from datetime import date as Date, datetime, timedelta
 from typing import Dict, Optional
 from config.logger import log
 from database.connection import get_db_connection_cm, get_engine
 from config.db_config import ASSET_TABLE_CONFIG
+from database.equity.indicators import INDICATOR_COLUMNS
 import pandas as pd
 from psycopg2 import sql
 
@@ -219,4 +221,84 @@ def fetch_asset_data(
     except Exception as e:
         log(f"❌ Error fetching stock data for symbol_id {symbol_id}, asset_key {asset_key}: {e}")
         return pd.DataFrame()
+# --------------------------------------------------------------------------
+def fetch_asset_data_around_date(
+    symbol_id: int,
+    asset_key: str,
+    date: str | Date | datetime | pd.Timestamp,
+    daysahead: int,
+    daysback: int,
+) -> pd.DataFrame:
+    """Fetch daily and weekly price/indicator rows around a calendar date."""
+
+    tables = ASSET_TABLE_CONFIG.get(asset_key)
+    if not tables or "price" not in tables or "indicator" not in tables:
+        raise ValueError(f"Invalid asset_key for price data: {asset_key}")
+
+    try:
+        symbol_id = int(symbol_id)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("symbol_id must be an integer") from exc
+
+    if daysahead < 0 or daysback < 0:
+        raise ValueError("daysahead and daysback must be non-negative")
+
+    parsed_date = pd.to_datetime(date, errors="raise")
+    if pd.isna(parsed_date):
+        raise ValueError("date must be a valid calendar date")
+
+    signal_date = parsed_date.date()
+    start_date = signal_date - timedelta(days=daysback)
+    end_date = signal_date + timedelta(days=daysahead)
+    price_table = tables["price"]
+    indicator_table = tables["indicator"]
+    indicator_columns = ",\n                    ".join(
+        f"i.{column}" for column in INDICATOR_COLUMNS
+    )
+
+    query = f"""
+        SELECT
+            p.symbol_id,
+            p.timeframe,
+            p.date,
+            p.open,
+            p.high,
+            p.low,
+            p.close AS raw_close,
+            p.adj_close,
+            COALESCE(NULLIF(p.adj_close, 0), p.close) AS close,
+            p.volume,
+            p.delv_pct,
+            p.pct_price_change,
+            {indicator_columns}
+        FROM {price_table} p
+        LEFT JOIN {indicator_table} i
+            ON i.symbol_id = p.symbol_id
+            AND i.timeframe = p.timeframe
+            AND i.date = p.date
+        WHERE p.symbol_id = %(symbol_id)s
+          AND p.timeframe IN ('1d', '1wk')
+          AND p.date BETWEEN %(start_date)s AND %(end_date)s
+        ORDER BY p.timeframe, p.date
+    """
+
+    try:
+        df = pd.read_sql(
+            query,
+            get_engine(),
+            params={
+                "symbol_id": symbol_id,
+                "start_date": start_date,
+                "end_date": end_date,
+            },
+        )
+        if not df.empty:
+            df["date"] = pd.to_datetime(df["date"])
+        return df
+    except Exception as e:
+        log(
+            "❌ Error fetching daily and weekly price data for "
+            f"symbol_id {symbol_id}, asset_key {asset_key}: {e}"
+        )
+        raise
 # --------------------------------------------------------------------------

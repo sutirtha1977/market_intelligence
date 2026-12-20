@@ -22,6 +22,9 @@ def data_engine(
     info_table = f"{symbol_table}_info"
 
     engine = get_engine()
+    history_start = (
+        pd.to_datetime(start_date) - pd.Timedelta(days=60)
+    ).date()
 
     sql = f"""
     WITH weekly_history AS (
@@ -51,7 +54,7 @@ def data_engine(
             p.high AS signal_high,
             p.low AS signal_low,
 
-            COALESCE(p.adj_close, p.close)
+            COALESCE(NULLIF(p.adj_close, 0), p.close)
                 AS signal_close,
 
             p.volume AS signal_volume,
@@ -111,7 +114,7 @@ def data_engine(
         JOIN {indicator_table} i
             ON p.symbol_id = i.symbol_id
             AND p.date = i.date
-            AND i.timeframe = '1wk'
+            AND i.timeframe = p.timeframe
 
         JOIN {symbol_table} s
             ON s.symbol_id = p.symbol_id
@@ -120,11 +123,7 @@ def data_engine(
             ON si.symbol_id = s.symbol_id
 
         WHERE p.timeframe = '1wk'
-          AND p.date BETWEEN %(start)s AND %(end)s
-          AND i.obv >= i.obv_sma_21
-
-          -- AND i.rs > i.rs_ma
-          -- AND i.rs_ma_rising = TRUE
+          AND p.date BETWEEN %(history_start)s AND %(end)s
     ),
 
     weekly_with_lookbacks AS (
@@ -169,7 +168,7 @@ def data_engine(
 
     SELECT *
     FROM weekly_with_lookbacks
-
+    WHERE signal_date BETWEEN %(start)s AND %(end)s
     ORDER BY signal_date, symbol;
     """
 
@@ -177,6 +176,7 @@ def data_engine(
         sql,
         engine,
         params={
+            "history_start": history_start,
             "start": start_date,
             "end": end_date
         }

@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable
 
-import numpy as np
 import pandas as pd
 import streamlit as st
 from streamlit_option_menu import option_menu
@@ -14,6 +13,7 @@ from config.db_config import ASSET_CHOICE_MAP
 from core.styles import COLOR_MAP, DEFAULT_ACCENT, FONT_FAMILY, THEME
 from core.ui_helpers import action_button
 from core.widgets import get_horizontal_internal_tab_styles
+from services.equity.yahoo.yahoo_data_service import fetch_asset_data_around_date
 
 from services.scanners.weekly_buy.weekly_buy_entry_engine import weekly_buy_entry_engine
 from services.scanners.momentum_buy.momentum_buy_entry_engine import momentum_buy_entry_engine
@@ -466,13 +466,11 @@ SCANNERS = (
         title="Weekly",
         icon="calendar-week",
         side="Long",
-        description="Rising weekly trend with relative strength and improving momentum.",
+        description="Weekly trend pullback with a rising average and improving RSI momentum.",
         params=scanner_params(weekly_only=True),
         run=weekly_buy_entry_engine,
         tone=TONE_WEEKLY,
         conditions=(
-            "Relative Strength (RS) ≥ 0",
-            "OBV ≥ OBV SMA(21)",
             "Weekly Close > SMA(20)",
             "Weekly Low ≤ Lowest Low of Previous 4 Weeks",
             "SMA(20) is rising – Current SMA(20) > SMA(20) from 2 weeks ago",
@@ -480,9 +478,8 @@ SCANNERS = (
             "RSI(3) > RSI(9)",
             "RSI(9) > EMA(RSI(9), 3)",
             "EMA(RSI(9), 3) > WMA(RSI(9), 21)",
-            "Weekly RSI(3) > 50",
-            "Weekly Price Change < 10%",
-            "For India equities: Weekly Close ≥ 100",
+            "RSI(3) > 50",
+            "Market cap > ₹1,000 Cr",
         ),
     ),
 
@@ -572,6 +569,7 @@ st.session_state.setdefault("scanner_backtest_message", None)
 
 DATE_COLUMNS = ("signal_date", "Signal Date", "Date")
 SYMBOL_COLUMNS = ("symbol", "Symbol", "ticker", "Ticker", "Stock", "stock")
+SYMBOL_ID_COLUMNS = ("symbol_id", "ID", "Symbol ID")
 
 
 def _signals_frame(data: Any) -> pd.DataFrame | None:
@@ -595,46 +593,114 @@ def _signals_frame(data: Any) -> pd.DataFrame | None:
     return data
 
 
-def _demo_candles(seed: int) -> pd.DataFrame:
-    offsets = np.arange(-60, 61)
-    rng = np.random.default_rng(seed)
-    close = (
-        100
-        + 0.07 * (offsets + 60)
-        + 2.5 * np.sin(offsets / 10)
-        + rng.normal(0, 0.35, size=len(offsets))
+@st.cache_data(ttl="15m", show_spinner=False)
+def _load_signal_chart_data(
+    symbol_id: int,
+    asset_key: str,
+    signal_date: str,
+) -> pd.DataFrame:
+    return fetch_asset_data_around_date(
+        symbol_id=symbol_id,
+        asset_key=asset_key,
+        date=signal_date,
+        daysahead=60,
+        daysback=60,
     )
-    open_price = np.empty_like(close)
-    open_price[0] = close[0] + rng.normal(0, 0.4)
-    open_price[1:] = close[:-1] + rng.normal(0, 0.4, size=len(offsets) - 1)
-    wick = rng.uniform(0.2, 0.8, size=len(offsets))
-
-    return pd.DataFrame({
-        "offset": offsets.astype(str),
-        "open": open_price.round(2),
-        "close": close.round(2),
-        "low": (np.minimum(open_price, close) - wick).round(2),
-        "high": (np.maximum(open_price, close) + wick).round(2),
-    })
 
 
-def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
-    offsets = np.arange(-60, 61)
-    data = _demo_candles(seed)
-    signal_candle = data.loc[data["offset"] == "0"].iloc[0]
-    data["RSI"] = (
-        50
-        + 17 * np.sin(offsets / (7 + seed % 5) + seed / 10)
-        + 5 * np.cos(offsets / 3 + seed / 13)
-    ).clip(0, 100).round(1)
-    data["RS"] = (
-        0.22 * np.sin(offsets / (8 + seed % 4) + seed / 8)
-        + 0.08 * np.cos(offsets / 3.5)
-    ).round(3)
-    obv_rng = np.random.default_rng(seed + 100)
-    data["OBV"] = (
-        50_000 + np.cumsum(obv_rng.normal(0, 220, size=len(offsets)))
-    ).round(0)
+def _optional_float(value: Any) -> float | None:
+    number = pd.to_numeric(value, errors="coerce")
+    return float(number) if pd.notna(number) else None
+
+
+def _optional_int(value: Any) -> int | None:
+    number = pd.to_numeric(value, errors="coerce")
+    return int(number) if pd.notna(number) else None
+
+
+def _price_indicator_spec(
+    data: pd.DataFrame,
+    timeframe: str,
+    signal_date: pd.Timestamp,
+    signal_high: float | None,
+    signal_low: float | None,
+) -> dict[str, Any]:
+    required_columns = (
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "rsi_9",
+        "rs",
+        "rs_ma",
+        "obv",
+    )
+    missing_columns = set(required_columns).difference(data.columns)
+    if missing_columns:
+        raise ValueError(
+            f"Missing chart data columns: {sorted(missing_columns)}"
+        )
+
+    chart_data = data[list(required_columns)].copy()
+    chart_data["date"] = pd.to_datetime(
+        chart_data["date"],
+        errors="coerce",
+    ).dt.strftime("%Y-%m-%d")
+    for column in (
+        "open",
+        "high",
+        "low",
+        "close",
+        "rsi_9",
+        "rs",
+        "rs_ma",
+        "obv",
+    ):
+        chart_data[column] = pd.to_numeric(
+            chart_data[column],
+            errors="coerce",
+        )
+    chart_data = (
+        chart_data.dropna(subset=["date", "open", "high", "low", "close"])
+        .sort_values("date", kind="stable")
+        .reset_index(drop=True)
+    )
+    if chart_data.empty:
+        raise ValueError(f"No valid {timeframe.lower()} price rows to chart")
+
+    signal_date_label = pd.Timestamp(signal_date).strftime("%Y-%m-%d")
+    signal_markers = [
+        {
+            "name": "Signal date",
+            "xAxis": signal_date_label,
+            "label": {"show": False},
+        },
+    ]
+    if signal_high is not None:
+        signal_markers.append({
+            "name": "Signal high",
+            "yAxis": signal_high,
+            "lineStyle": {
+                "color": COLOR_MAP["bullish"],
+                "width": 1.5,
+            },
+        })
+    if signal_low is not None:
+        signal_markers.append({
+            "name": "Signal low",
+            "yAxis": signal_low,
+            "lineStyle": {
+                "color": COLOR_MAP["bearish"],
+                "width": 1.5,
+            },
+        })
+
+    signal_date_marker = {
+        "xAxis": signal_date_label,
+        "label": {"show": False},
+    }
+    x_axis_interval = max(len(chart_data) // 6, 1)
     rsi_color = (
         COLOR_MAP["blue-60"]
         if timeframe == "Weekly"
@@ -642,7 +708,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
     )
 
     return {
-        "dataset": {"source": data},
+        "dataset": {"source": chart_data},
         "animation": False,
         "tooltip": {
             "trigger": "axis",
@@ -658,29 +724,29 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
         "axisPointer": {"link": [{"xAxisIndex": "all"}]},
         "grid": [
             {
-                "left": 48,
-                "right": 12,
+                "left": 12,
+                "right": 48,
                 "top": "2%",
                 "height": "52%",
                 "containLabel": True,
             },
             {
-                "left": 48,
-                "right": 12,
+                "left": 12,
+                "right": 48,
                 "top": "58%",
                 "height": "11%",
                 "containLabel": True,
             },
             {
-                "left": 48,
-                "right": 12,
+                "left": 12,
+                "right": 48,
                 "top": "72%",
                 "height": "11%",
                 "containLabel": True,
             },
             {
-                "left": 48,
-                "right": 12,
+                "left": 12,
+                "right": 48,
                 "top": "86%",
                 "height": "11%",
                 "containLabel": True,
@@ -708,11 +774,11 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
             {
                 "type": "category",
                 "gridIndex": 3,
-                "name": "Candles from signal",
+                "name": "Date",
                 "nameLocation": "middle",
                 "nameGap": 26,
                 "axisLabel": {
-                    "interval": 29,
+                    "interval": x_axis_interval,
                     "color": COLOR_MAP["text-muted"],
                     "fontSize": 10,
                 },
@@ -725,6 +791,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
             {
                 "type": "value",
                 "gridIndex": 0,
+                "position": "right",
                 "name": "Price",
                 "scale": True,
                 "axisLabel": {
@@ -743,6 +810,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
             {
                 "type": "value",
                 "gridIndex": 1,
+                "position": "right",
                 "name": "RSI",
                 "min": 0,
                 "max": 100,
@@ -763,6 +831,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
             {
                 "type": "value",
                 "gridIndex": 2,
+                "position": "right",
                 "name": "RS",
                 "scale": True,
                 "axisLabel": {
@@ -781,6 +850,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
             {
                 "type": "value",
                 "gridIndex": 3,
+                "position": "right",
                 "name": "OBV",
                 "scale": True,
                 "axisLabel": {
@@ -803,7 +873,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
                 "xAxisIndex": 0,
                 "yAxisIndex": 0,
                 "encode": {
-                    "x": "offset",
+                    "x": "date",
                     "y": ["open", "close", "low", "high"],
                 },
                 "itemStyle": {
@@ -824,29 +894,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
                         "type": "dashed",
                         "color": COLOR_MAP["text-muted"],
                     },
-                    "data": [
-                        {
-                            "name": "Signal",
-                            "xAxis": "0",
-                            "label": {"show": False},
-                        },
-                        {
-                            "name": "Signal High",
-                            "yAxis": float(signal_candle["high"]),
-                            "lineStyle": {
-                                "color": COLOR_MAP["bullish"],
-                                "width": 1.5,
-                            },
-                        },
-                        {
-                            "name": "Signal Low",
-                            "yAxis": float(signal_candle["low"]),
-                            "lineStyle": {
-                                "color": COLOR_MAP["bearish"],
-                                "width": 1.5,
-                            },
-                        },
-                    ],
+                    "data": signal_markers,
                 },
             },
             {
@@ -854,7 +902,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
                 "name": "RSI",
                 "xAxisIndex": 1,
                 "yAxisIndex": 1,
-                "encode": {"x": "offset", "y": "RSI"},
+                "encode": {"x": "date", "y": "rsi_9"},
                 "showSymbol": False,
                 "smooth": True,
                 "lineStyle": {"color": rsi_color, "width": 1.8},
@@ -869,7 +917,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
                     "data": [
                         {"yAxis": 30, "label": {"show": False}},
                         {"yAxis": 70, "label": {"show": False}},
-                        {"xAxis": "0", "label": {"show": False}},
+                        signal_date_marker,
                     ],
                 },
             },
@@ -878,11 +926,11 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
                 "name": "RS",
                 "xAxisIndex": 2,
                 "yAxisIndex": 2,
-                "encode": {"x": "offset", "y": "RS"},
+                "encode": {"x": "date", "y": "rs"},
                 "showSymbol": False,
                 "smooth": True,
                 "lineStyle": {
-                    "color": COLOR_MAP["teal-50"],
+                    "color": COLOR_MAP["bullish"],
                     "width": 1.8,
                 },
                 "markLine": {
@@ -894,9 +942,30 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
                         "color": COLOR_MAP["text-muted"],
                     },
                     "data": [
-                        {"yAxis": 0, "label": {"show": False}},
-                        {"xAxis": "0", "label": {"show": False}},
+                        {
+                            "yAxis": 0,
+                            "label": {"show": False},
+                            "lineStyle": {
+                                "color": COLOR_MAP["black"],
+                                "type": "solid",
+                                "width": 1.5,
+                            },
+                        },
+                        signal_date_marker,
                     ],
+                },
+            },
+            {
+                "type": "line",
+                "name": "RS MA",
+                "xAxisIndex": 2,
+                "yAxisIndex": 2,
+                "encode": {"x": "date", "y": "rs_ma"},
+                "showSymbol": False,
+                "smooth": True,
+                "lineStyle": {
+                    "color": COLOR_MAP["bearish"],
+                    "width": 1.8,
                 },
             },
             {
@@ -904,7 +973,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
                 "name": "OBV",
                 "xAxisIndex": 3,
                 "yAxisIndex": 3,
-                "encode": {"x": "offset", "y": "OBV"},
+                "encode": {"x": "date", "y": "obv"},
                 "showSymbol": False,
                 "smooth": True,
                 "lineStyle": {
@@ -919,7 +988,7 @@ def _demo_price_indicator_spec(seed: int, timeframe: str) -> dict[str, Any]:
                         "type": "dashed",
                         "color": COLOR_MAP["text-muted"],
                     },
-                    "data": [{"xAxis": "0", "label": {"show": False}}],
+                    "data": [signal_date_marker],
                 },
             },
         ],
@@ -1112,7 +1181,12 @@ def render_results(scanner: Scanner) -> None:
 
         # ---- Table ----
         column_config = {
-            "ID": None,
+            "ID": st.column_config.NumberColumn(
+                "Symbol ID",
+                format="localized",
+                width="small",
+                pinned=True,
+            ),
             "signal_high": st.column_config.NumberColumn(
                 "Signal high",
                 format="localized",
@@ -1191,16 +1265,41 @@ def render_results(scanner: Scanner) -> None:
         )
 
         selected_context = None
-        if selected_signal is not None and symbol_col:
-            selected_symbol = str(selected_signal[symbol_col])
-            signal_date = (
-                selected_signal[date_col]
-                if date_col
-                else None
+        selected_symbol_id = None
+        selected_signal_date = None
+        selected_signal_high = None
+        selected_signal_low = None
+
+        if selected_signal is not None:
+            symbol_id_col = next(
+                (col for col in SYMBOL_ID_COLUMNS if col in table.columns),
+                None,
+            )
+            if symbol_id_col:
+                selected_symbol_id = _optional_int(
+                    selected_signal[symbol_id_col]
+                )
+
+            if date_col and pd.notna(selected_signal[date_col]):
+                selected_signal_date = pd.Timestamp(
+                    selected_signal[date_col]
+                )
+
+            selected_signal_high = _optional_float(
+                selected_signal.get("signal_high")
+            )
+            selected_signal_low = _optional_float(
+                selected_signal.get("signal_low")
+            )
+
+            selected_symbol = (
+                str(selected_signal[symbol_col])
+                if symbol_col
+                else f"Symbol ID {selected_symbol_id}"
             )
             signal_date_text = (
-                signal_date.strftime("%d-%b-%Y")
-                if signal_date is not None and pd.notna(signal_date)
+                selected_signal_date.strftime("%d-%b-%Y")
+                if selected_signal_date is not None
                 else "Signal date unavailable"
             )
             selected_context = (
@@ -1215,26 +1314,86 @@ def render_results(scanner: Scanner) -> None:
             else:
                 st.caption("Select a signal row to link the charts to it.")
 
+            chart_data = None
+            chart_error = None
+            asset_key = st.session_state.get(
+                f"{scanner.key}_results_asset_key"
+            )
+            if selected_signal is not None:
+                if selected_symbol_id is None:
+                    chart_error = "The selected signal has no valid symbol ID."
+                elif selected_signal_date is None:
+                    chart_error = "The selected signal has no valid signal date."
+                elif not asset_key:
+                    chart_error = (
+                        "The asset type for this scan is unavailable. "
+                        "Run the scan again to load its chart data."
+                    )
+                else:
+                    try:
+                        with st.spinner("Loading price history..."):
+                            chart_data = _load_signal_chart_data(
+                                selected_symbol_id,
+                                asset_key,
+                                selected_signal_date.date().isoformat(),
+                            )
+                    except Exception as e:
+                        chart_error = str(e)
+
+            if chart_error:
+                st.error(f"Could not load chart data: {chart_error}")
+
             weekly_pane, daily_pane = st.columns(2, gap="small")
 
-            for pane, timeframe, seed in (
-                (weekly_pane, "Weekly", 17),
-                (daily_pane, "Daily", 31),
+            for pane, timeframe, timeframe_key in (
+                (weekly_pane, "Weekly", "1wk"),
+                (daily_pane, "Daily", "1d"),
             ):
                 with pane:
                     with st.container(border=True):
                         st.markdown(f"##### {timeframe}")
+                        if selected_signal is None:
+                            st.caption("Select a signal to load price history.")
+                            continue
+
+                        if chart_data is None:
+                            st.caption("Chart data is unavailable.")
+                            continue
+
+                        if selected_signal_date is None:
+                            st.caption("Signal date is unavailable.")
+                            continue
+
+                        timeframe_data = chart_data.loc[
+                            chart_data["timeframe"] == timeframe_key
+                        ]
+                        if timeframe_data.empty:
+                            st.info(
+                                f"No {timeframe.lower()} price history found "
+                                "for this signal."
+                            )
+                            continue
+
+                        chart_key = (
+                            f"{scanner.key}_{selected_year}_"
+                            f"{selected_symbol_id}_"
+                            f"{selected_signal_date:%Y%m%d}_"
+                            f"{timeframe.lower()}"
+                        )
                         st.echarts_chart(
-                            _demo_price_indicator_spec(seed, timeframe),
+                            _price_indicator_spec(
+                                timeframe_data,
+                                timeframe,
+                                selected_signal_date,
+                                selected_signal_high,
+                                selected_signal_low,
+                            ),
                             width="stretch",
                             height=620,
-                            key=(
-                                f"{scanner.key}_{selected_year}_"
-                                f"{timeframe.lower()}_demo"
-                            ),
+                            key=chart_key,
                             alt=(
-                                f"Synthetic {timeframe.lower()} price, RSI, "
-                                "RS, and OBV around a signal"
+                                f"{timeframe} price, RSI, relative strength, "
+                                f"and OBV for {selected_context}"
                             ),
                         )
 
@@ -1298,8 +1457,10 @@ def render_scanner(scanner: Scanner) -> None:
 
         def task():
 
-            st.session_state[scanner.results_key] = scanner.run(
-                **values
+            results = scanner.run(**values)
+            st.session_state[scanner.results_key] = results
+            st.session_state[f"{scanner.key}_results_asset_key"] = (
+                values["asset_type"]
             )
 
             st.session_state[scanner.ran_at_key] = (
