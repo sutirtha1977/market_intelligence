@@ -603,8 +603,8 @@ def _load_signal_chart_data(
         symbol_id=symbol_id,
         asset_key=asset_key,
         date=signal_date,
-        daysahead=60,
-        daysback=60,
+        daysahead=180,
+        daysback=90,
     )
 
 
