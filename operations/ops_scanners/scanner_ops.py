@@ -634,7 +634,12 @@ def _price_indicator_spec(
         "high",
         "low",
         "close",
+        "bb_upper",
+        "bb_middle",
+        "bb_lower",
         "rsi_9",
+        "ema_rsi_9_3",
+        "wma_rsi_9_21",
         "rs",
         "rs_ma",
         "obv",
@@ -655,7 +660,12 @@ def _price_indicator_spec(
         "high",
         "low",
         "close",
+        "bb_upper",
+        "bb_middle",
+        "bb_lower",
         "rsi_9",
+        "ema_rsi_9_3",
+        "wma_rsi_9_21",
         "rs",
         "rs_ma",
         "obv",
@@ -704,11 +714,6 @@ def _price_indicator_spec(
         "label": {"show": False},
     }
     x_axis_interval = max(len(chart_data) // 6, 1)
-    rsi_color = (
-        COLOR_MAP["blue-60"]
-        if timeframe == "Weekly"
-        else COLOR_MAP["violet-70"]
-    )
 
     return {
         "dataset": {"source": chart_data},
@@ -902,13 +907,54 @@ def _price_indicator_spec(
             },
             {
                 "type": "line",
-                "name": "RSI",
+                "name": "BB Upper",
+                "xAxisIndex": 0,
+                "yAxisIndex": 0,
+                "encode": {"x": "date", "y": "bb_upper"},
+                "showSymbol": False,
+                "lineStyle": {
+                    "color": COLOR_MAP["blue-60"],
+                    "type": "dashed",
+                    "width": 1,
+                },
+            },
+            {
+                "type": "line",
+                "name": "BB Middle",
+                "xAxisIndex": 0,
+                "yAxisIndex": 0,
+                "encode": {"x": "date", "y": "bb_middle"},
+                "showSymbol": False,
+                "lineStyle": {
+                    "color": COLOR_MAP["blue-60"],
+                    "width": 1.2,
+                },
+            },
+            {
+                "type": "line",
+                "name": "BB Lower",
+                "xAxisIndex": 0,
+                "yAxisIndex": 0,
+                "encode": {"x": "date", "y": "bb_lower"},
+                "showSymbol": False,
+                "lineStyle": {
+                    "color": COLOR_MAP["blue-60"],
+                    "type": "dashed",
+                    "width": 1,
+                },
+            },
+            {
+                "type": "line",
+                "name": "RSI(9)",
                 "xAxisIndex": 1,
                 "yAxisIndex": 1,
                 "encode": {"x": "date", "y": "rsi_9"},
                 "showSymbol": False,
                 "smooth": True,
-                "lineStyle": {"color": rsi_color, "width": 1.8},
+                "lineStyle": {
+                    "color": COLOR_MAP["black"],
+                    "width": 1.8,
+                },
                 "markLine": {
                     "silent": True,
                     "symbol": "none",
@@ -922,6 +968,32 @@ def _price_indicator_spec(
                         {"yAxis": 70, "label": {"show": False}},
                         signal_date_marker,
                     ],
+                },
+            },
+            {
+                "type": "line",
+                "name": "EMA(RSI(9), 3)",
+                "xAxisIndex": 1,
+                "yAxisIndex": 1,
+                "encode": {"x": "date", "y": "ema_rsi_9_3"},
+                "showSymbol": False,
+                "smooth": True,
+                "lineStyle": {
+                    "color": COLOR_MAP["bullish"],
+                    "width": 1.8,
+                },
+            },
+            {
+                "type": "line",
+                "name": "WMA(RSI(9), 21)",
+                "xAxisIndex": 1,
+                "yAxisIndex": 1,
+                "encode": {"x": "date", "y": "wma_rsi_9_21"},
+                "showSymbol": False,
+                "smooth": True,
+                "lineStyle": {
+                    "color": COLOR_MAP["bearish"],
+                    "width": 1.8,
                 },
             },
             {
@@ -1395,8 +1467,8 @@ def render_results(scanner: Scanner) -> None:
                             height=620,
                             key=chart_key,
                             alt=(
-                                f"{timeframe} price, RSI, relative strength, "
-                                f"and OBV for {selected_context}"
+                                f"{timeframe} price with Bollinger Bands, RSI, "
+                                f"relative strength, and OBV for {selected_context}"
                             ),
                         )
 
