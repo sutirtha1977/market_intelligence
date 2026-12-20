@@ -471,6 +471,7 @@ SCANNERS = (
         run=weekly_buy_entry_engine,
         tone=TONE_WEEKLY,
         conditions=(
+            "Relative Strength (RS) > 0",
             "Weekly Close > SMA(20)",
             "Weekly Low ≤ Lowest Low of Previous 4 Weeks",
             "SMA(20) is rising – Current SMA(20) > SMA(20) from 2 weeks ago",
@@ -479,7 +480,9 @@ SCANNERS = (
             "RSI(9) > EMA(RSI(9), 3)",
             "EMA(RSI(9), 3) > WMA(RSI(9), 21)",
             "RSI(3) > 50",
-            "Market cap > ₹1,000 Cr",
+            "Weekly Price Change < 10%",
+            "India equities only: Weekly Close ≥ ₹100",
+            "India equities only: Market cap > ₹500 Cr",
         ),
     ),
 
