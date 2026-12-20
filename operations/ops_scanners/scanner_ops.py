@@ -463,7 +463,7 @@ SCANNERS = (
 
     Scanner(
         key="weekly",
-        title="Weekly",
+        title="Weekly Long",
         icon="calendar-week",
         side="Long",
         description="Weekly trend pullback with a rising average and improving RSI momentum.",
