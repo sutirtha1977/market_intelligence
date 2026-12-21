@@ -162,7 +162,7 @@ def get_app_css():
 
     .sidebar-title {{
         color: var(--mi-text, {THEME["text"]});
-        font-size: 1rem;
+        font-size: 1.5rem;
         font-weight: 800;
         letter-spacing: 0.03em;
         line-height: 1.2;
@@ -171,7 +171,7 @@ def get_app_css():
     .sidebar-tagline {{
         margin-top: 0.1rem;
         color: var(--mi-sidebar-muted, {THEME["side_muted"]});
-        font-size: 0.66rem;
+        font-size: 1rem;
         letter-spacing: 0.02em;
     }}
 
