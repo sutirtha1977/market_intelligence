@@ -11,6 +11,7 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from config.logger import log, clear_log
+from core.styles import resolve_css_style_tokens
 from core.ui_helpers import action_button
 
 ProgressCallback = Callable[[str, int, int], None]
@@ -29,19 +30,23 @@ ROW_COLUMNS = [0.5, 4, 2.4, 1.6]
 #  * KPI cards on top, rows as cards with a status-coloured left edge
 #  * status chips, step badges, pill tabs, gradient progress bar
 #  * every button inside the tabs fills its column (one width for all)
-STYLE = """
+STYLE = resolve_css_style_tokens("""
 <style>
 :root {
-    --brand: var(--accent, var(--mi-accent, #3454D1));
-    --brand-2: var(--accent-end, var(--mi-accent, #3454D1));
-    --brand-soft: var(--accent-soft, var(--mi-accent-soft, #E8ECFB));
-    --ink: var(--mi-text, #111827);
-    --muted: var(--mi-text-secondary, #4B5563);
-    --line: var(--mi-border, #E4E7EC);
-    --ok: var(--mi-up, #087F5B);
-    --ok-soft: var(--mi-up-bg, #E6F4EF);
-    --bad: var(--mi-down, #C92A2A);
-    --bad-soft: var(--mi-down-bg, #FBEAEA);
+    --brand: var(--accent, var(--mi-accent, ${primary}));
+    --brand-2: var(--accent-end, var(--mi-accent, ${primary}));
+    --brand-soft: var(--accent-soft, var(--mi-accent-soft, ${primary_light}));
+    --ink: var(--mi-text, ${text});
+    --muted: var(--mi-text-secondary, ${text_secondary});
+    --line: var(--mi-border, ${border});
+    --ok: var(--mi-up, ${up});
+    --ok-soft: var(--mi-up-bg, ${up_bg});
+    --bad: var(--mi-down, ${down});
+    --bad-soft: var(--mi-down-bg, ${down_bg});
+}
+
+[data-testid="stAppViewContainer"] {
+    font-family: ${font_family};
 }
 
 /* ---------- KPI cards ---------- */
@@ -54,33 +59,33 @@ STYLE = """
 .kpi {
     padding: 14px 16px;
     border-radius: 14px;
-    background: var(--mi-surface, #FFFFFF);
+    background: var(--mi-surface, ${gray_0});
     border: 1px solid var(--line);
     border-top: 4px solid var(--k, var(--brand));
-    box-shadow: 0 4px 14px rgba(15, 23, 42, .06);
+    box-shadow: ${shadow_card};
 }
-.kpi-blue   { --k: #2563EB; }
-.kpi-green  { --k: #059669; }
-.kpi-red    { --k: #DC2626; }
-.kpi-violet { --k: #7C3AED; }
+.kpi-blue   { --k: ${blue_60}; }
+.kpi-green  { --k: ${emerald_600}; }
+.kpi-red    { --k: ${red_70}; }
+.kpi-violet { --k: ${violet_70}; }
 .kpi-label {
-    font-size: .82rem; font-weight: 600;
+    font-size: ${font_xsmall}; font-weight: ${weight_semibold};
     letter-spacing: .6px; text-transform: uppercase;
     color: var(--muted);
 }
 .kpi-value {
     margin-top: 4px;
-    font-size: 1.8rem; font-weight: 800;
+    font-size: ${font_display}; font-weight: ${weight_extrabold};
     color: var(--k, var(--ink));
     line-height: 1.15;
 }
 .kpi-bar {
     margin-top: 10px; height: 6px;
-    background: var(--mi-border, #E2E8F0); border-radius: 999px; overflow: hidden;
+    background: var(--mi-border, ${gray_20}); border-radius: 999px; overflow: hidden;
 }
 .kpi-bar > span {
     display: block; height: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, #2563EB, #7C3AED);
+    background: linear-gradient(90deg, ${blue_60}, ${violet_70});
 }
 
 /* ---------- operation rows ---------- */
@@ -88,16 +93,16 @@ STYLE = """
 [class*="st-key-row_"] {
     padding: .7rem 1rem;
     margin-bottom: .5rem;
-    background: var(--mi-surface, #FFFFFF);
+    background: var(--mi-surface, ${gray_0});
     border: 1px solid var(--line);
-    border-left: 4px solid var(--mi-border, #CBD5E1);
+    border-left: 4px solid var(--mi-border, ${gray_30});
     border-radius: 14px;
-    box-shadow: 0 3px 10px rgba(15, 23, 42, .05);
+    box-shadow: ${shadow_row};
     transition: box-shadow .2s ease;
 }
 
 [class*="st-key-row_"]:hover {
-    box-shadow: 0 8px 20px rgba(15, 23, 42, .10);
+    box-shadow: ${shadow_card_hover};
 }
 
 /* Status colours */
@@ -107,34 +112,34 @@ STYLE = """
 
 .st-key-row_failed {
     border-left-color: var(--bad);
-    background: var(--mi-down-bg, #FFFBFB);
+    background: var(--mi-down-bg, ${negative_surface});
 }
 
-.row-title { font-size: 1.05rem; font-weight: 700; color: var(--ink); line-height: 1.25; }
-.row-desc  { font-size: .9rem; color: var(--muted); margin-top: 2px; }
+.row-title { font-size: ${font_heading_small}; font-weight: ${weight_bold}; color: var(--ink); line-height: 1.25; }
+.row-desc  { font-size: ${font_compact}; color: var(--muted); margin-top: 2px; }
 
 /* step badge */
 .badge {
     width: 36px; height: 36px;
     display: flex; align-items: center; justify-content: center;
     border-radius: 50%;
-    font-size: .95rem; font-weight: 800;
+    font-size: ${font_body_small}; font-weight: ${weight_extrabold};
 }
-.badge-idle   { background: var(--mi-surface-alt, #F1F5F9); color: var(--muted); border: 1px solid var(--line); }
-.badge-done   { background: linear-gradient(135deg, #059669, #34D399); color: #FFFFFF;
-                box-shadow: 0 4px 10px rgba(5, 150, 105, .35); }
-.badge-failed { background: linear-gradient(135deg, #DC2626, #F87171); color: #FFFFFF;
-                box-shadow: 0 4px 10px rgba(220, 38, 38, .35); }
+.badge-idle   { background: var(--mi-surface-alt, ${gray_10}); color: var(--muted); border: 1px solid var(--line); }
+.badge-done   { background: linear-gradient(135deg, ${emerald_600}, ${green_highlight}); color: ${white};
+                box-shadow: ${shadow_badge_success}; }
+.badge-failed { background: linear-gradient(135deg, ${red_70}, ${red_highlight}); color: ${white};
+                box-shadow: ${shadow_badge_error}; }
 
 /* status chip */
 .chip {
     display: inline-block;
     padding: 4px 12px; border-radius: 999px;
-    font-size: .82rem; font-weight: 600; white-space: nowrap;
+    font-size: ${font_xsmall}; font-weight: ${weight_semibold}; white-space: nowrap;
 }
-.chip-idle   { background: var(--mi-surface-alt, #F1F5F9); color: var(--muted); }
-.chip-done   { background: var(--ok-soft); color: #047857; }
-.chip-failed { background: var(--bad-soft); color: #B91C1C; }
+.chip-idle   { background: var(--mi-surface-alt, ${gray_10}); color: var(--muted); }
+.chip-done   { background: var(--ok-soft); color: ${success_dark}; }
+.chip-failed { background: var(--bad-soft); color: ${error_dark}; }
 
 /* ---------- tabs ---------- */
 [data-testid="stTabs"] [data-baseweb="tab-list"] {
@@ -146,7 +151,7 @@ STYLE = """
     border-radius: 10px 10px 0 0;
     color: var(--muted);
 }
-[data-testid="stTabs"] button[role="tab"] p { font-weight: 600; font-size: 1rem; }
+[data-testid="stTabs"] button[role="tab"] p { font-weight: ${weight_semibold}; font-size: ${font_base}; }
 [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
     background: var(--brand-soft);
     color: var(--brand);
@@ -166,13 +171,13 @@ STYLE = """
     min-height: 2.8rem;
     white-space: nowrap;
     border-radius: 10px;
-    background: var(--mi-surface, #FFFFFF);
-    border: 1px solid var(--mi-border, #C7D2FE);
+    background: var(--mi-surface, ${gray_0});
+    border: 1px solid var(--mi-border, ${blue_20});
     color: var(--brand);
-    font-weight: 600;
+    font-weight: ${weight_semibold};
     transition: all .15s ease;
 }
-[data-testid="stTabs"] .stButton > button p { color: inherit; font-size: .95rem; font-weight: 600; }
+[data-testid="stTabs"] .stButton > button p { color: inherit; font-size: ${font_body_small}; font-weight: ${weight_semibold}; }
 [data-testid="stTabs"] .stButton > button:hover {
     background: var(--brand-soft);
     border-color: var(--brand);
@@ -180,8 +185,8 @@ STYLE = """
 [data-testid="stTabs"] .st-key-run_all .stButton > button {
     background: linear-gradient(135deg, var(--brand), var(--brand-2));
     border: none;
-    color: #FFFFFF;
-    box-shadow: 0 6px 16px rgba(79, 70, 229, .35);
+    color: ${white};
+    box-shadow: ${shadow_button};
 }
 [data-testid="stTabs"] .st-key-run_all .stButton > button:hover {
     filter: brightness(1.08);
@@ -194,12 +199,12 @@ STYLE = """
     background: linear-gradient(90deg, var(--brand), var(--brand-2)) !important;
     border-radius: 999px;
 }
-[data-testid="stAlert"] { border-radius: 12px; font-size: 1rem; }
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size: .9rem; }
-[data-testid="stProgress"] p { font-size: .9rem; }
+[data-testid="stAlert"] { border-radius: 12px; font-size: ${font_base}; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size: ${font_compact}; }
+[data-testid="stProgress"] p { font-size: ${font_compact}; }
 [data-testid="stExpander"] { border-radius: 10px; }
 </style>
-"""
+""")
 
 
 # ---------------------------------------------------------------------------

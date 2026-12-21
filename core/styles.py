@@ -1,20 +1,56 @@
 # core/styles.py
+from string import Template
 from typing import NamedTuple
+
+from core.tokens import FONT, LIGHT as T
 
 # ==========================================================
 # GLOBAL TYPOGRAPHY
 # ==========================================================
 
-FONT_FAMILY = (
-    "-apple-system, BlinkMacSystemFont, "
-    "'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-)
+FONT_FAMILY = FONT
 
 FONT_SIZE = "14px"
 
-CARD_SHADOW = "0 6px 18px rgba(15, 23, 42, 0.08)"
+CARD_SHADOW = "0 1px 3px rgba(16, 24, 40, 0.06)"
 
-CARD_SHADOW_HOVER = "0 10px 28px rgba(37, 99, 235, 0.14)"
+CARD_SHADOW_HOVER = "0 4px 12px rgba(16, 24, 40, 0.10)"
+
+FONT_SIZES = {
+    "xsmall": ".82rem",
+    "small": ".85rem",
+    "compact": ".9rem",
+    "compact_emphasis": ".92rem",
+    "body_small": ".95rem",
+    "base": "1rem",
+    "heading_small": "1.05rem",
+    "heading": "1.15rem",
+    "title": "1.2rem",
+    "icon": "1.25rem",
+    "display": "1.8rem",
+}
+
+FONT_WEIGHTS = {
+    "medium": "500",
+    "semibold": "600",
+    "bold": "700",
+    "extrabold": "800",
+}
+
+SHADOWS = {
+    "row": "0 3px 10px rgba(15, 23, 42, .05)",
+    "card": "0 4px 14px rgba(15, 23, 42, .06)",
+    "card_hover": "0 8px 20px rgba(15, 23, 42, .10)",
+    "badge_success": "0 4px 10px rgba(5, 150, 105, .35)",
+    "badge_error": "0 4px 10px rgba(220, 38, 38, .35)",
+    "button": "0 6px 16px rgba(79, 70, 229, .35)",
+    "large_card": "0 6px 20px rgba(15, 23, 42, .07)",
+    "large_card_hover": "0 10px 26px rgba(15, 23, 42, .11)",
+    "accent": "0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent)",
+    "accent_focus": "0 0 0 3px color-mix(in srgb, var(--accent, #2563EB) 22%, transparent)",
+    "accent_hover": "0 10px 20px color-mix(in srgb, var(--accent, #2563EB) 40%, transparent)",
+    "accent_tab": "0 6px 14px color-mix(in srgb, {accent} 28%, transparent)",
+}
 
 
 # ==========================================================
@@ -76,6 +112,8 @@ COLOR_MAP = {
 
     "emerald-500": "#10B981",
     "emerald-600": "#059669",
+    "green-highlight": "#34D399",
+    "success-dark": "#047857",
 
     # ======================================================
     # RED SCALE
@@ -86,6 +124,9 @@ COLOR_MAP = {
     "red-70": "#DC2626",
     "red-50": "#EF4444",
     "red-30": "#FECACA",
+    "red-highlight": "#F87171",
+    "error-dark": "#B91C1C",
+    "red-80": "#B91C1C",
 
     "rose-500": "#F43F5E",
     "rose-600": "#E11D48",
@@ -107,6 +148,7 @@ COLOR_MAP = {
     "yellow-70": "#D97706",
     "yellow-50": "#FACC15",
     "yellow-30": "#FEF3C7",
+    "cyan-70": "#0891B2",
 
     # ======================================================
     # NEUTRAL SCALE
@@ -121,13 +163,15 @@ COLOR_MAP = {
     "gray-10": "#F1F5F9",
     "gray-5": "#F8FAFC",
     "gray-0": "#FFFFFF",
+    "gray-15": "#E5E7EB",
+    "blue-20": "#C7D2FE",
 
     # ======================================================
     # SEMANTIC COLORS
     # ======================================================
 
-    "primary": "#2563EB",
-    "primary-light": "#DBEAFE",
+    "primary": T["accent"],
+    "primary-light": T["accent_soft"],
 
     "success": "#16A34A",
     "success-light": "#DCFCE7",
@@ -145,11 +189,12 @@ COLOR_MAP = {
     # FINANCIAL MARKET COLORS
     # ======================================================
 
-    "bullish": "#16A34A",
-    "bullish-bg": "#DCFCE7",
+    "bullish": T["up"],
+    "bullish-bg": T["up_bg"],
 
-    "bearish": "#DC2626",
-    "bearish-bg": "#FEE2E2",
+    "bearish": T["down"],
+    "bearish-bg": T["down_bg"],
+    "negative-surface": "#FFFBFB",
 
     "neutral": "#64748B",
     "neutral-bg": "#F1F5F9",
@@ -165,10 +210,10 @@ COLOR_MAP = {
     # BACKGROUNDS
     # ======================================================
 
-    "app-bg": "#F1F5F9",
+    "app-bg": T["bg"],
     "bg-light": "#FFFFFF",
-    "bg-surface": "#F8FAFC",
-    "bg-card": "#FFFFFF",
+    "bg-surface": T["surface_alt"],
+    "bg-card": T["surface"],
     "card-bg": "#FFFFFF",
 
     # ======================================================
@@ -183,9 +228,10 @@ COLOR_MAP = {
     # TEXT
     # ======================================================
 
-    "text-primary": "#0F172A",
-    "text-secondary": "#475569",
-    "text-muted": "#94A3B8",
+    "text-primary": T["text"],
+    "text-secondary": T["text_2"],
+    "text-muted": T["muted"],
+    "text-strong": "#334155",
     "text-inverse": "#FFFFFF",
 
     "text-sidebar": "#CBD5E1",
@@ -195,10 +241,10 @@ COLOR_MAP = {
     # BORDERS
     # ======================================================
 
-    "card-border": "#E2E8F0",
+    "card-border": T["border"],
 
     "border-muted": "#CBD5E1",
-    "border-light": "#E2E8F0",
+    "border-light": T["border"],
     "border-subtle": "#CBD5E1",
     "border-dark": "#334155",
 
@@ -272,7 +318,7 @@ class Accent(NamedTuple):
 THEME = {
     "background": COLOR_MAP["app-bg"],
     "surface": COLOR_MAP["gray-0"],
-    "primary": COLOR_MAP["blue-60"],
+    "primary": COLOR_MAP["primary"],
     "text": COLOR_MAP["text-primary"],
     "text_secondary": COLOR_MAP["text-secondary"],
     "text_muted": COLOR_MAP["text-muted"],
@@ -286,27 +332,45 @@ THEME = {
     "side_top": COLOR_MAP["white"],
     "side_mid": COLOR_MAP["gray-5"],
     "side_bottom": "#F1F5FF",
-    "side_text": COLOR_MAP["text-secondary"],
-    "side_muted": COLOR_MAP["text-muted"],
+    "side_text": COLOR_MAP["gray-70"],
+    "side_muted": COLOR_MAP["gray-50"],
 }
 
 # Keep section accents together so both app entrypoints and reusable widgets
 # stay visually consistent.
+_DEFAULT_ACCENT = Accent(T["accent"], T["accent_dark"], T["accent_soft"], T["accent"])
+_SECTION_NAMES = (
+    "home",
+    "global_overview",
+    "usa_equity",
+    "india_equity",
+    "nse_index_overview",
+    "derivative_dashboard",
+    "signal_operations",
+    "scanner_operations",
+    "backtesting_operations",
+    "playground",
+    "admin_operations",
+)
 SECTION_ACCENTS: dict[str, Accent] = {
-    "home": Accent("#4F46E5", "#312E81", "#E0E7FF", "#818CF8"),
-    "global_overview": Accent("#0891B2", "#164E63", "#CFFAFE", "#22D3EE"),
-    "usa_equity": Accent("#E11D48", "#9F1239", "#FFE4E6", "#FB7185"),
-    "india_equity": Accent(COLOR_MAP["blue-60"], COLOR_MAP["blue-80"], "#DBEAFE", "#38BDF8"),
-    "nse_index_overview": Accent(COLOR_MAP["teal-50"], COLOR_MAP["teal-90"], "#CCFBF1", "#22D3EE"),
-    "derivative_dashboard": Accent(COLOR_MAP["orange-70"], COLOR_MAP["orange-90"], "#FFEDD5", "#FB923C"),
-    "signal_operations": Accent("#DB2777", "#831843", "#FCE7F3", "#F97316"),
-    "scanner_operations": Accent(COLOR_MAP["green-70"], COLOR_MAP["green-90"], "#DCFCE7", "#10B981"),
-    "backtesting_operations": Accent(COLOR_MAP["yellow-70"], COLOR_MAP["yellow-90"], "#FEF3C7", "#FACC15"),
-    "playground": Accent(COLOR_MAP["violet-70"], COLOR_MAP["violet-90"], "#EDE9FE", "#6366F1"),
-    "admin_operations": Accent(COLOR_MAP["gray-70"], COLOR_MAP["gray-90"], "#E2E8F0", "#94A3B8"),
+    name: _DEFAULT_ACCENT for name in _SECTION_NAMES
+}
+DEFAULT_ACCENT = _DEFAULT_ACCENT
+
+CSS_STYLE_TOKENS = {
+    **{key.replace("-", "_"): value for key, value in COLOR_MAP.items()},
+    **THEME,
+    **{f"font_{key}": value for key, value in FONT_SIZES.items()},
+    **{f"weight_{key}": value for key, value in FONT_WEIGHTS.items()},
+    **{f"shadow_{key}": value for key, value in SHADOWS.items()},
+    "font_family": FONT_FAMILY,
+    "font_size": FONT_SIZE,
 }
 
-DEFAULT_ACCENT = SECTION_ACCENTS["india_equity"]
+
+def resolve_css_style_tokens(css_template: str) -> str:
+    """Resolve shared style placeholders in a CSS template."""
+    return Template(css_template).substitute(CSS_STYLE_TOKENS)
 
 
 def get_color(key: str, fallback: str) -> str:
@@ -336,30 +400,6 @@ def get_accent_css(menu: str) -> str:
     </style>
     """
 
-# ---- Redesign tokens (step 1) ----
-from core.tokens import FONT, LIGHT as T
-
-FONT_FAMILY = FONT
-CARD_SHADOW = "0 1px 3px rgba(16, 24, 40, 0.06)"
-CARD_SHADOW_HOVER = "0 4px 12px rgba(16, 24, 40, 0.10)"
-
-COLOR_MAP.update({
-    "app-bg": T["bg"], "bg-card": T["surface"], "bg-surface": T["surface_alt"],
-    "text-primary": T["text"], "text-secondary": T["text_2"], "text-muted": T["muted"],
-    "card-border": T["border"], "border-light": T["border"],
-    "primary": T["accent"], "primary-light": T["accent_soft"],
-    "bullish": T["up"], "bullish-bg": T["up_bg"],
-    "bearish": T["down"], "bearish-bg": T["down_bg"],
-})
-THEME.update({
-    "background": T["bg"], "primary": T["accent"], "text": T["text"],
-    "text_secondary": T["text_2"], "text_muted": T["muted"], "border": T["border"],
-    "card_shadow": CARD_SHADOW, "card_shadow_hover": CARD_SHADOW_HOVER,
-    "up": T["up"], "up_bg": T["up_bg"], "down": T["down"], "down_bg": T["down_bg"],
-})
-_ACCENT = Accent(T["accent"], T["accent_dark"], T["accent_soft"], T["accent"])
-SECTION_ACCENTS.update({name: _ACCENT for name in SECTION_ACCENTS})
-DEFAULT_ACCENT = _ACCENT
 # ==========================================================
 # END OF DESIGN SYSTEM
 # ==========================================================

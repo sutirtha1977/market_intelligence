@@ -12,6 +12,8 @@ from core.styles import (
     DEFAULT_ACCENT,
     FONT_FAMILY,
     FONT_SIZE,
+    FONT_WEIGHTS,
+    SHADOWS,
 )
 
 __all__ = [
@@ -113,14 +115,18 @@ def get_horizontal_tab_styles(
 ) -> dict[str, dict[str, str]]:
     """Primary tab bar: floating white pill bar, vivid gradient on the active tab."""
     a = _accent(accent) if accent is not None else None
-    active_start = a.main if a else "var(--accent, var(--mi-accent, #3454D1))"
-    active_end = a.end if a else "var(--accent-end, var(--mi-accent, #3454D1))"
+    active_start = a.main if a else (
+        f"var(--accent, var(--mi-accent, {DEFAULT_ACCENT.main}))"
+    )
+    active_end = a.end if a else (
+        f"var(--accent-end, var(--mi-accent, {DEFAULT_ACCENT.end}))"
+    )
 
     return {
         "container": {
             "padding": "5px",
-            "background": "var(--mi-surface, #FFFFFF)",
-            "border": "1px solid var(--mi-border, #E4E7EC)",
+            "background": f"var(--mi-surface, {COLOR_MAP['white']})",
+            "border": f"1px solid var(--mi-border, {COLOR_MAP['border-light']})",
             "border-radius": "14px",
             "box-shadow": CARD_SHADOW,
         },
@@ -128,21 +134,21 @@ def get_horizontal_tab_styles(
         "nav-link": {
             "font-size": _px(font_size, -1),
             "font-family": FONT_FAMILY,
-            "font-weight": "500",
+            "font-weight": FONT_WEIGHTS["medium"],
             "letter-spacing": "0.2px",
             "text-align": "center",
-            "color": "var(--mi-text-secondary, #4B5563)",
+            "color": f"var(--mi-text-secondary, {COLOR_MAP['text-secondary']})",
             "background": "transparent",
             "padding": "7px 14px",
             "border-radius": "10px",
             "transition": "all 0.2s ease",
-            "--hover-color": "var(--mi-accent-soft, #E8ECFB)",
+            "--hover-color": f"var(--mi-accent-soft, {COLOR_MAP['primary-light']})",
         },
         "nav-link-selected": {
             "background": f"linear-gradient(135deg, {active_start}, {active_end})",
-            "color": "#FFFFFF",
-            "font-weight": "600",
-            "box-shadow": f"0 6px 14px color-mix(in srgb, {active_start} 28%, transparent)",
+            "color": COLOR_MAP["white"],
+            "font-weight": FONT_WEIGHTS["semibold"],
+            "box-shadow": SHADOWS["accent_tab"].format(accent=active_start),
         },
     }
 
@@ -152,25 +158,31 @@ def get_horizontal_internal_tab_styles(
 ) -> dict[str, dict[str, str]]:
     """Secondary (in-page) tabs: slim underline tabs with a tinted active state."""
     a = _accent(accent) if accent is not None else None
-    active = a.main if a else "var(--accent, var(--mi-accent, #3454D1))"
-    active_dark = a.dark if a else "var(--accent-dark, var(--mi-accent-dark, #243B99))"
-    active_soft = a.soft if a else "var(--accent-soft, var(--mi-accent-soft, #E8ECFB))"
+    active = a.main if a else (
+        f"var(--accent, var(--mi-accent, {DEFAULT_ACCENT.main}))"
+    )
+    active_dark = a.dark if a else (
+        f"var(--accent-dark, var(--mi-accent-dark, {DEFAULT_ACCENT.dark}))"
+    )
+    active_soft = a.soft if a else (
+        f"var(--accent-soft, var(--mi-accent-soft, {DEFAULT_ACCENT.soft}))"
+    )
 
     return {
         "container": {
             "padding": "0",
             "background": "transparent",
-            "border-bottom": "1px solid var(--mi-border, #E4E7EC)",
+            "border-bottom": f"1px solid var(--mi-border, {COLOR_MAP['border-light']})",
             "margin-bottom": "10px",
         },
         "nav": {"gap": "6px"},
         "nav-link": {
-            "font-size": "13px",
+            "font-size": _px(FONT_SIZE, -1),
             "font-family": FONT_FAMILY,
-            "font-weight": "500",
+            "font-weight": FONT_WEIGHTS["medium"],
             "padding": "6px 12px",
             "border-radius": "8px 8px 0 0",
-            "color": "var(--mi-text-secondary, #4B5563)",
+            "color": f"var(--mi-text-secondary, {COLOR_MAP['text-secondary']})",
             "background": "transparent",
             "border-bottom": "2px solid transparent",
             "transition": "all 0.2s ease",
@@ -178,7 +190,7 @@ def get_horizontal_internal_tab_styles(
         },
         "nav-link-selected": {
             "color": active_dark,
-            "font-weight": "600",
+            "font-weight": FONT_WEIGHTS["semibold"],
             "background": active_soft,
             "border-bottom": f"2px solid {active}",
         },

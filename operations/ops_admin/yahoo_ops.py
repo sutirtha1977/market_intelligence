@@ -6,6 +6,7 @@ from datetime import datetime
 from config.logger import log, clear_log
 from config.db_config import ASSET_CHOICE_MAP
 
+from core.styles import resolve_css_style_tokens
 from core.ui_helpers import action_button, show_message
 from core.widgets import get_horizontal_internal_tab_styles
 
@@ -18,21 +19,22 @@ st.session_state.setdefault("yahoo_message", None)
 
 # Each card has its own accent colour, set through the container key.
 # The accent drives the top edge, the icon badge and the action button.
-PAGE_STYLE = """
+PAGE_STYLE = resolve_css_style_tokens("""
 <style>
 /* ---------- card accents (container key -> colour) ---------- */
-.st-key-card_price      { --accent: #2563EB; }   /* blue   */
-.st-key-card_indicators { --accent: #0D9488; }   /* teal   */
-.st-key-card_rs         { --accent: #7C3AED; }   /* violet */
+.st-key-card_price      { --accent: ${blue_60}; }   /* blue   */
+.st-key-card_indicators { --accent: ${teal_50}; }   /* teal   */
+.st-key-card_rs         { --accent: ${violet_70}; }   /* violet */
 
 /* ---------- card ---------- */
 [class*="st-key-card_"] {
     padding: 1.1rem 1.35rem 1.2rem;
-    background: linear-gradient(180deg, var(--mi-surface, #FFFFFF) 0%, var(--mi-surface-alt, #F8FAFC) 100%);
-    border: 1px solid var(--mi-border, #E5E7EB);
-    border-top: 4px solid var(--accent, #2563EB);
+    font-family: ${font_family};
+    background: linear-gradient(180deg, var(--mi-surface, ${gray_0}) 0%, var(--mi-surface-alt, ${gray_5}) 100%);
+    border: 1px solid var(--mi-border, ${gray_15});
+    border-top: 4px solid var(--accent, ${blue_60});
     border-radius: 16px;
-    box-shadow: 0 6px 20px rgba(15, 23, 42, .07);
+    box-shadow: ${shadow_large_card};
 }
 
 /* ---------- card header ---------- */
@@ -42,41 +44,41 @@ PAGE_STYLE = """
     width: 44px; height: 44px;
     display: flex; align-items: center; justify-content: center;
     border-radius: 12px;
-    font-size: 1.25rem;
+    font-size: ${font_icon};
     background: linear-gradient(
         135deg,
-        var(--accent, #2563EB),
-        color-mix(in srgb, var(--accent, #2563EB) 55%, #FFFFFF)
+        var(--accent, ${blue_60}),
+        color-mix(in srgb, var(--accent, ${blue_60}) 55%, ${white})
     );
-    box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
+    box-shadow: ${shadow_accent};
 }
-.card-head .title { font-size: 1.2rem; font-weight: 800; color: var(--mi-text, #0F172A); line-height: 1.25; }
-.card-head .desc  { font-size: .95rem; color: var(--mi-text-secondary, #64748B); margin-top: 2px; }
+.card-head .title { font-size: ${font_title}; font-weight: ${weight_extrabold}; color: var(--mi-text, ${gray_90}); line-height: 1.25; }
+.card-head .desc  { font-size: ${font_body_small}; color: var(--mi-text-secondary, ${neutral}); margin-top: 2px; }
 
 /* ---------- inputs ---------- */
 [class*="st-key-card_"] label[data-testid="stWidgetLabel"] p {
-    font-size: .92rem !important; font-weight: 600; color: var(--mi-text-secondary, #334155);
+    font-size: ${font_compact_emphasis} !important; font-weight: ${weight_semibold}; color: var(--mi-text-secondary, ${text_strong});
 }
 [class*="st-key-card_"] div[data-baseweb="select"] > div,
 [class*="st-key-card_"] div[data-baseweb="input"] > div {
     min-height: 42px;
     border-radius: 10px !important;
-    border-color: var(--mi-border, #E5E7EB) !important;
-    background: var(--mi-surface, #FFFFFF) !important;
-    font-size: 1rem;
+    border-color: var(--mi-border, ${gray_15}) !important;
+    background: var(--mi-surface, ${gray_0}) !important;
+    font-size: ${font_base};
 }
 [class*="st-key-card_"] div[data-baseweb="select"] > div:hover,
 [class*="st-key-card_"] div[data-baseweb="input"] > div:hover {
-    border-color: var(--accent, #2563EB) !important;
+    border-color: var(--accent, ${blue_60}) !important;
 }
 [class*="st-key-card_"] div[data-baseweb="select"] > div:focus-within,
 [class*="st-key-card_"] div[data-baseweb="input"] > div:focus-within {
-    border-color: var(--accent, #2563EB) !important;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #2563EB) 22%, transparent);
+    border-color: var(--accent, ${blue_60}) !important;
+    box-shadow: ${shadow_accent_focus};
 }
 [class*="st-key-card_"] hr {
     margin: .9rem 0 !important;
-    border-color: var(--mi-border, #E5E7EB) !important;
+    border-color: var(--mi-border, ${gray_15}) !important;
 }
 
 /* ---------- action buttons: accent gradient ---------- */
@@ -87,17 +89,17 @@ PAGE_STYLE = """
     border-radius: 10px;
     background: linear-gradient(
         135deg,
-        var(--accent, #2563EB),
-        color-mix(in srgb, var(--accent, #2563EB) 70%, #000000)
+        var(--accent, ${blue_60}),
+        color-mix(in srgb, var(--accent, ${blue_60}) 70%, ${black})
     );
-    box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
+    box-shadow: ${shadow_accent};
     transition: filter .15s ease, transform .15s ease;
 }
 [class*="st-key-card_"] .stButton > button,
 [class*="st-key-card_"] .stButton > button p {
-    color: #FFFFFF;
-    font-size: 1rem;
-    font-weight: 600;
+    color: ${white};
+    font-size: ${font_base};
+    font-weight: ${weight_semibold};
 }
 [class*="st-key-card_"] .stButton > button:hover {
     filter: brightness(1.08);
@@ -107,13 +109,13 @@ PAGE_STYLE = """
 /* ---------- progress + alerts ---------- */
 [data-testid="stProgress"] [role="progressbar"] { border-radius: 999px; }
 [data-testid="stProgress"] [role="progressbar"] > div {
-    background: linear-gradient(90deg, #2563EB, #7C3AED) !important;
+    background: linear-gradient(90deg, ${blue_60}, ${violet_70}) !important;
     border-radius: 999px;
 }
-[data-testid="stProgress"] p { font-size: .95rem; color: var(--mi-text-secondary, #475569); }
-[data-testid="stAlert"] { border-radius: 12px; font-size: 1rem; }
+[data-testid="stProgress"] p { font-size: ${font_body_small}; color: var(--mi-text-secondary, ${gray_70}); }
+[data-testid="stAlert"] { border-radius: 12px; font-size: ${font_base}; }
 </style>
-"""
+""")
 
 
 # --------------------------------------------------------------------------

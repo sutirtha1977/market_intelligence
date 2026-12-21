@@ -2,6 +2,7 @@
 
 import streamlit as st
 from config.logger import log, clear_log
+from core.styles import resolve_css_style_tokens
 from core.ui_helpers import action_button, show_message
 from database.create_equity_database import create_equity_database
 # from database.create_fno_database import create_fno_database
@@ -19,29 +20,30 @@ CARD_COLUMNS = [3.2, 1.2]
 
 # Each card has its own accent colour (set through the container key).
 # The accent drives the left edge, the icon badge and the action button.
-CARD_STYLE = """
+CARD_STYLE = resolve_css_style_tokens("""
 <style>
 /* ---------- card accents (container key -> colour) ---------- */
-.st-key-card_setup    { --accent: #2563EB; }   /* blue   */
-.st-key-card_symbols  { --accent: #0D9488; }   /* teal   */
-.st-key-card_futures  { --accent: #D97706; }   /* amber  */
-.st-key-card_calendar { --accent: #7C3AED; }   /* violet */
-.st-key-card_symbols_info { --accent: #0891B2; } /* cyan */
+.st-key-card_setup    { --accent: ${blue_60}; }   /* blue   */
+.st-key-card_symbols  { --accent: ${teal_50}; }   /* teal   */
+.st-key-card_futures  { --accent: ${yellow_70}; }   /* amber  */
+.st-key-card_calendar { --accent: ${violet_70}; }   /* violet */
+.st-key-card_symbols_info { --accent: ${cyan_70}; } /* cyan */
 
 /* ---------- card ---------- */
 [class*="st-key-card_"] {
     padding: 1rem 1.25rem;
     margin-bottom: .6rem;
-    background: var(--mi-surface, #FFFFFF);
-    border: 1px solid var(--mi-border, #E5E7EB);
-    border-left: 4px solid var(--accent, #2563EB);
+    font-family: ${font_family};
+    background: var(--mi-surface, ${gray_0});
+    border: 1px solid var(--mi-border, ${gray_15});
+    border-left: 4px solid var(--accent, ${blue_60});
     border-radius: 14px;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, .06);
+    box-shadow: ${shadow_card};
     transition: box-shadow .2s ease;
 }
 
 [class*="st-key-card_"]:hover {
-    box-shadow: 0 10px 26px rgba(15, 23, 42, .11);
+    box-shadow: ${shadow_large_card_hover};
 }
 
 /* ---------- card header ---------- */
@@ -51,28 +53,28 @@ CARD_STYLE = """
     width: 44px; height: 44px;
     display: flex; align-items: center; justify-content: center;
     border-radius: 11px;
-    font-size: 1.25rem;
+    font-size: ${font_icon};
     background: linear-gradient(
         135deg,
-        var(--accent, #2563EB),
-        color-mix(in srgb, var(--accent, #2563EB) 55%, #FFFFFF)
+        var(--accent, ${blue_60}),
+        color-mix(in srgb, var(--accent, ${blue_60}) 55%, ${white})
     );
-    box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
+    box-shadow: ${shadow_accent};
 }
-.card-head .title { font-size: 1.15rem; font-weight: 700; color: var(--mi-text, #0F172A); line-height: 1.25; }
-.card-head .desc  { font-size: .95rem; color: var(--mi-text-secondary, #64748B); margin-top: 2px; }
+.card-head .title { font-size: ${font_heading}; font-weight: ${weight_bold}; color: var(--mi-text, ${gray_90}); line-height: 1.25; }
+.card-head .desc  { font-size: ${font_body_small}; color: var(--mi-text-secondary, ${neutral}); margin-top: 2px; }
 
 /* ---------- section label ---------- */
 .sec-label {
     display: flex; align-items: center; gap: 10px;
     margin: 1.1rem 0 .55rem;
-    font-size: .85rem; font-weight: 700;
+    font-size: ${font_small}; font-weight: ${weight_bold};
     letter-spacing: 1.2px; text-transform: uppercase;
-    color: var(--mi-text-secondary, #475569);
+    color: var(--mi-text-secondary, ${gray_70});
 }
 .sec-label::after {
     content: ""; flex: 1; height: 1px;
-    background: linear-gradient(90deg, var(--mi-border, #CBD5E1), transparent);
+    background: linear-gradient(90deg, var(--mi-border, ${gray_30}), transparent);
 }
 
 /* ---------- action buttons: full width, equal height, accent gradient ---------- */
@@ -92,22 +94,22 @@ CARD_STYLE = """
     border-radius: 10px;
     background: linear-gradient(
         135deg,
-        var(--accent, #2563EB),
-        color-mix(in srgb, var(--accent, #2563EB) 70%, #000000)
+        var(--accent, ${blue_60}),
+        color-mix(in srgb, var(--accent, ${blue_60}) 70%, ${black})
     );
-    box-shadow: 0 6px 14px color-mix(in srgb, var(--accent, #2563EB) 35%, transparent);
+    box-shadow: ${shadow_accent};
     transition: filter .15s ease, transform .15s ease, box-shadow .15s ease;
 }
 [data-testid="stColumn"]:has(.btn-col) button,
 [data-testid="stColumn"]:has(.btn-col) button p {
-    color: #FFFFFF;
-    font-size: 1rem;
-    font-weight: 600;
+    color: ${white};
+    font-size: ${font_base};
+    font-weight: ${weight_semibold};
 }
 [data-testid="stColumn"]:has(.btn-col) button:hover {
     filter: brightness(1.08);
     transform: translateY(-1px);
-    box-shadow: 0 10px 20px color-mix(in srgb, var(--accent, #2563EB) 40%, transparent);
+    box-shadow: ${shadow_accent_hover};
 }
 [data-testid="stColumn"]:has(.btn-col) button:active { transform: translateY(0); }
 [data-testid="stElementContainer"]:has(.btn-col) {
@@ -116,11 +118,11 @@ CARD_STYLE = """
 
 /* ---------- checkbox / alerts ---------- */
 [class*="st-key-card_"] [data-testid="stCheckbox"] p {
-    font-size: .95rem; font-weight: 600; color: var(--mi-text-secondary, #334155);
+    font-size: ${font_body_small}; font-weight: ${weight_semibold}; color: var(--mi-text-secondary, ${text_strong});
 }
-[data-testid="stAlert"] { border-radius: 12px; font-size: 1rem; }
+[data-testid="stAlert"] { border-radius: 12px; font-size: ${font_base}; }
 </style>
-"""
+""")
 
 
 def button_column_marker() -> None:
