@@ -29,7 +29,7 @@ TABLES_TO_DROP = [
     # SCANNER TABLES
     # -----------------------------------------------------
 
-    # "scanner_signals",
+    "scanner_signals",
 
     # -----------------------------------------------------
     # VIX
@@ -54,14 +54,14 @@ TABLES_TO_DROP = [
     # INDICATOR TABLES
     # -----------------------------------------------------
 
-    "yahoo_india_equity_indicators",
-    "yahoo_india_index_indicators",
-    "nse_india_index_indicators",
-    "yahoo_usa_equity_indicators",
-    "yahoo_global_index_indicators",
-    "yahoo_commodity_indicators",
-    "yahoo_crypto_indicators",
-    "yahoo_forex_indicators",
+    # "yahoo_india_equity_indicators",
+    # "yahoo_india_index_indicators",
+    # "nse_india_index_indicators",
+    # "yahoo_usa_equity_indicators",
+    # "yahoo_global_index_indicators",
+    # "yahoo_commodity_indicators",
+    # "yahoo_crypto_indicators",
+    # "yahoo_forex_indicators",
 
     # -----------------------------------------------------
     # SYMBOL TABLES (PARENT TABLES)

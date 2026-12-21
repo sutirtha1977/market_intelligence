@@ -13,6 +13,84 @@ BATCH_SIZE = 1000
 
 VALID_SCANNER_BIASES = {"Buy", "Sell"}
 
+REQUIRED_SIGNAL_COLUMNS = [
+    "symbol_id",
+    "symbol",
+    "signal_date",
+    "signal_timeframe",
+    "signal_open",
+    "signal_high",
+    "signal_low",
+    "signal_close",
+    "signal_pct_price_change",
+    "marketcap",
+    "sector",
+]
+
+OPTIONAL_SIGNAL_COLUMNS = [
+    "signal_volume",
+    "signal_sma_20",
+    "signal_sma_50",
+    "signal_sma_100",
+    "signal_sma_200",
+    "signal_rsi_3",
+    "signal_rsi_9",
+    "signal_rsi_10_ema_21",
+    "signal_ema_rsi_9_3",
+    "signal_wma_rsi_9_21",
+    "signal_bb_upper",
+    "signal_bb_middle",
+    "signal_bb_lower",
+    "signal_ce_long_stop",
+    "signal_ce_short_stop",
+    "signal_ce_direction",
+    "signal_ce_buy_signal",
+    "signal_ce_sell_signal",
+    "signal_rs",
+    "signal_rs_ma",
+    "signal_rs_slope",
+    "signal_rs_ma_rising",
+    "signal_rs_ma_falling",
+    "signal_obv",
+    "signal_obv_sma_21",
+]
+
+NUMERIC_SIGNAL_COLUMNS = [
+    "signal_open",
+    "signal_high",
+    "signal_low",
+    "signal_close",
+    "signal_pct_price_change",
+    "marketcap",
+    "signal_volume",
+    "signal_sma_20",
+    "signal_sma_50",
+    "signal_sma_100",
+    "signal_sma_200",
+    "signal_rsi_3",
+    "signal_rsi_9",
+    "signal_rsi_10_ema_21",
+    "signal_ema_rsi_9_3",
+    "signal_wma_rsi_9_21",
+    "signal_bb_upper",
+    "signal_bb_middle",
+    "signal_bb_lower",
+    "signal_ce_long_stop",
+    "signal_ce_short_stop",
+    "signal_ce_direction",
+    "signal_rs",
+    "signal_rs_ma",
+    "signal_rs_slope",
+    "signal_obv",
+    "signal_obv_sma_21",
+]
+
+INTEGER_SIGNAL_COLUMNS = {
+    "marketcap",
+    "signal_volume",
+    "signal_ce_direction",
+}
+
 
 def save_scanner_signals(
     df: pd.DataFrame,
@@ -52,23 +130,9 @@ def save_scanner_signals(
     # REQUIRED COLUMNS
     # --------------------------------------------------
 
-    required_columns = [
-        "symbol_id",
-        "symbol",
-        "signal_date",
-        "signal_timeframe",
-        "signal_open",
-        "signal_high",
-        "signal_low",
-        "signal_close",
-        "signal_pct_price_change",
-        "marketcap",
-        "sector"
-    ]
-
     missing_columns = [
         column
-        for column in required_columns
+        for column in REQUIRED_SIGNAL_COLUMNS
         if column not in df.columns
     ]
 
@@ -83,7 +147,10 @@ def save_scanner_signals(
         # PREPARE DATAFRAME
         # --------------------------------------------------
 
-        signals = df[required_columns].copy()
+        signal_columns = (
+            REQUIRED_SIGNAL_COLUMNS + OPTIONAL_SIGNAL_COLUMNS
+        )
+        signals = df.reindex(columns=signal_columns).copy()
 
         signals["signal_date"] = pd.to_datetime(
             signals["signal_date"],
@@ -95,16 +162,7 @@ def save_scanner_signals(
             errors="coerce"
         )
 
-        numeric_columns = [
-            "signal_open",
-            "signal_high",
-            "signal_low",
-            "signal_close",
-            "signal_pct_price_change",
-            "marketcap"
-        ]
-
-        for column in numeric_columns:
+        for column in NUMERIC_SIGNAL_COLUMNS:
             signals[column] = pd.to_numeric(
                 signals[column],
                 errors="coerce"
@@ -167,9 +225,16 @@ def save_scanner_signals(
         # CONVERT NaN / NaT TO POSTGRESQL NULL
         # --------------------------------------------------
 
-        def clean_value(value):
+        def clean_value(value, column):
             if pd.isna(value):
                 return None
+            if column in INTEGER_SIGNAL_COLUMNS:
+                integer_value = int(value)
+                if integer_value != value:
+                    raise ValueError(
+                        f"Expected an integer value for {column}, got {value}"
+                    )
+                return integer_value
             return value
 
         # --------------------------------------------------
@@ -179,44 +244,44 @@ def save_scanner_signals(
         values = []
 
         for _, row in signals.iterrows():
-
             values.append((
                 asset_type,
                 scanner_name,
                 scanner_bias,
-                int(row["symbol_id"]),
-                row["symbol"],
-                row["signal_date"],
-                row["signal_timeframe"],
-                clean_value(row["signal_open"]),
-                clean_value(row["signal_high"]),
-                clean_value(row["signal_low"]),
-                clean_value(row["signal_close"]),
-                clean_value(row["signal_pct_price_change"]),
-                clean_value(row["marketcap"]),
-                row["sector"]
+                *(
+                    int(row["symbol_id"])
+                    if column == "symbol_id"
+                    else clean_value(row[column], column)
+                    for column in signal_columns
+                )
             ))
 
         # --------------------------------------------------
         # UPSERT
         # --------------------------------------------------
 
-        insert_sql = """
+        db_columns = [
+            "asset_type",
+            "scanner_name",
+            "scanner_bias",
+            *signal_columns,
+        ]
+        insert_columns = ",\n                ".join(db_columns)
+        update_columns = ",\n                ".join(
+            f"{column} = EXCLUDED.{column}"
+            for column in db_columns
+            if column not in {
+                "asset_type",
+                "scanner_name",
+                "symbol_id",
+                "signal_date",
+                "signal_timeframe",
+            }
+        )
+
+        insert_sql = f"""
             INSERT INTO public.scanner_signals (
-                asset_type,
-                scanner_name,
-                scanner_bias,
-                symbol_id,
-                symbol,
-                signal_date,
-                signal_timeframe,
-                signal_open,
-                signal_high,
-                signal_low,
-                signal_close,
-                signal_pct_price_change,
-                marketcap,
-                sector
+                {insert_columns}
             )
             VALUES %s
 
@@ -230,17 +295,7 @@ def save_scanner_signals(
 
             DO UPDATE SET
 
-                scanner_bias = EXCLUDED.scanner_bias,
-                symbol = EXCLUDED.symbol,
-
-                signal_open = EXCLUDED.signal_open,
-                signal_high = EXCLUDED.signal_high,
-                signal_low = EXCLUDED.signal_low,
-                signal_close = EXCLUDED.signal_close,
-                signal_pct_price_change =
-                    EXCLUDED.signal_pct_price_change,
-                marketcap = EXCLUDED.marketcap,
-                sector = EXCLUDED.sector
+                {update_columns}
         """
 
         # --------------------------------------------------

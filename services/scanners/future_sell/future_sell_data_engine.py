@@ -5,6 +5,9 @@ import pandas as pd
 
 from config.db_config import ASSET_TABLE_CONFIG
 from database.connection import get_engine
+from services.scanners.common.scanner_data_columns import (
+    SCANNER_SIGNAL_COLUMNS_SQL,
+)
 
 
 TIMEFRAME = "1wk"
@@ -35,55 +38,7 @@ def data_engine(
     WITH weekly_history AS (
 
         SELECT
-            s.symbol,
-            i.symbol_id,
-
-            -- ------------------------------------------
-            -- SIGNAL INFORMATION
-            -- ------------------------------------------
-
-            i.timeframe AS signal_timeframe,
-            i.date AS signal_date,
-            
-            -- ------------------------------------------
-            -- COMPANY INFORMATION
-            -- ------------------------------------------
-
-            si."marketCap" AS marketcap,
-            si.sector AS sector,
-
-            -- ------------------------------------------
-            -- PRICE DATA
-            -- ------------------------------------------
-
-            p.open AS signal_open,
-            p.high AS signal_high,
-            p.low AS signal_low,
-
-            COALESCE(p.adj_close, p.close)
-                AS signal_close,
-
-            p.volume AS signal_volume,
-            p.delv_pct AS signal_delv_pct,
-            p.pct_price_change AS signal_pct_price_change,
-
-            -- ------------------------------------------
-            -- INDICATORS
-            -- ------------------------------------------
-            i.sma_20 AS signal_sma_20,
-
-            i.rsi_3 AS signal_rsi_3,
-            i.rsi_9 AS signal_rsi_9,
-            i.rsi_10_ema_21 AS signal_rsi_10_ema_21,
-
-            i.ema_rsi_9_3 AS signal_ema_rsi_9_3,
-            i.wma_rsi_9_21 AS signal_wma_rsi_9_21,
-
-            i.rs AS signal_rs,
-            i.rs_ma AS signal_rs_ma,
-            i.rs_slope AS signal_rs_slope,
-            i.rs_ma_rising AS signal_rs_ma_rising,
-            i.rs_ma_falling AS signal_rs_ma_falling,
+            {SCANNER_SIGNAL_COLUMNS_SQL},
 
             -- ------------------------------------------
             -- PREVIOUS WEEK INDICATORS
