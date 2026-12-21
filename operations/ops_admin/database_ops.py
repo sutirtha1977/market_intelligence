@@ -23,11 +23,11 @@ CARD_COLUMNS = [3.2, 1.2]
 CARD_STYLE = resolve_css_style_tokens("""
 <style>
 /* ---------- card accents (container key -> colour) ---------- */
-.st-key-card_setup    { --accent: ${blue_60}; --accent-dark: ${blue_80}; }   /* blue   */
-.st-key-card_symbols  { --accent: ${teal_50}; --accent-dark: ${teal_90}; }   /* teal   */
-.st-key-card_futures  { --accent: ${yellow_70}; --accent-dark: ${yellow_90}; }   /* amber  */
-.st-key-card_calendar { --accent: ${violet_70}; --accent-dark: ${violet_90}; }   /* violet */
-.st-key-card_symbols_info { --accent: ${cyan_70}; --accent-dark: ${blue_90}; } /* cyan */
+.st-key-card_setup    { --accent: ${blue_60}; }   /* blue   */
+.st-key-card_symbols  { --accent: ${teal_50}; }   /* teal   */
+.st-key-card_futures  { --accent: ${yellow_70}; }   /* amber  */
+.st-key-card_calendar { --accent: ${violet_70}; }   /* violet */
+.st-key-card_symbols_info { --accent: ${cyan_70}; } /* cyan */
 
 /* ---------- card ---------- */
 [class*="st-key-card_"] {
@@ -59,7 +59,7 @@ CARD_STYLE = resolve_css_style_tokens("""
     display: flex; align-items: center; justify-content: center;
     border-radius: 11px;
     font-size: ${font_icon};
-    color: var(--accent-dark, ${blue_80});
+    color: var(--accent, ${blue_60});
     background: color-mix(in srgb, var(--accent) 10%, var(--mi-surface, ${gray_0}));
     border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--mi-border, ${gray_15}));
     box-shadow: ${shadow_card};
@@ -95,13 +95,11 @@ CARD_STYLE = resolve_css_style_tokens("""
     white-space: nowrap;
     border: none;
     border-radius: 10px;
-    background: linear-gradient(
-        135deg,
-        var(--accent-dark, ${blue_80}),
-        color-mix(in srgb, var(--accent-dark, ${blue_80}) 86%, ${black})
-    );
     box-shadow: ${shadow_card};
     transition: filter .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+[data-testid="stColumn"]:has(.btn-col) button:not(:disabled) {
+    background: linear-gradient(135deg, ${blue_70}, ${blue_80}) !important;
 }
 [data-testid="stColumn"]:has(.btn-col) button,
 [data-testid="stColumn"]:has(.btn-col) button p {
