@@ -1,4 +1,4 @@
-# services/scanners/common/scanner_signal_engine.py
+# services/scanners/common/scanner_signal_store.py
 
 import traceback
 

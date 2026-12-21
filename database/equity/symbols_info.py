@@ -1,4 +1,4 @@
-#database/equity/symbols_info.py
+# database/equity/symbols_info.py
 from psycopg2 import sql
 
 from config.logger import log

@@ -1,3 +1,4 @@
+# services/signals/signals_data_service.py
 
 from psycopg2 import sql
 from config.logger import log

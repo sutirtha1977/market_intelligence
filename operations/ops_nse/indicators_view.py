@@ -1,4 +1,4 @@
-# operations/nse_dashboard/indicators_view.py
+# operations/ops_nse/indicators_view.py
 
 import streamlit as st
 from streamlit_option_menu import option_menu

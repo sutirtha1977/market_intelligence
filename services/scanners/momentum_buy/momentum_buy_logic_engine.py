@@ -1,4 +1,3 @@
-
 # services/scanners/momentum_buy/momentum_buy_logic_engine.py
 
 import pandas as pd

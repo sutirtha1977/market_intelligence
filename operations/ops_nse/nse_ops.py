@@ -1,4 +1,3 @@
-
 # operations/ops_nse/nse_ops.py
 
 from streamlit_option_menu import option_menu

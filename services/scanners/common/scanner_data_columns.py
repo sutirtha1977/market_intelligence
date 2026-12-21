@@ -1,3 +1,4 @@
+# services/scanners/common/scanner_data_columns.py
 SCANNER_SIGNAL_COLUMNS_SQL = """
     p.symbol_id,
     s.symbol,

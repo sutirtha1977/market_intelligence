@@ -1,4 +1,4 @@
-# core/navigation.py - grouped sidebar navigation on Streamlit's own router.
+# core/navigation.py
 import streamlit as st
 
 from core.styles import get_accent_css

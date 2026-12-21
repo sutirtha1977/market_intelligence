@@ -1,4 +1,4 @@
-# operations/nse_dashboard/index_view.py
+# operations/ops_nse/index_view.py
 
 from html import escape
 

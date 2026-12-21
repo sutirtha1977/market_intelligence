@@ -1,4 +1,4 @@
-# operations/nse_dashboard/yearly_view.py
+# operations/ops_nse/yearly_view.py
 
 import calendar
 

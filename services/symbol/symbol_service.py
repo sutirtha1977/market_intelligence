@@ -1,4 +1,4 @@
-# services/equity/symbol_service.py
+# services/symbol/symbol_service.py
 
 import pandas as pd
 import math

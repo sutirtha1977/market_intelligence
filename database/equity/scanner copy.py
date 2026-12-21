@@ -1,5 +1,4 @@
-
-# database/equity/scanner.py
+# database/equity/scanner copy.py
 
 from config.logger import log
 

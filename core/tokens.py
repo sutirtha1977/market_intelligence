@@ -1,4 +1,4 @@
-# core/tokens.py - single source of truth for the redesign's colors and type.
+# core/tokens.py
 
 FONT = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif"
 

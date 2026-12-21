@@ -1,3 +1,4 @@
+# database/equity/indicators.py
 
 from psycopg2 import sql
 from config.logger import log
