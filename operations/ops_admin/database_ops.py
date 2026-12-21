@@ -23,19 +23,23 @@ CARD_COLUMNS = [3.2, 1.2]
 CARD_STYLE = resolve_css_style_tokens("""
 <style>
 /* ---------- card accents (container key -> colour) ---------- */
-.st-key-card_setup    { --accent: ${blue_60}; }   /* blue   */
-.st-key-card_symbols  { --accent: ${teal_50}; }   /* teal   */
-.st-key-card_futures  { --accent: ${yellow_70}; }   /* amber  */
-.st-key-card_calendar { --accent: ${violet_70}; }   /* violet */
-.st-key-card_symbols_info { --accent: ${cyan_70}; } /* cyan */
+.st-key-card_setup    { --accent: ${blue_60}; --accent-dark: ${blue_80}; }   /* blue   */
+.st-key-card_symbols  { --accent: ${teal_50}; --accent-dark: ${teal_90}; }   /* teal   */
+.st-key-card_futures  { --accent: ${yellow_70}; --accent-dark: ${yellow_90}; }   /* amber  */
+.st-key-card_calendar { --accent: ${violet_70}; --accent-dark: ${violet_90}; }   /* violet */
+.st-key-card_symbols_info { --accent: ${cyan_70}; --accent-dark: ${blue_90}; } /* cyan */
 
 /* ---------- card ---------- */
 [class*="st-key-card_"] {
     padding: 1rem 1.25rem;
     margin-bottom: .6rem;
     font-family: ${font_family};
-    background: var(--mi-surface, ${gray_0});
-    border: 1px solid var(--mi-border, ${gray_15});
+    background: linear-gradient(
+        115deg,
+        color-mix(in srgb, var(--accent) 5%, var(--mi-surface, ${gray_0})),
+        var(--mi-surface, ${gray_0}) 68%
+    );
+    border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--mi-border, ${gray_15}));
     border-left: 4px solid var(--accent, ${blue_60});
     border-radius: 14px;
     box-shadow: ${shadow_card};
@@ -43,6 +47,7 @@ CARD_STYLE = resolve_css_style_tokens("""
 }
 
 [class*="st-key-card_"]:hover {
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--mi-border, ${gray_15}));
     box-shadow: ${shadow_large_card_hover};
 }
 
@@ -54,12 +59,10 @@ CARD_STYLE = resolve_css_style_tokens("""
     display: flex; align-items: center; justify-content: center;
     border-radius: 11px;
     font-size: ${font_icon};
-    background: linear-gradient(
-        135deg,
-        var(--accent, ${blue_60}),
-        color-mix(in srgb, var(--accent, ${blue_60}) 55%, ${white})
-    );
-    box-shadow: ${shadow_accent};
+    color: var(--accent-dark, ${blue_80});
+    background: color-mix(in srgb, var(--accent) 10%, var(--mi-surface, ${gray_0}));
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--mi-border, ${gray_15}));
+    box-shadow: ${shadow_card};
 }
 .card-head .title { font-size: ${font_heading}; font-weight: ${weight_bold}; color: var(--mi-text, ${gray_90}); line-height: 1.25; }
 .card-head .desc  { font-size: ${font_body_small}; color: var(--mi-text-secondary, ${neutral}); margin-top: 2px; }
@@ -94,10 +97,10 @@ CARD_STYLE = resolve_css_style_tokens("""
     border-radius: 10px;
     background: linear-gradient(
         135deg,
-        var(--accent, ${blue_60}),
-        color-mix(in srgb, var(--accent, ${blue_60}) 70%, ${black})
+        var(--accent-dark, ${blue_80}),
+        color-mix(in srgb, var(--accent-dark, ${blue_80}) 86%, ${black})
     );
-    box-shadow: ${shadow_accent};
+    box-shadow: ${shadow_card};
     transition: filter .15s ease, transform .15s ease, box-shadow .15s ease;
 }
 [data-testid="stColumn"]:has(.btn-col) button,
@@ -109,7 +112,7 @@ CARD_STYLE = resolve_css_style_tokens("""
 [data-testid="stColumn"]:has(.btn-col) button:hover {
     filter: brightness(1.08);
     transform: translateY(-1px);
-    box-shadow: ${shadow_accent_hover};
+    box-shadow: ${shadow_large_card_hover};
 }
 [data-testid="stColumn"]:has(.btn-col) button:active { transform: translateY(0); }
 [data-testid="stElementContainer"]:has(.btn-col) {
