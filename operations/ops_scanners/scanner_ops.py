@@ -18,7 +18,6 @@ from services.equity.yahoo.yahoo_data_service import fetch_asset_data_around_dat
 from services.scanners.weekly_buy.weekly_buy_entry_engine import weekly_buy_entry_engine
 from services.scanners.momentum_buy.momentum_buy_entry_engine import momentum_buy_entry_engine
 from services.scanners.future_sell.future_sell_entry_engine import future_sell_entry_engine
-from services.scanners.chandelier_buy.chandelier_buy_entry_engine import chandelier_buy_entry_engine
 
 
 RUN_LABEL = "Run scan"
@@ -488,30 +487,31 @@ SCANNERS = (
         ),
     ),
 
-    Scanner(
-        key="chandelier_buy",
-        title="Chandelier buy",
-        icon="graph-up-arrow",
-        side="Long",
-        description=(
-            "Weekly Bollinger Band breakout confirmed by a Chandelier Exit "
-            "buy signal and bullish momentum."
-        ),
-        params=scanner_params(),
-        run=chandelier_buy_entry_engine,
-        tone=TONE_LONG,
-        conditions=(
-            "Weekly Close > Weekly Bollinger Band Upper",
-            "Chandelier Exit Buy Signal = TRUE",
-            "RSI(3) > RSI(9)",
-            "RSI(9) > EMA(RSI(9), 3)",
-            "EMA(RSI(9), 3) > WMA(RSI(9), 21)",
-            "OBV > OBV SMA(21)",
-            "Market Cap > ₹500 Cr",
-            "Weekly Price Change < 10%",
-            "Weekly Close ≥ 100",
-        ),
-    ),
+    # Temporarily disabled:
+    # Scanner(
+    #     key="chandelier_buy",
+    #     title="Chandelier buy",
+    #     icon="graph-up-arrow",
+    #     side="Long",
+    #     description=(
+    #         "Weekly Bollinger Band breakout confirmed by a Chandelier Exit "
+    #         "buy signal and bullish momentum."
+    #     ),
+    #     params=scanner_params(),
+    #     run=chandelier_buy_entry_engine,
+    #     tone=TONE_LONG,
+    #     conditions=(
+    #         "Weekly Close > Weekly Bollinger Band Upper",
+    #         "Chandelier Exit Buy Signal = TRUE",
+    #         "RSI(3) > RSI(9)",
+    #         "RSI(9) > EMA(RSI(9), 3)",
+    #         "EMA(RSI(9), 3) > WMA(RSI(9), 21)",
+    #         "OBV > OBV SMA(21)",
+    #         "Market Cap > ₹500 Cr",
+    #         "Weekly Price Change < 10%",
+    #         "Weekly Close ≥ 100",
+    #     ),
+    # ),
 
     Scanner(
         key="momentum",
