@@ -36,6 +36,5 @@ Classification: BUY - RANGE CONSOLIDATION
 
 Direct breakout with a daily SMA 20 retest
 Even if price sustains above Signal Week High, wait for a pullback towards Daily SMA 20 or Weekly SMA 20 before generating BUY.
-
 Classification: BUY - BREAKOUT RETEST
 
