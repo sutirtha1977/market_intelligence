@@ -8,7 +8,7 @@ from services.strategy.common.strategy_runner import run_scanner
 from services.scanners.common.scanner_display_engine import display_engine
 
 from services.strategy.scanner_strategyI.strategy_data_engine import data_logic
-from services.strategy.scanner_strategyI.strategy_logic_engine import scanner_logic
+from services.strategy.scanner_strategyI.strategy_logic_engine import logic_engine
 
 
 
@@ -23,7 +23,7 @@ def strategy_entry_engine(
         asset_type=asset_type,
         scanner_name=scanner_name,
         data_func=data_logic,
-        logic_func=scanner_logic,
+        logic_func=logic_engine,
         display_func=display_engine,
         start_year=start_year or date.today().year,
         lookback_years=lookback_years,

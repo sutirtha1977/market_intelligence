@@ -1,96 +1,29 @@
 # services/strategy/scanner_strategyI/strategy_logic_engine.py
+
 import pandas as pd
 
 
-# --------------------------------------------------------------------------
-def scanner_logic(
+def logic_engine(
     df: pd.DataFrame,
     asset_type: str
 ) -> pd.DataFrame:
 
-    if df is None or df.empty:
-        return pd.DataFrame()
-
-    df = df.copy()
-
-    # -----------------------------------------------------
-    # REQUIRED COLUMNS
-    # -----------------------------------------------------
-
-    required_columns = [
-        "symbol_id",
-        "symbol",
-        "signal_date",
-        "signal_wma_rsi_9_21",
-        "signal_ema_rsi_9_3",
-        "signal_rsi_9",
-        "signal_rs",
-    ]
-
-    missing = [
-        col for col in required_columns
-        if col not in df.columns
-    ]
-
-    if missing:
-        raise ValueError(
-            f"Missing scanner columns: {missing}"
-        )
-
-    # -----------------------------------------------------
-    # REMOVE ROWS WITH MISSING REQUIRED VALUES
-    # -----------------------------------------------------
-
-    df = df.dropna(
-        subset=required_columns
-    ).copy()
-
     if df.empty:
-        return pd.DataFrame()
+        return df
 
-    # -----------------------------------------------------
-    # CONDITION 1: RSI HIERARCHY
-    # -----------------------------------------------------
+    if asset_type == "yahoo_india_equity":
 
-    rsi_condition = (
-        (df["signal_wma_rsi_9_21"] > df["signal_ema_rsi_9_3"]) &
-        (df["signal_ema_rsi_9_3"] > df["signal_rsi_9"])
-    )
+        market_cap_crores = df["marketcap"] / 10_000_000
 
-    # -----------------------------------------------------
-    # CONDITION 2: RELATIVE STRENGTH BELOW ZERO
-    # -----------------------------------------------------
-
-    rs_condition = (
-        df["signal_rs"] < 0
-    )
-
-    # -----------------------------------------------------
-    # FINAL FILTER
-    # -----------------------------------------------------
-
-    final_filter = (
-        rsi_condition &
-        rs_condition
-    )
-
-    result = df.loc[final_filter].copy()
-
-    if result.empty:
-        return pd.DataFrame()
-
-    # -----------------------------------------------------
-    # SORT RESULTS
-    # -----------------------------------------------------
-
-    return (
-        result
-        .sort_values(
-            ["signal_date", "symbol"],
-            ascending=[False, True]
+        india_filter = (
+            # India equities only: daily close >= INR 100.
+            (df["signal_close"] >= 100) &
+            # India equities only: market cap > INR 1000 crore.
+            (market_cap_crores > 1000) &
+            # Daily price change < 5%.
+            (df["signal_pct_price_change"] < 5)
         )
-        .reset_index(drop=True)
-    )
 
+        return df.loc[india_filter].reset_index(drop=True)
 
-# --------------------------------------------------------------------------
+    return df.reset_index(drop=True)
