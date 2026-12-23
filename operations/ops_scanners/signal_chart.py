@@ -1,5 +1,4 @@
-"""TradingView-style signal chart (TradingView Lightweight Charts)."""
-
+# operations/ops_scanners/signal_chart.py
 import html
 import json
 from typing import Any
@@ -91,7 +90,7 @@ const rs = line(2, 'rs', 'RS', BLUE, 2, {lastValueVisible: true,
   priceFormat: {type: 'price', precision: 2, minMove: 0.01}});
 line(2, 'rs_ma', 'RS average', ORANGE);
 line(3, 'obv', 'OBV', '#00897b', 2, {lastValueVisible: true, priceFormat: {type: 'volume'}});
-line(3, 'obv_sma_21', 'OBV SMA 21', ORANGE, 1, {priceFormat: {type: 'volume'}});
+line(3, 'obv_sma_13', 'OBV SMA 13', ORANGE, 1, {priceFormat: {type: 'volume'}});
 
 const level = (series, price, color, title, style = L.LineStyle.Dashed) => {
   if (price != null) series.createPriceLine({price, color, title, lineWidth: 1,
@@ -152,10 +151,15 @@ document.getElementById('log').onclick = e => {
 
 
 @st.cache_data(ttl="15m", show_spinner=False)
-def _load_signal_chart_data(symbol_id: int, asset_key: str, signal_date: str) -> pd.DataFrame:
+def _load_signal_chart_data(
+    symbol_id: int,
+    asset_key: str,
+    signal_date: str,
+    timeframe: str,
+) -> pd.DataFrame:
     return fetch_asset_data_around_date(
         symbol_id=symbol_id, asset_key=asset_key, date=signal_date,
-        daysahead=180, daysback=90,
+        timeframe=timeframe, daysahead=180, daysback=90,
     )
 
 
@@ -175,12 +179,11 @@ def _number(value: Any) -> float | None:
 
 def _clean(data: pd.DataFrame) -> pd.DataFrame:
     """Valid, sorted, one row per date."""
-    missing = {"date", "raw_close", *VALUES}.difference(data.columns)
+    missing = {"date", *VALUES}.difference(data.columns)
     if missing:
         raise ValueError(f"Missing chart data columns: {sorted(missing)}")
-    columns = VALUES + [c for c in ("obv_sma_21", "sma_20", "volume") if c in data.columns]
+    columns = VALUES + [c for c in ("obv_sma_13", "sma_20", "volume") if c in data.columns]
     frame = data[["date", *columns]].copy()
-    frame["close"] = data["raw_close"]  # candles use the unadjusted close
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
     frame[columns] = frame[columns].apply(pd.to_numeric, errors="coerce")
     frame = (
@@ -189,12 +192,12 @@ def _clean(data: pd.DataFrame) -> pd.DataFrame:
     )
     frame["time"] = frame.pop("date").dt.strftime("%Y-%m-%d")
     frame = frame.drop_duplicates("time", keep="last").reset_index(drop=True)
-    if "obv_sma_21" not in frame.columns:  # first 20 bars stay blank
-        frame["obv_sma_21"] = frame["obv"].rolling(21).mean()
+    if "obv_sma_13" not in frame.columns:  # first 12 bars stay blank
+        frame["obv_sma_13"] = frame["obv"].rolling(13).mean()
     if "sma_20" not in frame.columns:  # Bollinger middle band is the 20 SMA
         frame["sma_20"] = frame["bb_middle"]
     if frame.empty:
-        raise ValueError("No valid weekly price rows to chart")
+        raise ValueError("No valid price rows to chart")
     return frame
 
 
@@ -220,17 +223,21 @@ def render_chart_pane(
         st.error("The asset type is unavailable. Run the scan again.")
         return
     signal_date = pd.Timestamp(signal_date)
+    timeframe = str(signal.get("Signal Timeframe", "1wk"))
 
     try:
         with st.spinner("Loading price history..."):
             data = _load_signal_chart_data(
-                int(symbol_id), asset_key, signal_date.date().isoformat()
+                int(symbol_id),
+                asset_key,
+                signal_date.date().isoformat(),
+                timeframe,
             )
-        weekly = data.loc[data["timeframe"] == "1wk"]
-        if weekly.empty:
-            st.info("No weekly price history found for this signal.")
+        timeframe_data = data.loc[data["timeframe"] == timeframe]
+        if timeframe_data.empty:
+            st.info(f"No {timeframe} price history found for this signal.")
             return
-        frame = _clean(weekly)
+        frame = _clean(timeframe_data)
 
         # Last bar on or before the signal date
         at = max(int((frame["time"] <= f"{signal_date:%Y-%m-%d}").sum()) - 1, 0)
@@ -246,7 +253,7 @@ def render_chart_pane(
         ]), unsafe_allow_html=True)
 
         payload = json.dumps({
-            "title": f"{symbol or int(symbol_id)}, 1W",
+            "title": f"{symbol or int(symbol_id)}, {timeframe}",
             "rows": json.loads(frame.to_json(orient="records")),
             "signal": frame["time"].iloc[at],
             "high": _number(signal.get("signal_high")),

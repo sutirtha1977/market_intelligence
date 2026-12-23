@@ -226,10 +226,11 @@ def fetch_asset_data_around_date(
     symbol_id: int,
     asset_key: str,
     date: str | Date | datetime | pd.Timestamp,
+    timeframe: str,
     daysahead: int,
     daysback: int,
 ) -> pd.DataFrame:
-    """Fetch daily and weekly price/indicator rows around a calendar date."""
+    """Fetch price/indicator rows for one timeframe around a calendar date."""
 
     tables = ASSET_TABLE_CONFIG.get(asset_key)
     if not tables or "price" not in tables or "indicator" not in tables:
@@ -264,9 +265,8 @@ def fetch_asset_data_around_date(
             p.open,
             p.high,
             p.low,
-            p.close AS raw_close,
+            p.close,
             p.adj_close,
-            COALESCE(NULLIF(p.adj_close, 0), p.close) AS close,
             p.volume,
             p.delv_pct,
             p.pct_price_change,
@@ -277,9 +277,9 @@ def fetch_asset_data_around_date(
             AND i.timeframe = p.timeframe
             AND i.date = p.date
         WHERE p.symbol_id = %(symbol_id)s
-          AND p.timeframe IN ('1d', '1wk')
+          AND p.timeframe = %(timeframe)s
           AND p.date BETWEEN %(start_date)s AND %(end_date)s
-        ORDER BY p.timeframe, p.date
+        ORDER BY p.date
     """
 
     try:
@@ -288,6 +288,7 @@ def fetch_asset_data_around_date(
             get_engine(),
             params={
                 "symbol_id": symbol_id,
+                "timeframe": timeframe,
                 "start_date": start_date,
                 "end_date": end_date,
             },
@@ -297,7 +298,7 @@ def fetch_asset_data_around_date(
         return df
     except Exception as e:
         log(
-            "❌ Error fetching daily and weekly price data for "
+            f"❌ Error fetching {timeframe} price data for "
             f"symbol_id {symbol_id}, asset_key {asset_key}: {e}"
         )
         raise
