@@ -1,7 +1,22 @@
+
+# Virtual environments
 .venv/
+
+# Agent and AI configuration
+.agents/
+.claude/
+
+# Streamlit configuration
+.streamlit/
+
+# Logs
 /logs/
 /audit_trail.log
+
+# Scanner results
 /data/scanner_results/
+
+# macOS
 .DS_Store
 
 # Python bytecode
