@@ -27,17 +27,6 @@ def data_engine(
     engine = get_engine()
 
     # ---------------------------------------------------------
-    # DYNAMIC PRICE FILTER
-    # ---------------------------------------------------------
-
-    price_filter = ""
-
-    if asset_type == "yahoo_india_equity":
-        price_filter = """
-            AND COALESCE(p.adj_close, p.close) >= 100
-        """
-
-    # ---------------------------------------------------------
     # OPTIMIZED WEEKLY SMA 20 CROSSOVER QUERY
     # ---------------------------------------------------------
 
@@ -50,7 +39,12 @@ def data_engine(
         -- ---------------------------------------------
 
         prev.previous_close,
-        prev.previous_sma_20
+        prev.previous_sma_20,
+
+        prev.previous_rsi_3,
+        prev.previous_rsi_9,
+        prev.previous_ema_rsi_9_3,
+        prev.previous_wma_rsi_9_21
 
     FROM {price_table} p
 
@@ -72,10 +66,14 @@ def data_engine(
     LEFT JOIN LATERAL (
 
         SELECT
-            COALESCE(pp.adj_close, pp.close)
-                AS previous_close,
+            pp.close AS previous_close,
 
-            pd.sma_20 AS previous_sma_20
+            pd.sma_20 AS previous_sma_20,
+
+            pd.rsi_3 AS previous_rsi_3,
+            pd.rsi_9 AS previous_rsi_9,
+            pd.ema_rsi_9_3 AS previous_ema_rsi_9_3,
+            pd.wma_rsi_9_21 AS previous_wma_rsi_9_21
 
         FROM {price_table} pp
 
@@ -102,7 +100,10 @@ def data_engine(
 
       AND p.date BETWEEN %(start)s AND %(end)s
 
-      {price_filter}
+      -- WEEKLY CLOSE ABOVE MOVING AVERAGES
+      AND p.close > i.sma_50
+      AND p.close > i.sma_100
+      AND p.close > i.sma_200
 
       -- PREVIOUS WEEK VALUES
       AND prev.previous_close IS NOT NULL
@@ -110,9 +111,6 @@ def data_engine(
 
       -- PREVIOUS WEEK CLOSE <= PREVIOUS WEEK SMA 20
       AND prev.previous_close <= prev.previous_sma_20
-
-      -- CURRENT WEEK CLOSE > CURRENT WEEK SMA 20
-      AND COALESCE(p.adj_close, p.close) > i.sma_20
 
     ORDER BY p.date DESC, s.symbol;
 

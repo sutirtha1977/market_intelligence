@@ -22,6 +22,7 @@ REQUIRED_SIGNAL_COLUMNS = [
     "signal_high",
     "signal_low",
     "signal_close",
+    "signal_adj_close",
     "signal_pct_price_change",
     "marketcap",
     "sector",
@@ -41,17 +42,13 @@ OPTIONAL_SIGNAL_COLUMNS = [
     "signal_bb_upper",
     "signal_bb_middle",
     "signal_bb_lower",
-    "signal_ce_long_stop",
-    "signal_ce_short_stop",
-    "signal_ce_direction",
-    "signal_ce_buy_signal",
-    "signal_ce_sell_signal",
     "signal_rs",
     "signal_rs_ma",
     "signal_rs_slope",
     "signal_rs_ma_rising",
     "signal_rs_ma_falling",
     "signal_obv",
+    "signal_obv_sma_13",
     "signal_obv_sma_21",
 ]
 
@@ -60,6 +57,7 @@ NUMERIC_SIGNAL_COLUMNS = [
     "signal_high",
     "signal_low",
     "signal_close",
+    "signal_adj_close",
     "signal_pct_price_change",
     "marketcap",
     "signal_volume",
@@ -75,20 +73,17 @@ NUMERIC_SIGNAL_COLUMNS = [
     "signal_bb_upper",
     "signal_bb_middle",
     "signal_bb_lower",
-    "signal_ce_long_stop",
-    "signal_ce_short_stop",
-    "signal_ce_direction",
     "signal_rs",
     "signal_rs_ma",
     "signal_rs_slope",
     "signal_obv",
+    "signal_obv_sma_13",
     "signal_obv_sma_21",
 ]
 
 INTEGER_SIGNAL_COLUMNS = {
     "marketcap",
     "signal_volume",
-    "signal_ce_direction",
 }
 
 

@@ -12,7 +12,8 @@ SCANNER_SIGNAL_COLUMNS_SQL = """
     p.high AS signal_high,
     p.low AS signal_low,
     p.open AS signal_open,
-    COALESCE(p.adj_close, p.close) AS signal_close,
+    p.close AS signal_close,
+    p.adj_close AS signal_adj_close,
 
     p.volume AS signal_volume,
     p.delv_pct AS signal_delv_pct,
@@ -33,12 +34,6 @@ SCANNER_SIGNAL_COLUMNS_SQL = """
     i.bb_middle AS signal_bb_middle,
     i.bb_lower AS signal_bb_lower,
 
-    i.ce_long_stop AS signal_ce_long_stop,
-    i.ce_short_stop AS signal_ce_short_stop,
-    i.ce_direction AS signal_ce_direction,
-    i.ce_buy_signal AS signal_ce_buy_signal,
-    i.ce_sell_signal AS signal_ce_sell_signal,
-
     i.rs AS signal_rs,
     i.rs_ma AS signal_rs_ma,
     i.rs_slope AS signal_rs_slope,
@@ -46,5 +41,6 @@ SCANNER_SIGNAL_COLUMNS_SQL = """
     i.rs_ma_falling AS signal_rs_ma_falling,
 
     i.obv AS signal_obv,
+    i.obv_sma_21 AS signal_obv_sma_13,
     i.obv_sma_21 AS signal_obv_sma_21
 """

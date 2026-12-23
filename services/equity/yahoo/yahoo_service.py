@@ -216,6 +216,16 @@ def _download_symbols_data(
                 # Normalize dataframe columns
                 # ------------------------------------------------------
 
+                if not isinstance(symbol_df, pd.DataFrame):
+
+                    log(
+                        f"⚠️ SYMBOL DATA IS NOT A DATAFRAME | "
+                        f"{original_symbol} | "
+                        f"{timeframe}"
+                    )
+
+                    continue
+
                 symbol_df.columns = [
                     str(col).strip()
                     for col in symbol_df.columns
@@ -352,28 +362,10 @@ def _download_symbols_data(
                     continue
 
                 # ------------------------------------------------------
-                # Adjusted price and percentage change
+                # Percentage change based on closing price
                 # ------------------------------------------------------
-
-                symbol_df["price_final"] = (
-                    symbol_df["Adj Close"]
-                )
-
-                invalid_price = (
-                    symbol_df["price_final"].isna()
-                    | (symbol_df["price_final"] <= 0)
-                )
-
-                symbol_df.loc[
-                    invalid_price,
-                    "price_final"
-                ] = symbol_df.loc[
-                    invalid_price,
-                    "Close"
-                ]
-
                 symbol_df["pct_price_change"] = (
-                    symbol_df["price_final"]
+                    symbol_df["Close"]
                     .pct_change(fill_method=None)
                     .replace(
                         [float("inf"), float("-inf")],

@@ -53,19 +53,10 @@ def data_engine(
                 ORDER BY i.date
             ) AS prev_wma_rsi_9_21,
 
-            -- ------------------------------------------
-            -- WEEKLY PRICE RANGE
-            -- ------------------------------------------
-
-            ROUND(
-                (
-                    (
-                        (p.high - p.low)
-                        / NULLIF(p.low, 0)
-                    ) * 100
-                )::numeric,
-                2
-            ) AS signal_range_pct
+            LAG(i.ema_rsi_9_3, 1) OVER (
+                PARTITION BY i.symbol_id, i.timeframe
+                ORDER BY i.date
+            ) AS prev_ema_rsi_9_3
 
         FROM {symbol_table} s
 

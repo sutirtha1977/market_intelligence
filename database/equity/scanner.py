@@ -26,6 +26,7 @@ def create_scanner_tables(cur):
             signal_high REAL,
             signal_low REAL,
             signal_close REAL,
+            signal_adj_close REAL,
 
             signal_pct_price_change REAL,
 
@@ -67,18 +68,6 @@ def create_scanner_tables(cur):
             signal_bb_lower DOUBLE PRECISION,
 
             -- =============================================
-            -- CHANDELIER EXIT
-            -- =============================================
-
-            signal_ce_long_stop DOUBLE PRECISION,
-            signal_ce_short_stop DOUBLE PRECISION,
-
-            signal_ce_direction SMALLINT,
-
-            signal_ce_buy_signal BOOLEAN DEFAULT FALSE,
-            signal_ce_sell_signal BOOLEAN DEFAULT FALSE,
-
-            -- =============================================
             -- RELATIVE STRENGTH
             -- =============================================
 
@@ -94,6 +83,7 @@ def create_scanner_tables(cur):
             -- =============================================
 
             signal_obv DOUBLE PRECISION,
+            signal_obv_sma_13 DOUBLE PRECISION,
             signal_obv_sma_21 DOUBLE PRECISION,
 
             -- =============================================
@@ -139,14 +129,6 @@ def create_scanner_tables(cur):
             ADD COLUMN IF NOT EXISTS signal_bb_upper DOUBLE PRECISION,
             ADD COLUMN IF NOT EXISTS signal_bb_middle DOUBLE PRECISION,
             ADD COLUMN IF NOT EXISTS signal_bb_lower DOUBLE PRECISION,
-
-            ADD COLUMN IF NOT EXISTS signal_ce_long_stop DOUBLE PRECISION,
-            ADD COLUMN IF NOT EXISTS signal_ce_short_stop DOUBLE PRECISION,
-
-            ADD COLUMN IF NOT EXISTS signal_ce_direction SMALLINT,
-
-            ADD COLUMN IF NOT EXISTS signal_ce_buy_signal BOOLEAN DEFAULT FALSE,
-            ADD COLUMN IF NOT EXISTS signal_ce_sell_signal BOOLEAN DEFAULT FALSE,
 
             ADD COLUMN IF NOT EXISTS signal_rs DOUBLE PRECISION,
             ADD COLUMN IF NOT EXISTS signal_rs_ma DOUBLE PRECISION,

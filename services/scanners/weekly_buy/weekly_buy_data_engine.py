@@ -8,7 +8,6 @@ from services.scanners.common.scanner_data_columns import (
     SCANNER_SIGNAL_COLUMNS_SQL,
 )
 
-
 def data_engine(
     asset_type: str,
     start_date: str,
@@ -24,6 +23,11 @@ def data_engine(
     info_table = f"{symbol_table}_info"
 
     engine = get_engine()
+
+    india_price_filter = ""
+
+    if asset_type == "yahoo_india_equity":
+        india_price_filter = "AND signal_close >= 100"
 
     sql = f"""
     WITH weekly_history AS (
@@ -90,6 +94,11 @@ def data_engine(
 
     SELECT *
     FROM weekly_with_lookbacks
+    WHERE signal_close >= signal_sma_20
+      AND signal_close > signal_sma_50
+      AND signal_close > signal_sma_100
+      AND signal_close > signal_sma_200
+      {india_price_filter}
 
     ORDER BY signal_date, symbol;
     """

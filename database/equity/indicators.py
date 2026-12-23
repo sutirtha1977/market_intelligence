@@ -81,22 +81,11 @@ INDICATOR_COLUMNS = {
     "rs_ma_falling": "BOOLEAN",
 
     # -----------------------------------------------------
-    # CHANDELIER EXIT
-    # -----------------------------------------------------
-
-    "ce_long_stop": "DOUBLE PRECISION",
-    "ce_short_stop": "DOUBLE PRECISION",
-
-    "ce_direction": "SMALLINT",
-    "ce_buy_signal": "BOOLEAN DEFAULT FALSE",
-    "ce_sell_signal": "BOOLEAN DEFAULT FALSE",
-
-    # -----------------------------------------------------
     # VOLUME INDICATORS
     # -----------------------------------------------------
 
     "obv": "DOUBLE PRECISION",
-    "obv_sma_10": "DOUBLE PRECISION",
+    "obv_sma_13": "DOUBLE PRECISION",
     "obv_sma_21": "DOUBLE PRECISION",
 }
 
@@ -166,41 +155,12 @@ INDICATOR_COLUMN_REMARKS = {
     "rs_ma_falling": "TRUE when the Relative Strength moving average is falling.",
 
     # -----------------------------------------------------
-    # CHANDELIER EXIT
-    # -----------------------------------------------------
-
-    "ce_long_stop": (
-        "Chandelier Exit Long Stop: Highest High over 10 periods "
-        "minus 2 times ATR(10)."
-    ),
-
-    "ce_short_stop": (
-        "Chandelier Exit Short Stop: Lowest Low over 10 periods "
-        "plus 2 times ATR(10)."
-    ),
-
-    "ce_direction": (
-        "Chandelier Exit direction: 1 = bullish, -1 = bearish. "
-        "Calculated using previous candle's trailing stops."
-    ),
-
-    "ce_buy_signal": (
-        "Chandelier Exit Buy signal: TRUE when direction changes "
-        "from bearish (-1) to bullish (1)."
-    ),
-
-    "ce_sell_signal": (
-        "Chandelier Exit Sell signal: TRUE when direction changes "
-        "from bullish (1) to bearish (-1)."
-    ),
-
-    # -----------------------------------------------------
     # VOLUME INDICATORS
     # -----------------------------------------------------
 
     "obv": "On Balance Volume calculated from closing price and trading volume.",
 
-    "obv_sma_10": "10-period Simple Moving Average of On Balance Volume.",
+    "obv_sma_13": "13-period Simple Moving Average of On Balance Volume.",
     "obv_sma_21": "21-period Simple Moving Average of On Balance Volume.",
 }
 
