@@ -26,6 +26,9 @@ def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
         # RSI(3) > 50.
         (df["signal_rsi_3"] > 50) &
         
+        # OBV > OBV SMA(13).
+        (df["signal_obv"] > df["signal_obv_sma_13"]) &
+        
         # Weekly price change < 10%.
         (df["signal_pct_price_change"] < 10)
     )

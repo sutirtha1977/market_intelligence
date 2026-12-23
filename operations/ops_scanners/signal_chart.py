@@ -159,7 +159,7 @@ def _load_signal_chart_data(
 ) -> pd.DataFrame:
     return fetch_asset_data_around_date(
         symbol_id=symbol_id, asset_key=asset_key, date=signal_date,
-        timeframe=timeframe, daysahead=180, daysback=90,
+        timeframe=timeframe, daysahead=300, daysback=300,
     )
 
 
