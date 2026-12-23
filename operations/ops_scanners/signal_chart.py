@@ -175,11 +175,12 @@ def _number(value: Any) -> float | None:
 
 def _clean(data: pd.DataFrame) -> pd.DataFrame:
     """Valid, sorted, one row per date."""
-    missing = {"date", *VALUES}.difference(data.columns)
+    missing = {"date", "raw_close", *VALUES}.difference(data.columns)
     if missing:
         raise ValueError(f"Missing chart data columns: {sorted(missing)}")
     columns = VALUES + [c for c in ("obv_sma_21", "sma_20", "volume") if c in data.columns]
     frame = data[["date", *columns]].copy()
+    frame["close"] = data["raw_close"]  # candles use the unadjusted close
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
     frame[columns] = frame[columns].apply(pd.to_numeric, errors="coerce")
     frame = (

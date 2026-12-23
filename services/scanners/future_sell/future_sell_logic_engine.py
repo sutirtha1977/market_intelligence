@@ -28,6 +28,8 @@ def logic_engine(
         (df["prev_rsi_9"] > df["prev_wma_rsi_9_21"]) &
         # Current week's RSI(9) is below WMA(RSI(9), 21).
         (df["signal_rsi_9"] < df["signal_wma_rsi_9_21"]) &
+        # RSI(9) < EMA(RSI(9), 3).
+        (df["signal_rsi_9"] < df["signal_ema_rsi_9_3"]) &
         # WMA(RSI(9), 21) is below its previous week's value.
         (
             df["signal_wma_rsi_9_21"] <
