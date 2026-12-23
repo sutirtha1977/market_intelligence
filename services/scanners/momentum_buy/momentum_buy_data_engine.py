@@ -26,6 +26,11 @@ def data_engine(
 
     engine = get_engine()
 
+    india_price_filter = ""
+
+    if asset_type == "yahoo_india_equity":
+        india_price_filter = "AND p.close >= 100"
+
     # ---------------------------------------------------------
     # OPTIMIZED WEEKLY SMA 20 CROSSOVER QUERY
     # ---------------------------------------------------------
@@ -100,7 +105,10 @@ def data_engine(
 
       AND p.date BETWEEN %(start)s AND %(end)s
 
+      {india_price_filter}
+
       -- WEEKLY CLOSE ABOVE MOVING AVERAGES
+      AND p.close >= i.sma_20
       AND p.close > i.sma_50
       AND p.close > i.sma_100
       AND p.close > i.sma_200
@@ -109,8 +117,8 @@ def data_engine(
       AND prev.previous_close IS NOT NULL
       AND prev.previous_sma_20 IS NOT NULL
 
-      -- PREVIOUS WEEK CLOSE <= PREVIOUS WEEK SMA 20
-      AND prev.previous_close <= prev.previous_sma_20
+      -- PREVIOUS WEEK CLOSE < PREVIOUS WEEK SMA 20
+      -- AND prev.previous_close < prev.previous_sma_20
 
     ORDER BY p.date DESC, s.symbol;
 

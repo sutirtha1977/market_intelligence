@@ -68,15 +68,17 @@ def calculate_indicators(
     # PRICE DATA
     # -----------------------------------------------------
 
+    # close_raw = df["close"].to_numpy(dtype=np.float64)
+    # adj_close = df["adj_close"].to_numpy(dtype=np.float64)
+
+    # price = np.where(
+    #     np.isfinite(adj_close) & (adj_close > 0),
+    #     adj_close,
+    #     close_raw
+    # ).astype(np.float64)
     close_raw = df["close"].to_numpy(dtype=np.float64)
-    adj_close = df["adj_close"].to_numpy(dtype=np.float64)
 
-    price = np.where(
-        np.isfinite(adj_close) & (adj_close > 0),
-        adj_close,
-        close_raw
-    ).astype(np.float64)
-
+    price = close_raw
     volume = df["volume"].to_numpy(dtype=np.float64)
 
     # -----------------------------------------------------
