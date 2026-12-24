@@ -104,13 +104,8 @@ def fetch_scanner_signals_with_latest_data(cur, asset_type):
                         i.rs_ma_rising,
                         i.rs_ma_falling,
 
-                        i.ce_long_stop,
-                        i.ce_short_stop,
-                        i.ce_direction,
-                        i.ce_buy_signal,
-                        i.ce_sell_signal,
-
                         i.obv,
+                        i.obv_sma_13,
                         i.obv_sma_21
 
                     FROM {price_table} p
@@ -158,13 +153,8 @@ def fetch_scanner_signals_with_latest_data(cur, asset_type):
                         i.rs_ma_rising,
                         i.rs_ma_falling,
 
-                        i.ce_long_stop,
-                        i.ce_short_stop,
-                        i.ce_direction,
-                        i.ce_buy_signal,
-                        i.ce_sell_signal,
-
                         i.obv,
+                        i.obv_sma_13,
                         i.obv_sma_21
 
                     FROM {price_table} p
@@ -220,13 +210,8 @@ def fetch_scanner_signals_with_latest_data(cur, asset_type):
                 d.rs_ma_rising AS daily_rs_ma_rising,
                 d.rs_ma_falling AS daily_rs_ma_falling,
 
-                d.ce_long_stop AS daily_ce_long_stop,
-                d.ce_short_stop AS daily_ce_short_stop,
-                d.ce_direction AS daily_ce_direction,
-                d.ce_buy_signal AS daily_ce_buy_signal,
-                d.ce_sell_signal AS daily_ce_sell_signal,
-
                 d.obv AS daily_obv,
+                d.obv_sma_13 AS daily_obv_sma_13,
                 d.obv_sma_21 AS daily_obv_sma_21,
 
                 -- WEEKLY DATA
@@ -249,13 +234,8 @@ def fetch_scanner_signals_with_latest_data(cur, asset_type):
                 w.rs_ma_rising AS weekly_rs_ma_rising,
                 w.rs_ma_falling AS weekly_rs_ma_falling,
 
-                w.ce_long_stop AS weekly_ce_long_stop,
-                w.ce_short_stop AS weekly_ce_short_stop,
-                w.ce_direction AS weekly_ce_direction,
-                w.ce_buy_signal AS weekly_ce_buy_signal,
-                w.ce_sell_signal AS weekly_ce_sell_signal,
-
                 w.obv AS weekly_obv,
+                w.obv_sma_13 AS weekly_obv_sma_13,
                 w.obv_sma_21 AS weekly_obv_sma_21
 
             FROM recent_signals s

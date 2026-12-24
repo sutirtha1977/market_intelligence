@@ -73,8 +73,6 @@ def _prepare(df: pd.DataFrame) -> pd.DataFrame:
         "Change %": pd.to_numeric(df["signal_pct_price_change"], errors="coerce"),
         "RSI D": pd.to_numeric(df["daily_rsi_9"], errors="coerce"),
         "RSI W": pd.to_numeric(df["weekly_rsi_9"], errors="coerce"),
-        "CE D": df["daily_ce_direction"].map(_arrow),
-        "CE W": df["weekly_ce_direction"].map(_arrow),
     })
     return out.sort_values("Signal date", ascending=False)
 
@@ -86,8 +84,6 @@ _COLUMNS = {
     "Change %": st.column_config.NumberColumn("Change", format="%+.2f%%", width="small"),
     "RSI D": st.column_config.ProgressColumn("RSI D", min_value=0, max_value=100, format="%.0f", width="small"),
     "RSI W": st.column_config.ProgressColumn("RSI W", min_value=0, max_value=100, format="%.0f", width="small"),
-    "CE D": st.column_config.TextColumn("CE D", width="small"),
-    "CE W": st.column_config.TextColumn("CE W", width="small"),
 }
 
 
