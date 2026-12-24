@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--surface); color: var(--text); font: 13px Inter, -apple-system, "Segoe UI", Arial, sans-serif; }
+  #box { display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; }
+  #bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+  #name { margin-right: auto; font-size: 14px; font-weight: 650; }
+  button { padding: 5px 10px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
+  button:hover { background: var(--surface-alt); }
+  button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  button:focus-visible { outline: 2px solid var(--accent); }
+  #wrap { position: relative; flex: 1; min-height: 0; }
+  #chart { position: absolute; inset: 0; }
+  .legend { position: absolute; left: 10px; right: 84px; z-index: 3; display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--text-2); font-size: 12px; line-height: 18px; pointer-events: none; }
+  .legend span { white-space: nowrap; }
+  .legend i { display: inline-block; width: 10px; height: 3px; margin-right: 5px; border-radius: 2px; vertical-align: middle; }
+  .legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #error { padding: 40px 20px; text-align: center; color: var(--text-2); }
+</style>
+</head>
+<body>
+<div id="box">
+  <div id="bar"><span id="name"></span></div>
+  <div id="wrap"><div id="chart"></div></div>
+</div>
+<script src="__LIBRARY__" integrity="__INTEGRITY__" crossorigin="anonymous"></script>
+<script>
+const D = __DATA__, T = D.theme, L = window.LightweightCharts;
+for (const [name, value] of Object.entries(T)) document.documentElement.style.setProperty('--' + name, value);
+document.getElementById('name').textContent = D.title;
+const wrap = document.getElementById('wrap');
+if (!L) {
+  wrap.innerHTML = '<div id="error">The chart library could not load. Check your internet connection, then reload the page.</div>';
+} else {
+  const rows = D.rows, last = rows.length - 1;
+  const chart = L.createChart(document.getElementById('chart'), {
+    autoSize: true,
+    layout: { background: { color: T.surface }, textColor: T['text-2'], fontSize: 11, panes: { separatorColor: T.border } },
+    grid: { vertLines: { color: T['surface-alt'] }, horzLines: { color: T['surface-alt'] } },
+    crosshair: { mode: L.CrosshairMode.Normal },
+    rightPriceScale: { borderColor: T.border, minimumWidth: 72 },
+    timeScale: { borderColor: T.border, rightOffset: 6 },
+  });
+  const up = row => row.close >= row.open;
+  const point = key => row => row[key] == null ? { time: row.time } : { time: row.time, value: row[key] };
+
+  // Price pane: candles or a close line, then optional volume.
+  const main = D.style === 'line'
+    ? chart.addSeries(L.LineSeries, { color: T.accent, lineWidth: 2, priceLineVisible: false })
+    : chart.addSeries(L.CandlestickSeries, { upColor: T.up, downColor: T.down, wickUpColor: T.up, wickDownColor: T.down, borderVisible: false });
+  main.setData(D.style === 'line' ? rows.map(point('close')) : rows);
+  if (D.volume) {
+    const volume = chart.addSeries(L.HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
+    volume.setData(rows.map(row => ({ time: row.time, value: row.volume ?? 0, color: (up(row) ? T.up : T.down) + '59' })));
+    chart.priceScale('volume').applyOptions({ scaleMargins: { top: .82, bottom: 0 } });
+  }
+
+  const level = (series, item) => item.price != null && series.createPriceLine({
+    price: item.price, color: item.color, title: item.title || '', lineWidth: 1,
+    lineStyle: item.solid ? L.LineStyle.Solid : L.LineStyle.Dashed, axisLabelVisible: !!item.title,
+  });
+  D.panes.forEach((pane, index) => {
+    const added = pane.lines.map(line => {
+      const options = { color: line.color, lineWidth: line.width || 1, priceLineVisible: false, lastValueVisible: !!line.last, crosshairMarkerVisible: false };
+      if (pane.compact) options.priceFormat = { type: 'volume' };
+      if (pane.range) options.autoscaleInfoProvider = () => ({ priceRange: { minValue: pane.range[0], maxValue: pane.range[1] } });
+      const series = chart.addSeries(L.LineSeries, options, index);
+      series.setData(rows.map(point(line.key)));
+      return series;
+    });
+    (pane.levels || []).forEach(item => level(index ? added[0] : main, item));
+  });
+  if (D.marker) L.createSeriesMarkers(main, [{
+    time: D.marker.time, text: 'Signal', color: D.marker.short ? T.down : T.accent,
+    position: D.marker.short ? 'aboveBar' : 'belowBar', shape: D.marker.short ? 'arrowDown' : 'arrowUp',
+  }]);
+  chart.panes().forEach((pane, index) => pane.setStretchFactor(D.panes[index].weight));
+
+  // Legends follow the crosshair and rest on the latest bar.
+  const byTime = new Map(rows.map(row => [row.time, row]));
+  const plain = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+  const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 });
+  const legends = D.panes.map(() => {
+    const element = wrap.appendChild(document.createElement('div'));
+    element.className = 'legend';
+    return element;
+  });
+  const entry = (label, value, format, color) => {
+    const item = document.createElement('span');
+    if (color) item.appendChild(document.createElement('i')).style.background = color;
+    item.append(label + ' ');
+    item.appendChild(document.createElement('b')).textContent = value == null ? 'n/a' : format.format(value);
+    return item;
+  };
+  const show = time => {
+    const row = byTime.get(time) || rows[last];
+    let top = 6;
+    chart.panes().forEach((pane, index) => {
+      const { lines, compact: short } = D.panes[index];
+      const items = lines.map(line => entry(line.label, row[line.key], short ? compact : plain, line.color));
+      if (!index) items.unshift(...[['O', 'open'], ['H', 'high'], ['L', 'low'], ['C', 'close']].map(([label, key]) => entry(label, row[key], plain)));
+      legends[index].style.top = top + 'px';
+      legends[index].replaceChildren(...items);
+      top += pane.getHeight() + 1;
+    });
+  };
+  chart.subscribeCrosshairMove(event => show(event.time));
+  new ResizeObserver(() => requestAnimationFrame(() => show())).observe(wrap);
+
+  // Range buttons. A signal stays in view even when it is older than the range.
+  const bar = document.getElementById('bar');
+  const at = D.marker ? rows.findIndex(row => row.time === D.marker.time) : last;
+  const buttons = D.ranges.map(([label, bars]) => {
+    const button = bar.appendChild(document.createElement('button'));
+    button.textContent = label;
+    button.onclick = () => {
+      buttons.forEach(other => other.setAttribute('aria-pressed', other === button));
+      if (!bars) return chart.timeScale().fitContent();
+      chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(last - bars + 1, at - 6)), to: last + 6 });
+    };
+    return button;
+  });
+  buttons[D.range].click();
+  const log = bar.appendChild(document.createElement('button'));
+  log.textContent = 'Log scale';
+  log.setAttribute('aria-pressed', false);
+  log.onclick = () => {
+    const on = log.getAttribute('aria-pressed') !== 'true';
+    log.setAttribute('aria-pressed', on);
+    main.priceScale().applyOptions({ mode: on ? 1 : 0 });
+  };
+}
+</script>
+</body>
+</html>

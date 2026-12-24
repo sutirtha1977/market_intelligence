@@ -1,16 +1,12 @@
 # database/equity/nse_tables.py
 
-from psycopg2 import sql
 from config.logger import log
-
 
 # =========================================================
 # CREATE INDEX CONSTITUENTS TABLE
 # =========================================================
 
 def create_index_constituents_table(cur):
-
-    table = "nse_india_index_constituents"
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS nse_india_index_constituents (

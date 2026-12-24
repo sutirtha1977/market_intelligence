@@ -1,63 +1,38 @@
-# services/indicator/indicator_engine.py
-import traceback
-import warnings
-from typing import Callable, List, Optional
+"""Technical indicators: calculation and bulk refresh."""
+
+from collections.abc import Callable, Iterator
 
 import numpy as np
 import pandas as pd
 import talib
 
-from psycopg2 import sql
-from psycopg2.extras import execute_values
-
-from tqdm import tqdm
-
-from database.connection import (
-    get_engine,
-    get_db_connection_cm
-)
-
 from config.constants import FREQUENCIES
-from config.db_config import ASSET_TABLE_CONFIG
-from services.common.validation_service import validate_dataframe_columns
+from config.db_config import ASSET_KEYS, asset_tables
 from config.logger import log
-
-
-# =========================================================
-# CONFIGURATION
-# =========================================================
-
-warnings.simplefilter(action="ignore", category=UserWarning)
+from database.connection import get_db_connection_cm
+from database.query import fetch_frame, fetch_rows, upsert_frame
+from services.common.validation_service import validate_dataframe_columns
 
 SYMBOL_BATCH_SIZE = 50
-INSERT_PAGE_SIZE = 1000
+PRICE_INPUTS = ["date", "open", "high", "low", "close", "adj_close", "volume"]
+
 
 # =========================================================
 # CALCULATE INDICATORS
 # =========================================================
 
-def calculate_indicators(
-    df: pd.DataFrame,
-    asset_id: Optional[int] = None,
-    timeframe: Optional[str] = None
-) -> pd.DataFrame:
+def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
+    """Compute every engine-owned indicator for one symbol and timeframe.
+
+    Uses raw close. Warm-up bars are stored as 0, matching the column defaults.
+    Relative strength is owned by `rs_engine` and is not touched here.
+    """
 
     validate_dataframe_columns(
         df,
-        [
-            "date",
-            "open",
-            "high",
-            "low",
-            "close",
-            "adj_close",
-            "volume"
-        ],
+        PRICE_INPUTS,
         context="Calculate indicators",
     )
-
-    if df.empty:
-        return pd.DataFrame()
 
     if not df["date"].is_monotonic_increasing:
         df = df.sort_values("date")
@@ -68,17 +43,7 @@ def calculate_indicators(
     # PRICE DATA
     # -----------------------------------------------------
 
-    # close_raw = df["close"].to_numpy(dtype=np.float64)
-    # adj_close = df["adj_close"].to_numpy(dtype=np.float64)
-
-    # price = np.where(
-    #     np.isfinite(adj_close) & (adj_close > 0),
-    #     adj_close,
-    #     close_raw
-    # ).astype(np.float64)
-    close_raw = df["close"].to_numpy(dtype=np.float64)
-
-    price = close_raw
+    price = df["close"].to_numpy(dtype=np.float64)
     volume = df["volume"].to_numpy(dtype=np.float64)
 
     # -----------------------------------------------------
@@ -86,8 +51,6 @@ def calculate_indicators(
     # -----------------------------------------------------
 
     out = pd.DataFrame(index=df.index)
-
-    out["date"] = df["date"]
 
     # =====================================================
     # 1. EMA
@@ -181,308 +144,75 @@ def calculate_indicators(
     # FINAL CLEANUP
     # =====================================================
 
-    return (
-        out.replace([np.inf, -np.inf], np.nan)
-        .round(2)
-        .fillna(0)
-    )
-
-
-# =========================================================
-# BUILD UPSERT SQL
-# =========================================================
-
-def build_upsert_sql(conn, indicator_table, columns):
-
-    insert_columns = [
-        "symbol_id",
-        "timeframe",
-        *columns
-    ]
-
-    column_sql = sql.SQL(", ").join(
-        sql.Identifier(column)
-        for column in insert_columns
-    )
-
-    update_columns = [
-        column
-        for column in insert_columns
-        if column not in ("symbol_id", "timeframe", "date")
-    ]
-
-    update_sql = sql.SQL(", ").join(
-        sql.SQL("{} = EXCLUDED.{}").format(
-            sql.Identifier(column),
-            sql.Identifier(column)
-        )
-        for column in update_columns
-    )
-
-    query = sql.SQL("""
-        INSERT INTO {} ({})
-        VALUES %s
-        ON CONFLICT (symbol_id, timeframe, date)
-        DO UPDATE SET {}
-    """).format(
-        sql.Identifier(indicator_table),
-        column_sql,
-        update_sql
-    )
-
-    return query.as_string(conn)
+    out = out.replace([np.inf, -np.inf], np.nan).round(2).fillna(0)
+    out.insert(0, "date", df["date"])
+    return out
 
 
 # =========================================================
 # REFRESH INDICATORS
 # =========================================================
 
+def _batches(items: list[int], size: int) -> Iterator[list[int]]:
+    for start in range(0, len(items), size):
+        yield items[start:start + size]
+
+
+def _calculate_batch(prices: pd.DataFrame, timeframe: str) -> pd.DataFrame:
+    """Calculate indicators for a price frame holding several symbols."""
+    results = [
+        calculate_indicators(rows.drop(columns="symbol_id")).assign(symbol_id=symbol_id)
+        for symbol_id, rows in prices.groupby("symbol_id", sort=False)
+    ]
+    return pd.concat(results, ignore_index=True).assign(timeframe=timeframe)
+
+
 def refresh_indicators(
-    asset_types: Optional[List[str]] = None,
-    progress_callback: Optional[Callable[[str, int, int], None]] = None,
-) -> None:
+    asset_types: list[str] | None = None,
+    progress_callback: Callable[[str, int, int], None] | None = None,
+) -> int:
+    """Recalculate and store indicators. Returns rows inserted or changed.
 
-    try:
-
-        log("🛠 refresh_indicators started")
-
-        asset_keys = asset_types or [
-            key
-            for key, tables in ASSET_TABLE_CONFIG.items()
-            if all(
-                column in tables
-                for column in ("symbol", "price", "indicator")
+    The full history is recalculated because EMA and RSI are recursive, but
+    only rows whose values changed are written. Each batch commits on its own,
+    so an interrupted refresh keeps completed work and can simply be rerun.
+    """
+    changed = 0
+    for asset_key in asset_types or ASSET_KEYS:
+        tables = asset_tables(asset_key)
+        symbol_ids = [
+            row["symbol_id"]
+            for row in fetch_rows(
+                f"SELECT symbol_id FROM {tables['symbol']} ORDER BY symbol_id"
             )
         ]
+        log(f"Refreshing indicators | asset={asset_key} | symbols={len(symbol_ids)}")
 
-        engine = get_engine()
-
-        # -------------------------------------------------
-        # INDICATORS CALCULATED BY THIS ENGINE
-        # -------------------------------------------------
-
-        indicator_columns = [
-            "date",
-
-            "ema_3",
-            "ema_5",
-            "ema_7",
-            "ema_9",
-            "ema_10",
-
-            "sma_20",
-            "sma_50",
-            "sma_100",
-            "sma_200",
-
-            "sma_10_vol",
-            "sma_20_vol",
-
-            "rsi_3",
-            "rsi_9",
-            "rsi_14",
-            "rsi_10_ema_21",
-
-            "ema_rsi_9_3",
-            "ema_rsi_9_5",
-            "wma_rsi_9_21",
-
-            "bb_upper",
-            "bb_middle",
-            "bb_lower",
-
-            # OBV
-            "obv",
-            "obv_sma_13",
-            "obv_sma_21"
-        ]
-
-        with get_db_connection_cm() as write_conn:
-
-            for asset_key in asset_keys:
-
-                tables = ASSET_TABLE_CONFIG[asset_key]
-
-                symbol_table = tables["symbol"]
-                price_table = tables["price"]
-                indicator_table = tables["indicator"]
-
-                log(f"🔄 REFRESHING {indicator_table}")
-
-                # IMPORTANT:
-                # No TRUNCATE here.
-                # RS is calculated independently.
-                # Existing RS values must be preserved.
-
-                asset_ids = pd.read_sql(
+        for timeframe in FREQUENCIES:
+            done = 0
+            if progress_callback:
+                progress_callback(timeframe, done, len(symbol_ids))
+            for batch in _batches(symbol_ids, SYMBOL_BATCH_SIZE):
+                prices = fetch_frame(
                     f"""
-                    SELECT symbol_id
-                    FROM {symbol_table}
-                    ORDER BY symbol_id
+                    SELECT symbol_id, {", ".join(PRICE_INPUTS)}
+                    FROM {tables["price"]}
+                    WHERE symbol_id = ANY(%(ids)s) AND timeframe = %(timeframe)s
+                    ORDER BY symbol_id, date
                     """,
-                    engine
-                )["symbol_id"].tolist()
-
-                total_assets = len(asset_ids)
-
-                insert_sql = build_upsert_sql(
-                    write_conn,
-                    indicator_table,
-                    indicator_columns
+                    {"ids": batch, "timeframe": timeframe},
                 )
-
-                # -----------------------------------------
-                # PROCESS EACH TIMEFRAME
-                # -----------------------------------------
-
-                for timeframe in FREQUENCIES:
-
-                    log(
-                        f"✅ UPDATING {indicator_table} "
-                        f"| TIMEFRAME={timeframe}"
-                    )
-
-                    if progress_callback:
-                        progress_callback(
-                            timeframe,
-                            0,
-                            total_assets
+                if not prices.empty:
+                    indicators = _calculate_batch(prices, timeframe)
+                    with get_db_connection_cm() as conn:
+                        changed += upsert_frame(
+                            conn,
+                            tables["indicator"],
+                            indicators,
+                            ["symbol_id", "timeframe", "date"],
                         )
-
-                    terminal_progress = (
-                        None
-                        if progress_callback
-                        else tqdm(
-                            total=total_assets,
-                            ncols=100,
-                            desc=timeframe
-                        )
-                    )
-
-                    completed_assets = 0
-
-                    try:
-
-                        for start in range(
-                            0,
-                            total_assets,
-                            SYMBOL_BATCH_SIZE
-                        ):
-
-                            asset_batch = asset_ids[
-                                start:start + SYMBOL_BATCH_SIZE
-                            ]
-
-                            placeholders = ",".join(
-                                ["%s"] * len(asset_batch)
-                            )
-
-                            price_rows = pd.read_sql(
-                                f"""
-                                SELECT
-                                    symbol_id,
-                                    date,
-                                    open,
-                                    high,
-                                    low,
-                                    close,
-                                    adj_close,
-                                    volume
-                                FROM {price_table}
-                                WHERE symbol_id IN ({placeholders})
-                                  AND timeframe = %s
-                                ORDER BY symbol_id, date
-                                """,
-                                engine,
-                                params=(
-                                    *asset_batch,
-                                    timeframe
-                                ),
-                            )
-
-                            asset_data = {
-                                symbol_id: rows.drop(
-                                    columns="symbol_id"
-                                ).reset_index(drop=True)
-
-                                for symbol_id, rows in price_rows.groupby(
-                                    "symbol_id",
-                                    sort=False
-                                )
-                            }
-
-                            # ---------------------------------
-                            # PROCESS EACH SYMBOL
-                            # ---------------------------------
-
-                            for asset_id in asset_batch:
-
-                                symbol_data = asset_data.get(asset_id)
-
-                                if (
-                                    symbol_data is not None
-                                    and not symbol_data.empty
-                                ):
-
-                                    indicators = calculate_indicators(
-                                        symbol_data,
-                                        asset_id=asset_id,
-                                        timeframe=timeframe
-                                    )
-
-                                    if not indicators.empty:
-
-                                        rows = [
-                                            (
-                                                asset_id,
-                                                timeframe,
-                                                *values
-                                            )
-                                            for values in indicators[
-                                                indicator_columns
-                                            ].itertuples(
-                                                index=False,
-                                                name=None
-                                            )
-                                        ]
-
-                                        with write_conn.cursor() as cur:
-
-                                            execute_values(
-                                                cur,
-                                                insert_sql,
-                                                rows,
-                                                page_size=INSERT_PAGE_SIZE
-                                            )
-
-                                completed_assets += 1
-
-                                if terminal_progress is not None:
-                                    terminal_progress.update(1)
-
-                                if progress_callback:
-                                    progress_callback(
-                                        timeframe,
-                                        completed_assets,
-                                        total_assets
-                                    )
-
-                    finally:
-
-                        if terminal_progress is not None:
-                            terminal_progress.close()
-
-                write_conn.commit()
-
-                log(f"✅ COMPLETED {indicator_table}")
-
-        log("✅ INDICATORS REFRESH COMPLETED SUCCESSFULLY")
-
-    except Exception:
-
-        log(
-            f"❌ REFRESH_INDICATORS FAILED\n"
-            f"{traceback.format_exc()}"
-        )
-
-        raise
+                done += len(batch)
+                if progress_callback:
+                    progress_callback(timeframe, done, len(symbol_ids))
+    log(f"Indicators refreshed | changed={changed}")
+    return changed

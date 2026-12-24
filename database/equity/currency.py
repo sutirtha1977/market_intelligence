@@ -1,8 +1,8 @@
 # database/equity/currency.py
 
 from psycopg2.extras import execute_values
-from config.logger import log
 
+from config.logger import log
 
 # =========================================================
 # CURRENCY MASTER DATA

@@ -1,320 +1,144 @@
-# services/nse/nse_overview_service.py
+"""Read models for the NSE index pages."""
+
+import calendar
 
 import pandas as pd
-from database.connection import get_db_connection_cm
-from config.logger import log
-from config.db_config import ASSET_TABLE_CONFIG
 
-# --------------------------------------------------------------------------
+from config.constants import FREQUENCIES
+from config.db_config import ASSET_TABLE_CONFIG, NSE_INDEX, asset_tables
+from database.query import fetch_frame
+
+MONTHS = list(calendar.month_abbr)[1:]
+
+
 def get_index_overview() -> pd.DataFrame:
-    
-    tables = ASSET_TABLE_CONFIG["nse_india_index"]
-    symbols_table = tables["symbol"]
-    price_table = tables["price"]
-    srt_table = tables["srt"]
+    """Latest close, SRT range and distance-from-high inputs for each index."""
+    tables = ASSET_TABLE_CONFIG[NSE_INDEX]
+    frame = fetch_frame(
+        f"""
+        WITH latest AS (
+            SELECT MAX(date) AS day FROM {tables["price"]} WHERE timeframe = '1d'
+        ),
+        all_time AS (
+            SELECT symbol_id, MAX(high) AS ath
+            FROM {tables["price"]}
+            WHERE timeframe = '1d'
+            GROUP BY symbol_id
+        ),
+        last_year AS (
+            SELECT symbol_id,
+                   MAX(high) AS high_52w,
+                   MAX(close) FILTER (WHERE date = (SELECT day FROM latest)) AS close
+            FROM {tables["price"]}
+            WHERE timeframe = '1d' AND date >= (SELECT day FROM latest) - 365
+            GROUP BY symbol_id
+        ),
+        srt_range AS (
+            SELECT index_id, MIN(srt) AS min_srt, MAX(srt) AS max_srt
+            FROM {tables["srt"]}
+            WHERE timeframe = '1d'
+            GROUP BY index_id
+        )
+        SELECT s.symbol_id,
+               s.symbol AS "Symbol", s.exchange AS "Type",
+               today.srt AS "SRT", r.min_srt AS "Min SRT", r.max_srt AS "Max SRT",
+               y.close AS "Close", COALESCE(a.ath, 0) AS "ATH",
+               COALESCE(y.high_52w, 0) AS "52W High",
+               l.day AS "Date"
+        FROM {tables["symbol"]} s
+        CROSS JOIN latest l
+        JOIN last_year y ON y.symbol_id = s.symbol_id AND y.close IS NOT NULL
+        JOIN all_time a ON a.symbol_id = s.symbol_id
+        LEFT JOIN srt_range r ON r.index_id = s.symbol_id
+        LEFT JOIN {tables["srt"]} today
+            ON today.index_id = s.symbol_id
+           AND today.timeframe = '1d'
+           AND today.date = l.day
+        WHERE s.symbol <> 'India VIX'
+        ORDER BY today.srt ASC
+        """
+    )
+    if frame.empty:
+        return frame
+    ratios = ["SRT", "Min SRT", "Max SRT"]
+    frame[ratios] = frame[ratios].apply(pd.to_numeric).round(2)
+    prices = ["Close", "ATH", "52W High"]
+    frame[prices] = frame[prices].apply(pd.to_numeric).round(0).astype("Int64")
+    return frame
 
-    try:
-        with get_db_connection_cm() as conn:
-            with conn.cursor() as cur:
 
-                query = f"""
-                    WITH latest_price_date AS (
-                        SELECT MAX(date) AS max_date
-                        FROM {price_table}
-                        WHERE timeframe = '1d'
-                    ),
-
-                    latest_price AS (
-                        SELECT
-                            p.symbol_id,
-                            p.close
-                        FROM {price_table} p
-                        JOIN latest_price_date d
-                          ON p.date = d.max_date
-                        WHERE p.timeframe = '1d'
-                    ),
-
-                    latest_srt AS (
-                        SELECT
-                            m.index_id,
-                            m.srt
-                        FROM {srt_table} m
-                        JOIN latest_price_date d
-                          ON m.date = d.max_date
-                    ),
-
-                    hist AS (
-                        SELECT
-                            m.index_id,
-                            MIN(m.srt) AS min_srt,
-                            MAX(m.srt) AS max_srt
-                        FROM {srt_table} m
-                        GROUP BY m.index_id
-                    ),
-
-                    ath AS (
-                        SELECT
-                            p.symbol_id,
-                            COALESCE(MAX(p.high), 0) AS ath
-                        FROM {price_table} p
-                        WHERE p.timeframe = '1d'
-                        GROUP BY p.symbol_id
-                    ),
-
-                    high_52w AS (
-                        SELECT
-                            p.symbol_id,
-                            COALESCE(MAX(p.high), 0) AS high_52w
-                        FROM {price_table} p
-                        JOIN latest_price_date d
-                          ON p.date >= d.max_date - INTERVAL '365 days'
-                        WHERE p.timeframe = '1d'
-                        GROUP BY p.symbol_id
-                    )
-
-                    SELECT
-                        s.symbol_id AS symbol_id,
-                        s.symbol AS symbol,
-                        s.exchange AS type,
-                        latest_srt.srt AS srt,
-                        hist.min_srt AS min_srt,
-                        hist.max_srt AS max_srt,
-                        COALESCE(lp.close, 0) AS close,
-                        COALESCE(ath.ath, 0) AS ath,
-                        COALESCE(h52.high_52w, 0) AS high_52w,
-                        (SELECT max_date FROM latest_price_date) AS date
-
-                    FROM {symbols_table} s
-                    LEFT JOIN latest_srt ON latest_srt.index_id = s.symbol_id
-                    LEFT JOIN hist ON hist.index_id = s.symbol_id
-                    LEFT JOIN latest_price lp ON lp.symbol_id = s.symbol_id
-                    LEFT JOIN ath ON ath.symbol_id = s.symbol_id
-                    LEFT JOIN high_52w h52 ON h52.symbol_id = s.symbol_id
-
-                    WHERE s.symbol <> 'India VIX'
-                      AND lp.close IS NOT NULL
-
-                    ORDER BY latest_srt.srt ASC;
-                """
-
-                cur.execute(query)
-                rows = cur.fetchall()
-
-        if not rows:
-            log("ℹ No SRT data found")
-            return pd.DataFrame()
-
-        df = pd.DataFrame(rows, columns=[
-            "symbol_id", "Symbol", "Type", "SRT", "Min SRT", "Max SRT",
-            "Close", "ATH", "52W High", "Date"
-        ])
-
-        # ================= CLEAN =================
-        df["Symbol"] = df["Symbol"].astype(str)
-
-        df[["SRT", "Min SRT", "Max SRT"]] = df[
-            ["SRT", "Min SRT", "Max SRT"]
-        ].apply(pd.to_numeric, errors="coerce").round(2)
-
-        # ===== INTEGER FIELDS =====
-        for col in ["Close", "ATH", "52W High"]:
-            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).round(0).astype("Int64")
-
-        # ===== DATE FORMAT =====
-        df["Date"] = pd.to_datetime(df["Date"]).dt.strftime("%d-%b-%Y")
-
-        return df
-
-    except Exception as e:
-        log(f"❌ Error fetching SRT data: {e}")
-        return pd.DataFrame()
-
-# --------------------------------------------------------------------------  
 def fetch_index_rsi_crossovers(
-    range_min,
-    range_max,
-    asset_key="nse_india_index",
-    timeframe="1d"
+    range_min: float,
+    range_max: float,
+    asset_key: str = NSE_INDEX,
+    timeframe: str = "1d",
 ) -> pd.DataFrame:
+    """Indices whose RSI(9) crossed above WMA(RSI 9, 21) on the latest bar.
 
-    try:
-        tables = ASSET_TABLE_CONFIG[asset_key]
-        symbols_table = tables["symbol"]
-        price_table = tables["price"]
-        indicators_table = tables["indicator"]
+    Only crossings with `range_min < WMA < range_max` are returned. The two
+    newest bars per index are read through the primary key.
+    """
+    tables = asset_tables(asset_key)
+    if timeframe not in FREQUENCIES:
+        raise ValueError(f"Unknown timeframe: {timeframe!r}")
+    return fetch_frame(
+        f"""
+        SELECT s.name AS "Symbol", bar.date AS "Date",
+               ROUND(bar.rsi_9::numeric, 2)::float8 AS "RSI_9",
+               ROUND(bar.wma::numeric, 2)::float8 AS "WMA_RSI_9_21"
+        FROM {tables["symbol"]} s
+        CROSS JOIN LATERAL (
+            SELECT date, rsi_9, wma,
+                   LEAD(rsi_9) OVER newest AS prev_rsi,
+                   LEAD(wma) OVER newest AS prev_wma
+            FROM (
+                SELECT date, rsi_9, wma_rsi_9_21 AS wma
+                FROM {tables["indicator"]}
+                WHERE symbol_id = s.symbol_id AND timeframe = %(timeframe)s
+                ORDER BY date DESC
+                LIMIT 2
+            ) recent
+            WINDOW newest AS (ORDER BY date DESC)
+            ORDER BY date DESC
+            LIMIT 1
+        ) bar
+        WHERE bar.rsi_9 > bar.wma
+          AND bar.prev_rsi <= bar.prev_wma
+          AND bar.wma > %(low)s AND bar.wma < %(high)s
+        ORDER BY bar.rsi_9 DESC
+        """,
+        {"timeframe": timeframe, "low": range_min, "high": range_max},
+    )
 
-        with get_db_connection_cm() as conn:
-            with conn.cursor() as cur:
 
-                query = f"""
-                WITH latest_date AS (
-                    SELECT MAX(date) AS max_date
-                    FROM {price_table}
-                    WHERE timeframe = %s
-                ),
+def get_index_monthly_returns(symbol: str, asset_key: str = NSE_INDEX) -> pd.DataFrame:
+    """Monthly % returns: one row per year (ascending), columns Jan..Dec.
 
-                ranked AS (
-                    SELECT 
-                        i.symbol_id,
-                        i.date,
-                        i.rsi_9,
-                        i.wma_rsi_9_21,
-                        ROW_NUMBER() OVER (
-                            PARTITION BY i.symbol_id 
-                            ORDER BY i.date DESC
-                        ) AS rn
-                    FROM {indicators_table} i
-                    JOIN latest_date d
-                      ON i.date <= d.max_date
-                    WHERE i.timeframe = %s
-                ),
+    Months without a bar, and the first stored month (which has no previous
+    close), are NaN so they do not count as 0% returns in any statistic.
+    """
+    tables = asset_tables(asset_key)
+    rows = fetch_frame(
+        f"""
+        SELECT p.date, p.close
+        FROM {tables["price"]} p
+        JOIN {tables["symbol"]} s ON s.symbol_id = p.symbol_id
+        WHERE s.symbol = %(symbol)s AND p.timeframe = '1mo'
+        ORDER BY p.date
+        """,
+        {"symbol": symbol},
+    )
+    if rows.empty:
+        return pd.DataFrame(columns=MONTHS, dtype=float)
 
-                pivot AS (
-                    SELECT
-                        t1.symbol_id,
-                        t1.rsi_9  AS rsi_today,
-                        t1.wma_rsi_9_21 AS wma_today,
-                        t1.date AS latest_date,
-                        t2.rsi_9  AS rsi_prev,
-                        t2.wma_rsi_9_21 AS wma_prev
-                    FROM ranked t1
-                    JOIN ranked t2 
-                        ON t1.symbol_id = t2.symbol_id
-                       AND t1.rn = 1
-                       AND t2.rn = 2
-                )
-
-                SELECT 
-                    s.name AS symbol,
-                    p.latest_date,
-                    ROUND(p.rsi_today::numeric, 2) AS rsi_9,
-                    ROUND(p.wma_today::numeric, 2) AS wma_rsi_9_21
-
-                FROM pivot p
-                JOIN {symbols_table} s 
-                    ON s.symbol_id = p.symbol_id
-
-                WHERE 
-                    p.rsi_today > p.wma_today
-                    AND p.rsi_prev <= p.wma_prev
-                    AND p.wma_today > %s
-                    AND p.wma_today < %s
-
-                ORDER BY p.rsi_today DESC;
-                """
-
-                cur.execute(
-                    query,
-                    (timeframe, timeframe, range_min, range_max)
-                )
-
-                rows = cur.fetchall()
-
-        if not rows:
-            return pd.DataFrame()
-
-        df = pd.DataFrame(rows, columns=[
-            "Symbol", "Date", "RSI_9", "WMA_RSI_9_21"
-        ])
-
-        # ✅ Format date
-        df["Date"] = pd.to_datetime(df["Date"]).dt.strftime("%d-%b-%Y")
-
-        return df
-
-    except Exception as e:
-        log(f"❌ Error fetching RSI crossover data: {e}")
-        return pd.DataFrame()  
-    
-# --------------------------------------------------------------------------
-def get_index_yearly_heatmap(
-    symbol: str,
-    asset_key: str = "nse_india_index"
-) -> pd.DataFrame:
-
-    tables = ASSET_TABLE_CONFIG[asset_key]
-    symbols_table = tables["symbol"]
-    price_table = tables["price"]
-
-    try:
-        with get_db_connection_cm() as conn:
-            with conn.cursor() as cur:
-
-                query = f"""
-                    WITH base AS (
-                        SELECT
-                            EXTRACT(YEAR FROM p.date)::int AS year,
-                            EXTRACT(MONTH FROM p.date)::int AS month,
-                            p.close,
-                            LAG(p.close) OVER (ORDER BY p.date) AS prev_close
-                        FROM {price_table} p
-                        JOIN {symbols_table} s
-                            ON p.symbol_id = s.symbol_id
-                        WHERE s.symbol = %s
-                          AND p.timeframe = '1mo'
-                    )
-
-                    SELECT
-                        year,
-                        month,
-                        ROUND(
-                            CASE
-                                WHEN prev_close IS NULL OR prev_close = 0 THEN 0
-                                ELSE ((close - prev_close) / prev_close * 100)::numeric
-                            END, 2
-                        ) AS pct_return
-
-                    FROM base
-                    ORDER BY year, month;
-                """
-
-                cur.execute(query, (symbol,))
-                rows = cur.fetchall()
-
-        if not rows:
-            return pd.DataFrame()
-
-        df = pd.DataFrame(rows, columns=["Year", "Month", "Return"])
-
-        # --------------------------------------------------
-        # Month mapping
-        # --------------------------------------------------
-        month_map = {
-            1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr",
-            5: "May", 6: "Jun", 7: "Jul", 8: "Aug",
-            9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec"
-        }
-
-        df["Month_Name"] = df["Month"].map(month_map)
-
-        # --------------------------------------------------
-        # Fill missing months (important for heatmap)
-        # --------------------------------------------------
-        all_years = sorted(df["Year"].unique(), reverse=True)
-        all_months = list(month_map.values())
-
-        full_index = pd.MultiIndex.from_product(
-            [all_years, all_months],
-            names=["Year", "Month_Name"]
-        )
-
-        df = (
-            df.set_index(["Year", "Month_Name"])
-              .reindex(full_index, fill_value=0)
-              .reset_index()
-        )
-
-        # --------------------------------------------------
-        # Pivot (READY for heatmap directly)
-        # --------------------------------------------------
-        heatmap_df = df.pivot(
-            index="Year",
-            columns="Month_Name",
-            values="Return"
-        )[all_months]
-
-        return heatmap_df
-
-    except Exception as e:
-        log(f"❌ Error in get_index_yearly_heatmap({symbol}): {e}")
-        return pd.DataFrame()
+    dates = pd.to_datetime(rows["date"])
+    previous = rows["close"].shift(1)
+    returns = ((rows["close"] - previous) / previous.where(previous != 0) * 100).round(2)
+    table = (
+        pd.DataFrame({"Year": dates.dt.year, "Month": dates.dt.month, "Return": returns})
+        .pivot(index="Year", columns="Month", values="Return")
+        .reindex(columns=range(1, 13))
+        .astype(float)
+    )
+    table.columns = MONTHS
+    return table

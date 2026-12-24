@@ -1,59 +1,31 @@
-# operations/ops_admin/admin_ops.py
+"""System admin page."""
 
-import streamlit as st
-from streamlit_option_menu import option_menu
+from collections.abc import Callable
 
-from core.widgets import get_horizontal_tab_styles
+from core.components import view_switch
 
-# IMPORTANT: delay imports (lazy loading)
-def load_yahoo():
+
+def _yahoo() -> None:
     from operations.ops_admin.yahoo_ops import handle_yahoo_operations
     handle_yahoo_operations()
 
-def load_nse():
+
+def _nse() -> None:
     from operations.ops_admin.nse_ops import handle_nse_operations
     handle_nse_operations()
 
-def load_database():
+
+def _database() -> None:
     from operations.ops_admin.database_ops import handle_database_operations
     handle_database_operations()
 
 
-# ----------------------------------------------------------
-# STATE
-# ----------------------------------------------------------
-if "busy" not in st.session_state:
-    st.session_state.busy = False
+WORKSPACES: dict[str, Callable[[], None]] = {
+    "Yahoo Finance": _yahoo,
+    "NSE indices": _nse,
+    "Database": _database,
+}
 
 
-# ----------------------------------------------------------
-# MAIN
-# ----------------------------------------------------------
-def handle_admin_operations():
-
-    # Tabs
-    tab_choice = option_menu(
-        menu_title=None,
-        options=["YAHOO", "NSE", "DATABASE"],
-        icons=[
-            "envelope-fill",
-            "bar-chart-line-fill",
-            "database-fill"
-        ],
-        menu_icon="gear",
-        default_index=0,
-        orientation="horizontal",
-        styles=get_horizontal_tab_styles()
-    )
-
-    # ----------------------------------------------------------
-    # FAST ROUTER (NO SPINNER)
-    # ----------------------------------------------------------
-    if tab_choice == "YAHOO":
-        load_yahoo()
-
-    elif tab_choice == "NSE":
-        load_nse()
-
-    elif tab_choice == "DATABASE":
-        load_database()
+def handle_admin_operations() -> None:
+    WORKSPACES[view_switch("Workspace", list(WORKSPACES), key="admin_workspace")]()

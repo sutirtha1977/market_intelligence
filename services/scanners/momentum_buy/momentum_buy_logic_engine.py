@@ -2,6 +2,7 @@
 
 import pandas as pd
 
+
 def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
     if df is None or df.empty:
         return df
@@ -33,10 +34,10 @@ def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
         (df["signal_wma_rsi_9_21"].between(30, 50)) &
 
         (df["signal_obv"] > df["signal_obv_sma_13"]) &
-        
+
         # Weekly price change < 10%.
         (df["signal_pct_price_change"] < 10)
     )
 
-        
+
     return df.loc[signal_filter].copy()

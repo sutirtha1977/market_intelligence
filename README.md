@@ -1,189 +1,134 @@
 # Market Intelligence
 
-A Python and Streamlit market-intelligence dashboard for market data, technical
-indicators, index and symbol views, scanner signals, strategies, and operational
-workflows. PostgreSQL is used for persisted market data and application records.
-
-## Repository graph
+A Streamlit dashboard for market data, technical indicators, index breadth,
+scanner signals and strategy backtests. Prices and derived data are stored in
+PostgreSQL.
 
 [Explore the repository graph on GitDiagram](https://gitdiagram.com/sutirtha1977/market_intelligence)
 
-## Architecture at a glance
-
-```text
-app.py ──> core/ (shared UI) and operations/ (Streamlit pages)
-operations/ ──> services/ (reusable data access and calculations)
-services/ ──> database/ (PostgreSQL access and schema)
-config/ ──> shared settings used across the application
-data/ ──> local reference inputs
-```
-
-UI rendering belongs in `operations/`; reusable data access and calculations
-belong in `services/`; database connection and schema code belong in `database/`.
+Signals are analytical outputs, not investment recommendations.
 
 ## Getting started
 
-1. Create and activate a Python virtual environment.
-2. Install the pinned dependencies with `pip install -r requirements.txt`.
-3. Configure PostgreSQL access using the project's database configuration.
-4. Start the dashboard with `streamlit run app.py`.
+Requires Python 3.12 or newer and PostgreSQL 14 or newer.
 
-The dashboard's operational actions may fetch external market data or write to
-PostgreSQL. Configure credentials securely for your environment, and review an
-operation before running it against a live database. Market signals are
-analytical outputs, not investment recommendations.
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+createdb market_intelligence
+cp .env.example .env        # then fill in your PostgreSQL user and password
+streamlit run app.py
+```
 
-## File inventory
+On an empty database, open **System admin** and run, in order:
 
-Descriptions below cover all 104 tracked files present when this guide was
-written, plus this new README. Files with `copy` in their names are retained
-alternate snapshots; the app's normal routes use the files without that suffix.
+1. Database > Schema > Create or update tables
+2. Database > Reference data > Import symbol master, then NSE holiday calendar
+3. NSE indices > One-time setup, then Daily update > Run all steps
+4. Yahoo Finance > Prices, then Indicators (technical indicators, then relative strength)
 
-### Root and project configuration
+### Configuration
 
-| File | Description |
+Settings come from environment variables, then from `.env` (git-ignored).
+
+| Variable | Default |
 | --- | --- |
-| `README.md` | Project overview, startup notes, architecture, and this file inventory. |
-| `.gitignore` | Git ignore rules. |
-| `.streamlit/config.toml` | Streamlit theme and page layout configuration. |
-| `AGENTS.md` | Repository guidance for development agents. |
-| `app.py` | Streamlit entry point, session initialization, page routing, and shared shell. |
-| `requirements.txt` | Pinned Python runtime dependencies. |
-| `git_push.sh` | Git push helper script. |
-| `notepad.md` | Project scratch notes. |
-| `test_script.py` | Standalone Yahoo Finance ownership-statistics experiment. |
-| `weekly_buy.md` | Notes describing weekly breakout and pullback buy scenarios. |
+| `MI_DB_HOST` | `localhost` |
+| `MI_DB_PORT` | `5432` |
+| `MI_DB_NAME` | `market_intelligence` |
+| `MI_DB_USER` | your operating-system user name |
+| `MI_DB_PASSWORD` | none: uses `~/.pgpass` or the server's trust rules |
 
-### Agent and assistant configuration
+## Architecture
 
-| File | Description |
+```text
+app.py            page registry and startup
+  core/           design tokens, stylesheet, components, navigation
+  operations/     Streamlit pages; operations/common is shared by several pages
+    services/     data access, calculations and external providers (no Streamlit)
+      database/   connection pools, query helpers, schema
+        config/   settings, table mapping, constants, logging
+data/             symbol master and holiday calendar
+```
+
+Each layer imports only from the layers below it.
+
+### Where things live
+
+| Path | Responsibility |
 | --- | --- |
-| `.agents/skills/developing-with-streamlit` | Project link to the Streamlit development skill. |
-| `.agents/skills/market-data-pipeline/SKILL.md` | Guidance for market-data ingestion and persistence changes. |
-| `.agents/skills/scanner-strategy-development/SKILL.md` | Guidance for scanner and strategy development. |
-| `.claude/skills/developing-with-streamlit` | Assistant-specific link to the Streamlit development skill. |
-| `.github/agents/market-data-engineer.agent.md` | Custom market-data engineering agent instructions. |
-| `.github/agents/scanner-researcher.agent.md` | Custom scanner and strategy research agent instructions. |
+| `config/settings.py` | Environment and `.env` settings. |
+| `config/db_config.py` | Asset keys and the table names derived from them. `asset_tables()` rejects unknown keys. |
+| `database/connection.py` | Read pool (SQLAlchemy) and write pool (psycopg2). |
+| `database/query.py` | `fetch_rows`, `fetch_one`, `fetch_frame`, `upsert_frame`. |
+| `database/equity/` | Table definitions. |
+| `services/market/` | Home snapshot, price history, NSE session status. |
+| `services/nse/` | Index prices, SRT, VIX, constituents, futures list, index read models. |
+| `services/equity/yahoo/` | Yahoo Finance price downloads. |
+| `services/indicator/` | Technical indicators and relative strength. |
+| `services/symbol/` | Symbol import, company profiles, directory queries. |
+| `services/scanners/` | Scanner data and logic engines, shared runner, signal store. |
+| `services/scanners/registry.py` | Catalogue of scanners and strategies shown in the UI, with their rules. |
+| `services/strategy/` | Strategy data and logic engines; they use the scanner runner. |
+| `services/signals/` | Stored signals joined with the latest bars. |
+| `core/tokens.py`, `core/theme.css` | Colours and styles. |
+| `core/components.py` | Page header, stat strip, empty state, view switch, run button. |
+| `operations/common/queries.py` | Cached reads and `clear_market_caches()`. |
+| `operations/common/price_chart.py`, `.html` | The one price chart used by every page. |
+| `operations/common/scan_page.py` | Run-and-review page for scanners and strategies. |
+| `operations/ops_admin/operation_panel.py` | Operation rows, progress, confirmation and run history. |
 
-### `config/`
+## Conventions
 
-| File | Description |
-| --- | --- |
-| `config/constants.py` | Market-data frequencies, NSE endpoints, and request headers. |
-| `config/db_config.py` | Database connection settings, asset types, and table mappings. |
-| `config/logger.py` | Application logging and log-clearing helpers. |
-| `config/paths.py` | Project data paths and required directory initialization. |
+**Reading.** Use the helpers in `database/query.py`. They always return the
+connection to its pool. Never call `.close()` on a pooled connection. Select
+only the columns you need, and pass values as parameters.
 
-### `core/`
+**Writing.** Use `upsert_frame()` inside `get_db_connection_cm()`. It bulk loads
+with `COPY` and leaves unchanged rows alone, so repeating a refresh is cheap.
+Do not insert row by row.
 
-| File | Description |
-| --- | --- |
-| `core/navigation.py` | Shared navigation rendering, labels, badges, and routing helpers. |
-| `core/styles.py` | Shared color tokens, CSS-token resolution, and accent helpers. |
-| `core/tokens.py` | Theme and design-token definitions. |
-| `core/ui_helpers.py` | Shared action buttons, operation feedback, messages, and HTML helpers. |
-| `core/widgets.py` | Reusable Streamlit widget styling and navigation style builders. |
+**Failures.** Services raise. Do not log an error and return an empty result:
+the UI would show it as success or as "no signals".
 
-### `data/`
+**Caching.** Pages read through `operations/common/queries.py`. Any operation
+that writes must call `clear_market_caches()`; `operation_panel` and
+`scan_page` already do.
 
-| File | Description |
-| --- | --- |
-| `data/nse_holiday_lists.csv` | NSE holiday reference data. |
-| `data/symbols_master.xlsx` | Spreadsheet-based symbol master input. |
+**Styling.** Use the components and `--mi-*` variables. Do not put colours or
+`<style>` blocks in pages. `core/tokens.py` and `.streamlit/config.toml` hold
+the same colours; a test checks that they agree.
 
-### `database/`
+### Adding a scanner
 
-| File | Description |
-| --- | --- |
-| `database/connection.py` | PostgreSQL read/write pools and transaction-safe connection helpers. |
-| `database/create_equity_database.py` | Creates the equity database schema and tables. |
-| `database/equity/currency.py` | Currency reference table operations. |
-| `database/equity/drop_tables.py` | Database table-removal helpers. |
-| `database/equity/indicators.py` | Technical-indicator table definitions and persistence. |
-| `database/equity/nse_tables.py` | NSE index and related table definitions. |
-| `database/equity/price.py` | Price-history table definitions and creation. |
-| `database/equity/scanner.py` | Scanner signal table definitions and persistence. |
-| `database/equity/scanner copy.py` | Alternate snapshot of scanner database code. |
-| `database/equity/symbols.py` | Symbol table definitions and persistence. |
-| `database/equity/symbols_info.py` | Symbol information table definitions and persistence. |
-| `database/equity/vix.py` | India VIX table definitions and persistence. |
+1. Create `services/scanners/<name>/` with a data engine (SQL), a logic engine
+   (named filters) and an entry engine that calls `run_scanner()`.
+2. Add a `ScanDefinition` to `services/scanners/registry.py`. List the rules
+   exactly as the engines implement them.
+3. Add a passing row and one breaking value per rule to `tests/test_scanners.py`.
 
-### `operations/`
+## Tests
 
-Streamlit page and workflow code. `app.py` routes to these modules.
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+pytest                                            # skips database tests
+createdb market_intelligence_test
+MI_DB_NAME=market_intelligence_test pytest        # everything
+```
 
-| File | Description |
-| --- | --- |
-| `operations/home_dashboard/home_view.py` | Home dashboard page composition. |
-| `operations/home_dashboard/home_ops/market_ops.py` | Market summary and market-status UI. |
-| `operations/home_dashboard/home_ops/news_ops.py` | News section UI and data loading. |
-| `operations/home_dashboard/home_ops/srt_ops.py` | SRT market section UI. |
-| `operations/home_dashboard copy/home_view.py` | Alternate snapshot of the home page. |
-| `operations/home_dashboard copy/home_ops/market_ops.py` | Alternate snapshot of the market section. |
-| `operations/home_dashboard copy/home_ops/news_ops.py` | Alternate snapshot of the news section. |
-| `operations/home_dashboard copy/home_ops/srt_ops.py` | Alternate snapshot of the SRT section. |
-| `operations/ops_admin/admin_ops.py` | Admin navigation for Yahoo, NSE, and database workflows. |
-| `operations/ops_admin/yahoo_ops.py` | Yahoo Finance price, indicator, and relative-strength workflows. |
-| `operations/ops_admin/yahoo_ops copy.py` | Alternate snapshot of Yahoo Finance operations. |
-| `operations/ops_admin/nse_ops.py` | NSE index data maintenance and setup workflows. |
-| `operations/ops_admin/nse_ops copy.py` | Alternate snapshot of NSE operations. |
-| `operations/ops_admin/database_ops.py` | Database setup and reference-data maintenance UI. |
-| `operations/ops_admin/database_ops copy.py` | Alternate snapshot of database operations. |
-| `operations/ops_charts/README.md` | TradingView-style chart feature notes and usage overview. |
-| `operations/ops_charts/chart_ops.py` | Interactive chart page and chart-data presentation. |
-| `operations/ops_nse/nse_ops.py` | NSE index overview page routing. |
-| `operations/ops_nse/index_view.py` | NSE index overview display. |
-| `operations/ops_nse/indicators_view.py` | NSE index indicator display. |
-| `operations/ops_nse/yearly_view.py` | Year-by-year index performance heatmap. |
-| `operations/ops_scanners/scanner_ops.py` | Scanner selection, execution, and signal display. |
-| `operations/ops_scanners/scanner_ops copy.py` | Alternate snapshot of the scanner page. |
-| `operations/ops_scanners/signal_chart.py` | Scanner signal price-chart and summary helpers. |
-| `operations/ops_signals/signals_ops.py` | Stored scanner signal browsing and display. |
-| `operations/ops_strategy/strategy_ops.py` | Strategy execution and strategy signal display. |
-| `operations/ops_symbols/symbols_ops.py` | Symbol directory, details, and price-chart UI. |
+Database tests drop and truncate tables, so they run only when the database
+name contains `test`.
 
-### `services/`
+## Known limitations
 
-Reusable data access, calculations, and business logic used by operations.
+See `docs/AUDIT_REPORT.md` for details and recommendations.
 
-| File | Description |
-| --- | --- |
-| `services/chart/chart_data_service.py` | Loads and prepares persisted price and indicator data for charts. |
-| `services/chart/symbol_loader.py` | Symbol lookup and loading helpers for chart workflows. |
-| `services/common/cleanup_service.py` | Shared cleanup and maintenance operations. |
-| `services/common/news_service.py` | News retrieval and processing. |
-| `services/common/utility_service.py` | Shared utility and reference-data services. |
-| `services/common/validation_service.py` | Shared market-data and input validation. |
-| `services/equity/yahoo/yahoo_data_service.py` | Yahoo Finance source-data retrieval and normalization. |
-| `services/equity/yahoo/yahoo_service.py` | Yahoo equity price-data update and persistence workflows. |
-| `services/indicator/indicator_engine.py` | Technical indicator calculations and refresh orchestration. |
-| `services/indicator/rs_engine.py` | Relative-strength calculation and persistence. |
-| `services/nse/nse_data_service.py` | NSE index constituent and price-history ingestion. |
-| `services/nse/nse_future_service.py` | India equity futures instrument refresh. |
-| `services/nse/nse_overview_service.py` | NSE index overview data access and preparation. |
-| `services/nse/nse_vix_service.py` | India VIX data updates and feature calculations. |
-| `services/scanners/chandelier_buy/chandelier_buy_data_engine.py` | Chandelier Buy scanner input-data preparation. |
-| `services/scanners/chandelier_buy/chandelier_buy_entry_engine.py` | Chandelier Buy scanner entry and signal assembly. |
-| `services/scanners/chandelier_buy/chandelier_buy_logic_engine.py` | Chandelier Buy signal conditions. |
-| `services/scanners/common/scanner_data_columns.py` | Shared scanner input and output column definitions. |
-| `services/scanners/common/scanner_display_engine.py` | Shared scanner result formatting and display preparation. |
-| `services/scanners/common/scanner_runner.py` | Common scanner execution orchestration. |
-| `services/scanners/common/scanner_signal_store.py` | Shared persistence for scanner signals. |
-| `services/scanners/future_short/future_short_data_engine.py` | Future Short scanner input-data preparation. |
-| `services/scanners/future_short/future_short_entry_engine.py` | Future Short scanner entry and signal assembly. |
-| `services/scanners/future_short/future_short_logic_engine.py` | Future Short signal conditions. |
-| `services/scanners/momentum_buy/__init__.py` | Momentum Buy scanner package marker. |
-| `services/scanners/momentum_buy/momentum_buy_data_engine.py` | Momentum Buy scanner input-data preparation. |
-| `services/scanners/momentum_buy/momentum_buy_entry_engine.py` | Momentum Buy scanner entry and signal assembly. |
-| `services/scanners/momentum_buy/momentum_buy_logic_engine.py` | Momentum Buy signal conditions. |
-| `services/scanners/weekly_long/__init__.py` | Weekly Long scanner package marker. |
-| `services/scanners/weekly_long/weekly_long_data_engine.py` | Weekly Long scanner input-data preparation. |
-| `services/scanners/weekly_long/weekly_long_entry_engine.py` | Weekly Long scanner entry and signal assembly. |
-| `services/scanners/weekly_long/weekly_long_logic_engine.py` | Weekly Long signal conditions. |
-| `services/signals/signals_data_service.py` | Retrieves stored scanner signal data. |
-| `services/strategy/common/strategy_runner.py` | Shared strategy execution orchestration. |
-| `services/strategy/scanner_strategyI/strategy_data_engine.py` | Scanner Strategy I input-data preparation. |
-| `services/strategy/scanner_strategyI/strategy_entry_engine.py` | Scanner Strategy I entry and signal assembly. |
-| `services/strategy/scanner_strategyI/strategy_logic_engine.py` | Scanner Strategy I signal conditions. |
-| `services/symbol/symbol_query_service.py` | Symbol and symbol-information database queries. |
-| `services/symbol/symbol_service.py` | Symbol list refresh and maintenance workflows. |
+- Strategy I and the Chandelier Buy scanner need Chandelier Exit indicators
+  that the schema no longer stores. Strategy I is shown as unavailable.
+- `signal_obv_sma_13` currently carries the 21-period average.
+- Scans read one calendar year at a time, so Weekly long and Futures short
+  cannot compare the first week of a year with the week before it.
+
+`test_script.py`, `notepad.md` and `weekly_buy.md` are working notes and are not
+used by the app.

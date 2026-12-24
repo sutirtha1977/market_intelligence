@@ -1,24 +1,9 @@
 # database/equity/indicators.py
 
 from psycopg2 import sql
+
+from config.db_config import ASSET_KEYS, asset_tables
 from config.logger import log
-
-
-# =========================================================
-# INDICATOR TABLE CONFIGURATION
-# =========================================================
-
-INDICATOR_TABLES = [
-    ("yahoo_india_equity", "yahoo_india_equity_symbols"),
-    ("yahoo_usa_equity", "yahoo_usa_equity_symbols"),
-    ("yahoo_global_index", "yahoo_global_index_symbols"),
-    ("yahoo_india_index", "yahoo_india_index_symbols"),
-    ("yahoo_commodity", "yahoo_commodity_symbols"),
-    ("yahoo_crypto", "yahoo_crypto_symbols"),
-    ("yahoo_forex", "yahoo_forex_symbols"),
-    ("nse_india_index", "nse_india_index_symbols"),
-]
-
 
 # =========================================================
 # INDICATOR COLUMN DEFINITIONS
@@ -100,16 +85,16 @@ INDICATOR_COLUMN_REMARKS = {
     # MOVING AVERAGES
     # -----------------------------------------------------
 
-    "ema_3": "3-period Exponential Moving Average of adjusted closing price.",
-    "ema_5": "5-period Exponential Moving Average of adjusted closing price.",
-    "ema_7": "7-period Exponential Moving Average of adjusted closing price.",
-    "ema_9": "9-period Exponential Moving Average of adjusted closing price.",
-    "ema_10": "10-period Exponential Moving Average of adjusted closing price.",
+    "ema_3": "3-period Exponential Moving Average of closing price.",
+    "ema_5": "5-period Exponential Moving Average of closing price.",
+    "ema_7": "7-period Exponential Moving Average of closing price.",
+    "ema_9": "9-period Exponential Moving Average of closing price.",
+    "ema_10": "10-period Exponential Moving Average of closing price.",
 
-    "sma_20": "20-period Simple Moving Average of adjusted closing price.",
-    "sma_50": "50-period Simple Moving Average of adjusted closing price.",
-    "sma_100": "100-period Simple Moving Average of adjusted closing price.",
-    "sma_200": "200-period Simple Moving Average of adjusted closing price.",
+    "sma_20": "20-period Simple Moving Average of closing price.",
+    "sma_50": "50-period Simple Moving Average of closing price.",
+    "sma_100": "100-period Simple Moving Average of closing price.",
+    "sma_200": "200-period Simple Moving Average of closing price.",
 
     # -----------------------------------------------------
     # VOLUME MOVING AVERAGES
@@ -122,13 +107,13 @@ INDICATOR_COLUMN_REMARKS = {
     # RSI INDICATORS
     # -----------------------------------------------------
 
-    "rsi_3": "3-period Relative Strength Index calculated using adjusted closing price.",
-    "rsi_9": "9-period Relative Strength Index calculated using adjusted closing price.",
-    "rsi_14": "14-period Relative Strength Index calculated using adjusted closing price.",
+    "rsi_3": "3-period Relative Strength Index calculated using closing price.",
+    "rsi_9": "9-period Relative Strength Index calculated using closing price.",
+    "rsi_14": "14-period Relative Strength Index calculated using closing price.",
 
     "rsi_10_ema_21": (
         "10-period Relative Strength Index calculated using "
-        "the 21-period EMA of adjusted closing price."
+        "the 21-period EMA of closing price."
     ),
 
     "ema_rsi_9_3": "3-period Exponential Moving Average of RSI(9).",
@@ -169,12 +154,13 @@ INDICATOR_COLUMN_REMARKS = {
 # CREATE INDIVIDUAL INDICATOR TABLE
 # =========================================================
 
-def create_indicator_table(cur, prefix, symbol_table):
+def create_indicator_table(cur, asset_key):
 
-    table = f"{prefix}_indicators"
+    tables = asset_tables(asset_key)
+    table = tables["indicator"]
 
     table_id = sql.Identifier(table)
-    symbol_table_id = sql.Identifier(symbol_table)
+    symbol_table_id = sql.Identifier(tables["symbol"])
 
     # -----------------------------------------------------
     # CREATE TABLE
@@ -314,19 +300,15 @@ def create_indicator_tables(cur):
 
         log("========== INDICATOR TABLE SETUP START ==========")
 
-        for prefix, symbol_table in INDICATOR_TABLES:
+        for asset_key in ASSET_KEYS:
 
-            table = f"{prefix}_indicators"
+            table = asset_tables(asset_key)["indicator"]
 
             try:
 
                 log(f"📦 Creating indicator table: {table}")
 
-                create_indicator_table(
-                    cur,
-                    prefix,
-                    symbol_table
-                )
+                create_indicator_table(cur, asset_key)
 
                 log(f"✅ Indicator table ready: {table}")
 

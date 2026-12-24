@@ -1,64 +1,102 @@
-# core/tokens.py
+"""Design tokens: the only place colours are defined.
 
-FONT = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif"
+`css_variables()` publishes the active palette as `--mi-*` custom properties
+for `core/theme.css`; charts read the same values from `active_palette()`.
+Native widgets take their colours from `.streamlit/config.toml`, which mirrors
+these values.
+"""
+
+import streamlit as st
+
+FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif"
 
 LIGHT = {
-    "bg": "#F6F7F9", "surface": "#FFFFFF", "surface_alt": "#F9FAFB",
-    "border": "#E4E7EC", "text": "#111827", "text_2": "#4B5563", "muted": "#6B7280",
-    "accent": "#3454D1", "accent_dark": "#243B99", "accent_soft": "#E8ECFB",
-    "up": "#087F5B", "up_bg": "#E6F4EF", "down": "#C92A2A", "down_bg": "#FBEAEA",
-    "sidebar": "#FFFFFF", "sidebar_surface": "#F9FAFB",
-    "sidebar_text": "#344054", "sidebar_muted": "#667085",
+    "bg": "#F5F7FB",
+    "surface": "#FFFFFF",
+    "surface-alt": "#F1F4F9",
+    "border": "#DFE4EE",
+    "text": "#14213D",
+    "text-2": "#4A5878",
+    "muted": "#5D6A88",
+    "accent": "#3454D1",
+    "accent-soft": "#E8ECFB",
+    "up": "#087F5B",
+    "up-soft": "#E1F3EC",
+    "down": "#C92A2A",
+    "down-soft": "#FBE9E9",
+    "warn": "#9A5B00",
+    "warn-soft": "#FFF1D6",
 }
 
 DARK = {
-    "bg": "#0B0F17", "surface": "#121826", "surface_alt": "#171F30",
-    "border": "#263044", "text": "#E5E7EB", "text_2": "#B6BECC", "muted": "#8B95A7",
-    "accent": "#7C93F5", "accent_dark": "#AEBCFA", "accent_soft": "#1D2644",
-    "up": "#3DD68C", "up_bg": "#11291F", "down": "#FF6B6B", "down_bg": "#2E1719",
-    "sidebar": "#0E1525", "sidebar_surface": "#141D31",
-    "sidebar_text": "#D8E0EF", "sidebar_muted": "#8B98B2",
+    "bg": "#0B0F17",
+    "surface": "#121826",
+    "surface-alt": "#1A2234",
+    "border": "#29344B",
+    "text": "#E8ECF5",
+    "text-2": "#B4BED2",
+    "muted": "#8D99B2",
+    "accent": "#8EA2FF",
+    "accent-soft": "#1E2847",
+    "up": "#3DD68C",
+    "up-soft": "#11301F",
+    "down": "#FF7B7B",
+    "down-soft": "#35191C",
+    "warn": "#F4B860",
+    "warn-soft": "#33260F",
 }
 
+# One hue per page, used only on that page's header mark. Greens and reds are
+# avoided because they mean up and down everywhere else.
+SECTION_COLORS = {
+    "home": "#3454D1",
+    "symbol_operations": "#0E7C86",
+    "nse_index_overview": "#0B72B0",
+    "chart_operations": "#6D4AC7",
+    "signal_operations": "#B0357F",
+    "scanner_operations": "#B4650A",
+    "strategy_operations": "#8A4B2A",
+    "admin_operations": "#4F5F7D",
+}
 
-def css_variables(theme_type: str) -> str:
-    """Return the active palette as CSS variables for custom UI components."""
-    palette = DARK if theme_type == "dark" else LIGHT
-    names = {
-        "bg": "mi-bg",
-        "surface": "mi-surface",
-        "surface_alt": "mi-surface-alt",
-        "border": "mi-border",
-        "text": "mi-text",
-        "text_2": "mi-text-secondary",
-        "muted": "mi-text-muted",
-        "accent": "mi-accent",
-        "accent_dark": "mi-accent-dark",
-        "accent_soft": "mi-accent-soft",
-        "up": "mi-up",
-        "up_bg": "mi-up-bg",
-        "down": "mi-down",
-        "down_bg": "mi-down-bg",
-        "sidebar": "mi-sidebar",
-        "sidebar_surface": "mi-sidebar-surface",
-        "sidebar_text": "mi-sidebar-text",
-        "sidebar_muted": "mi-sidebar-muted",
+# Categorical chart series in fixed order, validated for colour-vision
+# deficiency against the light and dark surfaces above.
+SERIES_LIGHT = (
+    "#257DE0", "#F47230", "#00B894", "#F2A600",
+    "#EE7FAC", "#008A17", "#6A4CE2", "#EC4647",
+)
+SERIES_DARK = (
+    "#338CED", "#E76624", "#00A888", "#D28E05",
+    "#E24D8B", "#0AAC23", "#9887EF", "#EB6263",
+)
+
+
+def is_dark() -> bool:
+    """Whether the viewer is using the dark theme."""
+    return getattr(st.context.theme, "type", "light") == "dark"
+
+
+def active_palette() -> dict[str, str]:
+    """Palette for code that cannot use CSS variables, such as charts."""
+    return DARK if is_dark() else LIGHT
+
+
+def active_series() -> tuple[str, ...]:
+    """Categorical chart colours for the active theme."""
+    return SERIES_DARK if is_dark() else SERIES_LIGHT
+
+
+def mix(color: str, base: str, share: float) -> str:
+    """Blend `share` of `color` into `base`, both '#RRGGBB'."""
+    pairs = zip(bytes.fromhex(color[1:]), bytes.fromhex(base[1:]), strict=True)
+    return "#" + "".join(f"{round(c * share + b * (1 - share)):02X}" for c, b in pairs)
+
+
+def css_variables(section: str) -> str:
+    """Root custom properties for the active theme and page section."""
+    values = {
+        **active_palette(),
+        "section": SECTION_COLORS.get(section, SECTION_COLORS["home"]),
     }
-    variables = "\n".join(
-        f"    --{css_name}: {palette[name]};"
-        for name, css_name in names.items()
-    )
-    aliases = """
-    --bg: var(--mi-bg);
-    --surface: var(--mi-surface);
-    --surface-alt: var(--mi-surface-alt);
-    --border: var(--mi-border);
-    --border-strong: var(--mi-border);
-    --text: var(--mi-text);
-    --text-2: var(--mi-text-secondary);
-    --text-3: var(--mi-text-muted);
-    --accent-soft: var(--mi-accent-soft);
-    --up: var(--mi-up);
-    --down: var(--mi-down);
-    """
-    return f"<style>:root {{\n{variables}\n{aliases}\n}}</style>"
+    body = "".join(f"--mi-{name}:{value};" for name, value in values.items())
+    return f"<style>:root{{{body}}}</style>"

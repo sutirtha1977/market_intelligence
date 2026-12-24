@@ -12,14 +12,12 @@ DATA_DIR: Path = BASE_DIR / "data"
 NSE_HOLIDAYS: Path = DATA_DIR / "nse_holiday_lists.csv"
 SYMBOLS_MASTER: Path = DATA_DIR / "symbols_master.xlsx"
 
-# ---------------- Symbols Directories ----------------
-NSE_DIR: Path = DATA_DIR / "nse"
-
 # ---------------- Scanner Directories ----------------
 SCANNER_DIR: Path = DATA_DIR / "scanner_results"
 
 # ---------------- Logging ----------------
-LOG_FILE: Path = BASE_DIR / "audit_trail.log"
+LOGS_DIR: Path = BASE_DIR / "logs"
+LOG_FILE: Path = LOGS_DIR / "app.log"
 
 # ---------------- Helper Function ----------------
 def ensure_folder(path: Path) -> None:
@@ -30,9 +28,6 @@ def ensure_folder(path: Path) -> None:
 FOLDERS_TO_ENSURE = [
     # Base
     DATA_DIR,
-    
-    #NSE   
-    NSE_DIR,
 
     # Scanner
     SCANNER_DIR,

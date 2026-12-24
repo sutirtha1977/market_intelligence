@@ -100,7 +100,7 @@ def scanner_logic(
     price_condition = (
         df["signal_close"] >= 100
     )
-    
+
     # -----------------------------------------------------
     # FINAL FILTER
     # ALL FOUR CONDITIONS MUST BE TRUE

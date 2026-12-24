@@ -1,23 +1,15 @@
 # database/equity/symbols.py
 
 from psycopg2 import sql
-from config.logger import log
 
+from config.db_config import ASSET_KEYS, asset_tables
+from config.logger import log
 
 # =========================================================
 # SYMBOL TABLE CONFIGURATION
 # =========================================================
 
-SYMBOL_TABLES = [
-    "yahoo_india_equity_symbols",
-    "yahoo_india_index_symbols",
-    "nse_india_index_symbols",
-    "yahoo_usa_equity_symbols",
-    "yahoo_global_index_symbols",
-    "yahoo_commodity_symbols",
-    "yahoo_crypto_symbols",
-    "yahoo_forex_symbols",
-]
+SYMBOL_TABLES = [asset_tables(key)["symbol"] for key in ASSET_KEYS]
 
 
 # =========================================================

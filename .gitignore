@@ -22,3 +22,11 @@
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Local secrets
+.env
+.streamlit/secrets.toml
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/

@@ -1,107 +1,31 @@
-# services/scanners/future_short/future_short_data_engine.py
+"""Weekly history for symbols with listed futures."""
 
 import pandas as pd
 
-from config.db_config import ASSET_TABLE_CONFIG
-from database.connection import get_engine
-from services.scanners.common.scanner_data_columns import (
+from services.scanners.common.scanner_query import (
     SCANNER_SIGNAL_COLUMNS_SQL,
+    read_signals,
+    signal_source,
 )
 
 
-TIMEFRAME = "1wk"
-
-
-# --------------------------------------------------------------------------
 def future_short_data_engine(
-    asset_type: str,
-    start_date: str,
-    end_date: str
+    asset_type: str, start_date: str, end_date: str
 ) -> pd.DataFrame:
-
-    tables = ASSET_TABLE_CONFIG[asset_type]
-
-    symbol_table = tables["symbol"]
-    price_table = tables["price"]
-    indicator_table = tables["indicator"]
-
-    info_table = f"{symbol_table}_info"
-
-    engine = get_engine()
-
-    # --------------------------------------------------
-    # WEEKLY HISTORY QUERY
-    # --------------------------------------------------
-
-    sql = f"""
-    WITH weekly_history AS (
-
-        SELECT
-            {SCANNER_SIGNAL_COLUMNS_SQL},
-
-            -- ------------------------------------------
-            -- PREVIOUS WEEK INDICATORS
-            -- ------------------------------------------
-
-            LAG(i.rsi_9, 1) OVER (
-                PARTITION BY i.symbol_id, i.timeframe
-                ORDER BY i.date
-            ) AS prev_rsi_9,
-
-            LAG(i.wma_rsi_9_21, 1) OVER (
-                PARTITION BY i.symbol_id, i.timeframe
-                ORDER BY i.date
-            ) AS prev_wma_rsi_9_21,
-
-            LAG(i.ema_rsi_9_3, 1) OVER (
-                PARTITION BY i.symbol_id, i.timeframe
-                ORDER BY i.date
-            ) AS prev_ema_rsi_9_3
-
-        FROM {symbol_table} s
-
-        JOIN {indicator_table} i
-            ON s.symbol_id = i.symbol_id
-
-        JOIN {price_table} p
-            ON i.symbol_id = p.symbol_id
-           AND i.timeframe = p.timeframe
-           AND i.date = p.date
-
-        LEFT JOIN {info_table} si
-            ON si.symbol_id = s.symbol_id
-
+    """Weekly bars for futures symbols with the previous week's RSI values."""
+    return read_signals(
+        f"""
+        SELECT {SCANNER_SIGNAL_COLUMNS_SQL},
+               LAG(i.rsi_9) OVER history AS prev_rsi_9,
+               LAG(i.wma_rsi_9_21) OVER history AS prev_wma_rsi_9_21,
+               LAG(i.ema_rsi_9_3) OVER history AS prev_ema_rsi_9_3
+        {signal_source(asset_type)}
         WHERE s.is_future = TRUE
-          AND i.timeframe = '{TIMEFRAME}'
-          AND i.date BETWEEN %(start)s AND %(end)s
+          AND p.timeframe = '1wk'
+          AND p.date BETWEEN %(start)s AND %(end)s
+        WINDOW history AS (PARTITION BY p.symbol_id ORDER BY p.date)
+        ORDER BY signal_date, symbol
+        """,
+        start_date,
+        end_date,
     )
-
-    SELECT *
-    FROM weekly_history
-    ORDER BY signal_date, symbol;
-    """
-
-    # --------------------------------------------------
-    # EXECUTE QUERY
-    # --------------------------------------------------
-
-    df = pd.read_sql(
-        sql,
-        engine,
-        params={
-            "start": start_date,
-            "end": end_date
-        }
-    )
-
-    # --------------------------------------------------
-    # SAFETY GUARD
-    # --------------------------------------------------
-
-    if df is None or df.empty:
-        return pd.DataFrame()
-
-    return df
-
-
-# --------------------------------------------------------------------------

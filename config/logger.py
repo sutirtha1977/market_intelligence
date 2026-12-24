@@ -3,17 +3,14 @@
 import logging
 import logging.handlers
 import sys
-from pathlib import Path
-from config.paths import DATA_DIR
+
+from config.paths import LOG_FILE, LOGS_DIR
 
 # ---------------------------------------------------------
 # CONFIGURATION
 # ---------------------------------------------------------
 
-LOGS_DIR = Path(DATA_DIR).parent / "logs"
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
-
-LOG_FILE = LOGS_DIR / "app.log"
 
 LOG_LEVEL = logging.INFO
 
@@ -101,11 +98,12 @@ def log(message: str, level: str = "info"):
     if not callable(log_func):
         log_func = _logger.info
 
-    log_func(message)
+    # stacklevel=2 records the caller's location instead of this wrapper's.
+    log_func(message, stacklevel=2)
 
 
 def log_exception(message: str):
-    _logger.exception(message)
+    _logger.exception(message, stacklevel=2)
 
 
 # ---------------------------------------------------------

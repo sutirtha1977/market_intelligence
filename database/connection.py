@@ -1,39 +1,30 @@
 # database/connection.py
 
 import threading
-from contextlib import contextmanager
-from typing import Optional, Generator
+from collections.abc import Generator
+from contextlib import contextmanager, suppress
 
 from psycopg2 import pool
 from psycopg2.extensions import (
-    connection,
-    TRANSACTION_STATUS_INERROR,
     TRANSACTION_STATUS_IDLE,
+    TRANSACTION_STATUS_INERROR,
+    connection,
 )
-
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
-from sqlalchemy.engine.url import URL
 
 from config.logger import log, log_exception
-from config.db_config import DB_CONFIG
-
+from config.settings import database_settings
 
 # =========================================================
 # CONFIGURATION
 # =========================================================
 
-DB_HOST = DB_CONFIG["host"]
-DB_NAME = DB_CONFIG["dbname"]
-DB_USER = DB_CONFIG["user"]
-DB_PASSWORD = DB_CONFIG["password"]
-DB_PORT = DB_CONFIG.get("port", 5432)
-
 CONNECT_TIMEOUT = 15
 STATEMENT_TIMEOUT = 300000  # 5 minutes, milliseconds
 
 # psycopg2 write pool
-WRITE_POOL_MIN = 2
+WRITE_POOL_MIN = 1  # reads use the SQLAlchemy pool
 WRITE_POOL_MAX = 10
 
 # SQLAlchemy read pool
@@ -49,9 +40,9 @@ APPLICATION_NAME = "stock_market_app"
 # GLOBAL OBJECTS
 # =========================================================
 
-_ENGINE: Optional[Engine] = None
+_ENGINE: Engine | None = None
 
-_CONNECTION_POOL: Optional[pool.ThreadedConnectionPool] = None
+_CONNECTION_POOL: pool.ThreadedConnectionPool | None = None
 
 _ENGINE_LOCK = threading.Lock()
 _POOL_LOCK = threading.Lock()
@@ -64,11 +55,7 @@ _POOL_LOCK = threading.Lock()
 def _get_connection_params():
 
     return {
-        "host": DB_HOST,
-        "dbname": DB_NAME,
-        "user": DB_USER,
-        "password": DB_PASSWORD,
-        "port": DB_PORT,
+        **database_settings(),
         "connect_timeout": CONNECT_TIMEOUT,
         "application_name": APPLICATION_NAME,
         "options": f"-c statement_timeout={STATEMENT_TIMEOUT}",
@@ -92,29 +79,16 @@ def get_engine() -> Engine:
 
             try:
 
-                database_url = URL.create(
-                    drivername="postgresql+psycopg2",
-                    username=DB_USER,
-                    password=DB_PASSWORD,
-                    host=DB_HOST,
-                    port=DB_PORT,
-                    database=DB_NAME,
-                )
-
+                # Same libpq parameters as the write pool, so both pools
+                # share one timeout and application name.
                 _ENGINE = create_engine(
-                    database_url,
+                    "postgresql+psycopg2://",
+                    connect_args=_get_connection_params(),
                     pool_size=READ_POOL_SIZE,
                     max_overflow=READ_MAX_OVERFLOW,
                     pool_timeout=READ_POOL_TIMEOUT,
                     pool_recycle=READ_POOL_RECYCLE,
                     pool_pre_ping=True,
-                    connect_args={
-                        "connect_timeout": CONNECT_TIMEOUT,
-                        "application_name": APPLICATION_NAME,
-                        "options": (
-                            f"-c statement_timeout={STATEMENT_TIMEOUT}"
-                        ),
-                    },
                 )
 
                 log("SQLAlchemy database engine initialized")
@@ -167,7 +141,7 @@ def get_connection_pool():
 # CONNECTION VALIDATION
 # =========================================================
 
-def validate_connection(conn: Optional[connection]) -> None:
+def validate_connection(conn: connection | None) -> None:
 
     if conn is None:
         raise RuntimeError("Database connection is None")
@@ -205,10 +179,8 @@ def get_db_connection() -> connection:
 
         if conn is not None:
 
-            try:
+            with suppress(Exception):
                 connection_pool.putconn(conn, close=True)
-            except Exception:
-                pass
 
         log_exception("Failed to acquire PostgreSQL connection")
         raise
@@ -219,7 +191,7 @@ def get_db_connection() -> connection:
 # =========================================================
 
 def close_db_connection(
-    conn: Optional[connection],
+    conn: connection | None,
     discard: bool = False
 ) -> None:
 

@@ -1,6 +1,4 @@
-# operations/ops_nse/yearly_view.py
-
-import calendar
+"""Yearly view: monthly returns heatmap, annual returns and seasonality."""
 
 import numpy as np
 import pandas as pd
@@ -8,83 +6,48 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from core.tokens import DARK, LIGHT
-from services.nse.nse_overview_service import get_index_yearly_heatmap
+from core.components import Stat, empty_state, signed_tone, stat_strip
+from core.tokens import FONT, active_palette, mix
+from operations.common.queries import index_monthly_returns
+from services.nse.nse_overview_service import MONTHS
 
-MONTHS = [calendar.month_abbr[i] for i in range(1, 13)]
-
-ALL_INDICES = [
+INDICES = [
     "Nifty 50", "Nifty Bank", "Nifty Fin Service",
     "Nifty Auto", "Nifty FMCG", "Nifty IT", "Nifty Metal",
 ]
 
-# Professional diverging scale (red -> neutral -> green), colour-blind friendlier
-COLORSCALE = [
-    [0.00, "#b71c1c"], [0.25, "#ef9a9a"], [0.50, "#f5f5f5"],
-    [0.75, "#a5d6a7"], [1.00, "#1b5e20"],
-]
+
+def _colorscale(palette: dict[str, str]) -> list[list]:
+    """Diverging scale. Ends are tinted so one ink colour stays readable on all of it."""
+    surface = palette["surface"]
+    return [
+        [0.0, mix(palette["down"], surface, 0.55)],
+        [0.5, palette["surface-alt"]],
+        [1.0, mix(palette["up"], surface, 0.55)],
+    ]
 
 
-# --------------------------------------------------------------------------
-def _normalize(df: pd.DataFrame) -> pd.DataFrame:
-    """Make sure columns are Jan..Dec (handles 1..12 or full names) and rows are years."""
-    df = df.copy()
-    new_cols = []
-    for c in df.columns:
-        if isinstance(c, (int, np.integer)) and 1 <= int(c) <= 12:
-            new_cols.append(MONTHS[int(c) - 1])
-        else:
-            new_cols.append(str(c)[:3].title())
-    df.columns = new_cols
-    df = df.reindex(columns=MONTHS)
-    df.index = df.index.astype(int)
-    # Postgres returns Decimal values -> force plain floats
-    df = df.apply(lambda s: pd.to_numeric(s.map(lambda v: float(v) if v is not None else np.nan),
-                                          errors="coerce")).astype(float)
-    return df.sort_index()
+def _label(value: float, digits: int = 1) -> str:
+    return "" if np.isnan(value) else f"{value:.{digits}f}"
 
 
-def _annual_return(row: pd.Series) -> float:
-    r = row.dropna()
-    if r.empty:
-        return np.nan
-    return (np.prod(1 + r / 100) - 1) * 100
-
-
-def _kpi(col, label, value, sub=None, positive=None):
-    color = (
-        "var(--mi-up, #087F5B)"
-        if positive
-        else "var(--mi-down, #C92A2A)"
-        if positive is False
-        else "var(--mi-text, #111827)"
-    )
-    col.markdown(
-        f"""
-        <div style="border:1px solid var(--mi-border,#E4E7EC);border-radius:8px;padding:8px 12px;background:var(--mi-surface,#FFFFFF)">
-            <div style="font-size:11px;color:var(--mi-text-muted,#6B7280);text-transform:uppercase;letter-spacing:.5px">{label}</div>
-            <div style="font-size:20px;font-weight:600;color:{color}">{value}</div>
-            <div style="font-size:11px;color:var(--mi-text-secondary,#4B5563)">{sub or "&nbsp;"}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-# --------------------------------------------------------------------------
-def _active_palette() -> dict[str, str]:
-    return DARK if getattr(st.context.theme, "type", "light") == "dark" else LIGHT
+def annual_returns(monthly: pd.DataFrame) -> pd.Series:
+    """Compound the available months of each year; years without data are NaN."""
+    growth = (1 + monthly / 100).prod(axis=1, min_count=1)
+    return (growth - 1) * 100
 
 
 def _build_heatmap(
     df: pd.DataFrame,
     show_annual: bool,
     clip: float,
-    palette: dict[str, str] = LIGHT,
+    palette: dict[str, str],
 ) -> go.Figure:
-    annual = df.apply(_annual_return, axis=1)
+    """Monthly grid, compounded year column, and per-month average and win rate."""
+    annual = annual_returns(df)
     avg = df.mean()
     win_rate = (df > 0).sum() / df.notna().sum() * 100
+    scale = _colorscale(palette)
 
     years = [str(y) for y in df.index]
 
@@ -103,9 +66,9 @@ def _build_heatmap(
     fig.add_trace(
         go.Heatmap(
             z=df.values, x=MONTHS, y=years,
-            colorscale=COLORSCALE, zmin=-clip, zmax=clip, zmid=0,
+            colorscale=scale, zmin=-clip, zmax=clip, zmid=0,
             text=df.round(1).astype(object).where(df.notna(), ""),
-            texttemplate="%{text}", textfont=dict(size=11),
+            texttemplate="%{text}", textfont=dict(size=11, color=palette["text"]),
             xgap=2, ygap=2, hovertemplate=hover,
             colorbar=dict(title="%", thickness=10, len=0.85, y=0.55, x=1.02),
         ),
@@ -117,9 +80,9 @@ def _build_heatmap(
         fig.add_trace(
             go.Heatmap(
                 z=annual.to_numpy(dtype=float).reshape(-1, 1), x=["Year"], y=years,
-                colorscale=COLORSCALE, zmin=-clip * 2, zmax=clip * 2, zmid=0,
-                text=annual.round(1).to_numpy(dtype=object).reshape(-1, 1),
-                texttemplate="<b>%{text}</b>", textfont=dict(size=11),
+                colorscale=scale, zmin=-clip * 2, zmax=clip * 2, zmid=0,
+                text=[[_label(v)] for v in annual],
+                texttemplate="<b>%{text}</b>", textfont=dict(size=11, color=palette["text"]),
                 xgap=2, ygap=2, showscale=False,
                 hovertemplate="<b>%{y}</b><br>Annual: %{z:.2f}%<extra></extra>",
             ),
@@ -132,9 +95,9 @@ def _build_heatmap(
     fig.add_trace(
         go.Heatmap(
             z=[avg_vals, [np.nan] * 12], x=MONTHS, y=["Avg %", "Win %"],
-            colorscale=COLORSCALE, zmin=-clip, zmax=clip, zmid=0,
-            text=[np.round(avg_vals, 1), np.round(win_vals, 0)],
-            texttemplate="%{text}", textfont=dict(size=11),
+            colorscale=scale, zmin=-clip, zmax=clip, zmid=0,
+            text=[[_label(v) for v in avg_vals], [_label(v, 0) for v in win_vals]],
+            texttemplate="%{text}", textfont=dict(size=11, color=palette["text"]),
             xgap=2, ygap=2, showscale=False, hoverinfo="skip",
         ),
         row=2, col=1,
@@ -153,115 +116,123 @@ def _build_heatmap(
         margin=dict(l=10, r=10, t=30, b=10),
         paper_bgcolor=palette["surface"],
         plot_bgcolor=palette["surface"],
-        font=dict(family="Inter, Segoe UI, sans-serif", size=11, color=palette["text"]),
+        font=dict(family=FONT, size=11, color=palette["text"]),
     )
     return fig
 
 
 def _build_annual_bar(
     df: pd.DataFrame,
-    palette: dict[str, str] = LIGHT,
+    palette: dict[str, str],
 ) -> go.Figure:
-    annual = df.apply(_annual_return, axis=1)
+    """Compounded return per calendar year."""
+    annual = annual_returns(df)
     colors = [palette["up"] if v >= 0 else palette["down"] for v in annual.values]
     fig = go.Figure(
         go.Bar(
             x=annual.index.astype(str), y=annual.values, marker_color=colors,
-            text=[f"{v:.1f}%" for v in annual.values], textposition="outside",
+            text=[f"{v:.1f}%" for v in annual.values], textposition="outside", cliponaxis=False,
+            marker_cornerradius=4,
             hovertemplate="<b>%{x}</b><br>%{y:.2f}%<extra></extra>",
         )
     )
     fig.add_hline(y=0, line_color=palette["border"], line_width=1)
     fig.update_layout(
-        height=300, margin=dict(l=10, r=10, t=10, b=10),
+        height=300, margin=dict(l=10, r=10, t=28, b=10),
         paper_bgcolor=palette["surface"],
         plot_bgcolor=palette["surface"],
         yaxis=dict(title="Annual %", gridcolor=palette["border"]),
-        font=dict(size=11, color=palette["text"]),
+        font=dict(family=FONT, size=11, color=palette["text"]),
     )
     return fig
 
 
-# --------------------------------------------------------------------------
-def display_year_wise_heatmap(asset_key="nse_india_index"):
+def _summary(df: pd.DataFrame) -> None:
+    annual = annual_returns(df).dropna()
+    months = df.stack().dropna()
+    by_month = df.mean()
+    average = float(annual.mean())
+    stat_strip([
+        Stat("Average year", f"{average:+.1f}%", f"{len(annual)} years", signed_tone(average)),
+        Stat("Best year", f"{annual.max():+.1f}%", str(annual.idxmax()), signed_tone(annual.max())),
+        Stat("Worst year", f"{annual.min():+.1f}%", str(annual.idxmin()), signed_tone(annual.min())),
+        Stat("Positive months", f"{(months > 0).mean() * 100:.0f}%", f"of {len(months)} months"),
+        Stat(
+            "Best and worst month",
+            f"{by_month.idxmax()}, {by_month.idxmin()}",
+            f"{by_month.max():+.1f}% and {by_month.min():+.1f}% on average",
+        ),
+    ])
 
-    # ---------- Controls ----------
-    selected_index = st.pills(
-        "Select an index",
-        options=ALL_INDICES,
-        default=ALL_INDICES[0],
-        selection_mode="single",
-    ) or ALL_INDICES[0]
 
-    c1, c2, c3 = st.columns([2, 2, 1.5])
-
-    heatmap_df = get_index_yearly_heatmap(symbol=selected_index, asset_key=asset_key)
-    if heatmap_df is None or heatmap_df.empty:
-        st.warning(f"No data found for {selected_index}")
+def display_year_wise_heatmap() -> None:
+    index = st.pills(
+        "Index", INDICES, default=INDICES[0], required=True, key="yearly_index"
+    )
+    try:
+        df = index_monthly_returns(index)
+    except Exception as exc:
+        st.error(f"Monthly returns could not be read. {exc}")
         return
-
-    df = _normalize(heatmap_df)
-
-    min_y, max_y = int(df.index.min()), int(df.index.max())
-    year_range = c1.slider("Year range", min_y, max_y, (max(min_y, max_y - 14), max_y))
-    clip = c2.slider("Colour range (± %)", 3, 20, 10)
-    show_annual = c3.toggle("Annual column", value=True)
-
-    df = df.loc[year_range[0]:year_range[1]]
     if df.dropna(how="all").empty:
-        st.warning("No data in selected range")
+        empty_state(
+            f"No monthly bars for {index}",
+            "Run Weekly & monthly bars in System admin to build them.",
+            "calendar_month",
+        )
         return
 
-    # ---------- KPIs ----------
-    annual = df.apply(_annual_return, axis=1).dropna()
-    flat = df.stack()
-    avg_month = df.mean()
-    best_m, worst_m = str(avg_month.idxmax()), str(avg_month.idxmin())
-    best_v, worst_v = float(avg_month.max()), float(avg_month.min())
+    first, last = int(df.index.min()), int(df.index.max())
+    range_col, clip_col, annual_col = st.columns(
+        [2, 2, 1], vertical_alignment="bottom", gap="large"
+    )
+    years = (first, last)
+    if first < last:
+        years = range_col.slider(
+            "Years", first, last, (max(first, last - 14), last), key=f"yearly_range_{index}"
+        )
+    clip = clip_col.slider("Colour range (± %)", 3, 20, 10, key="yearly_clip")
+    show_annual = annual_col.toggle("Year column", value=True, key="yearly_annual")
 
-    k = st.columns(5)
-    _kpi(k[0], "Avg annual", f"{annual.mean():.1f}%", f"{len(annual)} years", annual.mean() >= 0)
-    _kpi(k[1], "Best year", f"{annual.max():.1f}%", str(annual.idxmax()), True)
-    _kpi(k[2], "Worst year", f"{annual.min():.1f}%", str(annual.idxmin()), False)
-    _kpi(k[3], "Positive months", f"{(flat > 0).mean() * 100:.0f}%", f"{len(flat)} months")
-    _kpi(k[4], "Best / worst month", f"{best_m} / {worst_m}",
-         f"{best_v:+.1f}% / {worst_v:+.1f}%")
+    df = df.loc[years[0]:years[1]]
+    if df.dropna(how="all").empty:
+        empty_state("No returns in these years", "Widen the year range.", "calendar_month")
+        return
+    _summary(df)
 
-    st.write("")
-
-    # ---------- Charts ----------
-    palette = _active_palette()
-    tab_heat, tab_bar, tab_data = st.tabs(["Heatmap", "Annual returns", "Data"])
-
-    with tab_heat:
+    palette = active_palette()
+    span = f"{index}, {years[0]} to {years[1]}"
+    heat, bars, data = st.tabs(["Monthly heatmap", "Annual returns", "Data"])
+    with heat:
         st.plotly_chart(
             _build_heatmap(df, show_annual, clip, palette),
-            width="stretch",
             config={"displayModeBar": False},
-            alt=f"Monthly returns for {selected_index} from {year_range[0]} to {year_range[1]}",
+            alt=f"Monthly returns for {span}",
         )
-        st.caption("Monthly % returns · Annual = compounded monthly returns · "
-                   "Avg % = mean per calendar month · Win % = share of positive months")
-
-    with tab_bar:
+        st.caption(
+            "Monthly returns in %. The year column compounds its months. "
+            "Avg is the mean for each calendar month; Win is the share of positive months. "
+            "Months without a bar are left blank and not counted."
+        )
+    with bars:
         st.plotly_chart(
             _build_annual_bar(df, palette),
-            width="stretch",
             config={"displayModeBar": False},
-            alt=f"Annual compounded returns for {selected_index}",
+            alt=f"Annual returns for {span}",
         )
-
-    with tab_data:
-        out = df.copy()
-        out["Year"] = df.apply(_annual_return, axis=1)
+    with data:
+        table = df.assign(Year=annual_returns(df)).rename_axis("Calendar year")
         st.dataframe(
-            out.style.background_gradient(cmap="RdYlGn", vmin=-clip, vmax=clip).format("{:.2f}"),
-            width="stretch",
+            table,
             height=420,
-            alt=f"Monthly and annual return data for {selected_index}",
+            column_config={
+                name: st.column_config.NumberColumn(format="%+.2f%%")
+                for name in [*MONTHS, "Year"]
+            },
+            alt=f"Return data for {span}",
         )
         st.download_button(
-            "Download CSV", out.round(2).to_csv().encode(),
-            file_name=f"{selected_index.replace(' ', '_').lower()}_yearly_heatmap.csv",
-            mime="text/csv",
+            "Download CSV", table.round(2).to_csv().encode(),
+            f"{index.replace(' ', '_').lower()}_monthly_returns.csv", "text/csv",
+            icon=":material/download:", on_click="ignore",
         )

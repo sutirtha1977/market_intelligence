@@ -1,149 +1,39 @@
-# database/create_equity_database.py
+"""Create or upgrade the equity schema in one transaction."""
+
 from config.logger import log
-
-from database.connection import (
-    get_db_connection,
-    close_db_connection,
-)
-
-from database.equity.drop_tables import drop_all_tables
+from database.connection import get_db_connection_cm
 from database.equity.currency import create_currency_master
-from database.equity.symbols import create_symbol_tables
-from database.equity.symbols_info import create_symbol_info_tables
-from database.equity.price import create_price_tables
+from database.equity.drop_tables import drop_all_tables
 from database.equity.indicators import create_indicator_tables
 from database.equity.nse_tables import create_index_tables
-from database.equity.vix import create_vix_table
+from database.equity.price import create_price_tables
 from database.equity.scanner import create_scanner_tables
+from database.equity.symbols import create_symbol_tables
+from database.equity.symbols_info import create_symbol_info_tables
+from database.equity.vix import create_vix_table
+
+# Parents come before the tables that reference them.
+SCHEMA_STEPS = (
+    create_currency_master,
+    create_symbol_tables,
+    create_symbol_info_tables,
+    create_price_tables,
+    create_indicator_tables,
+    create_index_tables,
+    create_vix_table,
+    create_scanner_tables,
+)
 
 
-def create_equity_database(drop_existing=False):
+def create_equity_database(drop_existing: bool = False) -> None:
+    """Create missing tables; optionally drop derived tables first.
 
-    conn = None
-    cur = None
-
-    try:
-        log("========== DATABASE SETUP START ==========")
-
-        # -------------------------------------------------
-        # DATABASE CONNECTION
-        # -------------------------------------------------
-
-        conn = get_db_connection()
-        cur = conn.cursor()
-
-        # -------------------------------------------------
-        # DROP EXISTING TABLES
-        # -------------------------------------------------
-
+    Everything commits together, so a failure leaves the schema untouched.
+    """
+    log(f"Database setup started | drop_existing={drop_existing}")
+    with get_db_connection_cm() as conn, conn.cursor() as cur:
         if drop_existing:
-            log("⚠️ Dropping existing equity database tables...")
             drop_all_tables(cur, conn)
-
-        # -------------------------------------------------
-        # MASTER TABLES
-        # -------------------------------------------------
-
-        log("========== CREATING MASTER TABLES ==========")
-
-        create_currency_master(cur)
-
-        # -------------------------------------------------
-        # SYMBOL TABLES
-        # -------------------------------------------------
-
-        log("========== CREATING SYMBOL TABLES ==========")
-
-        create_symbol_tables(cur)
-
-        # -------------------------------------------------
-        # SYMBOL INFO TABLES
-        # -------------------------------------------------
-
-        log("========== CREATING SYMBOL INFO TABLES ==========")
-
-        create_symbol_info_tables(cur)
-
-        # -------------------------------------------------
-        # PRICE TABLES
-        # -------------------------------------------------
-
-        log("========== CREATING PRICE TABLES ==========")
-
-        create_price_tables(cur)
-
-        # -------------------------------------------------
-        # INDICATOR TABLES
-        # -------------------------------------------------
-
-        log("========== CREATING INDICATOR TABLES ==========")
-
-        create_indicator_tables(cur)
-
-        # -------------------------------------------------
-        # MARKET / INDEX TABLES
-        # -------------------------------------------------
-
-        log("========== CREATING INDEX TABLES ==========")
-
-        create_index_tables(cur)
-
-        # -------------------------------------------------
-        # VIX TABLES
-        # -------------------------------------------------
-
-        log("========== CREATING VIX TABLES ==========")
-
-        create_vix_table(cur)
-
-        # -------------------------------------------------
-        # SCANNER TABLES
-        # -------------------------------------------------
-
-        log("========== CREATING SCANNER TABLES ==========")
-
-        create_scanner_tables(cur)
-
-        # -------------------------------------------------
-        # COMMIT TRANSACTION
-        # -------------------------------------------------
-
-        conn.commit()
-
-        log("✅ DATABASE TRANSACTION COMMITTED")
-        log("========== DATABASE SETUP COMPLETE ==========")
-
-    except Exception as e:
-
-        if conn is not None:
-            try:
-                conn.rollback()
-                log("⚠️ Database transaction rolled back")
-            except Exception as rollback_error:
-                log(f"❌ Database rollback failed: {rollback_error}")
-
-        log(f"🔥 ERROR creating equity database: {e}")
-
-        raise
-
-    finally:
-
-        # -------------------------------------------------
-        # CLOSE CURSOR
-        # -------------------------------------------------
-
-        if cur is not None:
-            try:
-                cur.close()
-            except Exception as e:
-                log(f"⚠️ Error closing database cursor: {e}")
-
-        # -------------------------------------------------
-        # RELEASE DATABASE CONNECTION
-        # -------------------------------------------------
-
-        if conn is not None:
-            try:
-                close_db_connection(conn)
-            except Exception as e:
-                log(f"❌ Error releasing database connection: {e}")
+        for step in SCHEMA_STEPS:
+            step(cur)
+    log("Database setup complete")

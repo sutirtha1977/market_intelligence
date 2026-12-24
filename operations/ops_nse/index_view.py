@@ -1,271 +1,122 @@
-# operations/ops_nse/index_view.py
-
-from html import escape
+"""Index overview: price, SRT position and distance from highs."""
 
 import pandas as pd
 import streamlit as st
 
-from services.nse.nse_overview_service import get_index_overview
+from core.components import Stat, empty_state, section_title, stat_strip
+from core.tokens import active_palette
+from operations.common.queries import index_overview, to_csv
 
-# --------------------------------------------------------------------------
-TYPE_ORDER = [
-    "Derivative Index",
-    "Sectoral Index",
-    "Broad Market Index",
-]
+ALL = "All"
+GROUP_ORDER = ["Derivative Index", "Sectoral Index", "Broad Market Index"]
 
-SORT_OPTIONS = {
-    "Symbol (A-Z)": ("Symbol", True),
-    "SRT (high to low)": ("SRT", False),
-    "SRT (low to high)": ("SRT", True),
-    "Closest to ATH": ("%ATH", False),
-    "Closest to 52W high": ("%52W", False),
-}
-
-AMBER = "#F79009"
-
-# --------------------------------------------------------------------------
-# Styles. Uses the app theme variables (--surface, --text, --up, --down ...)
-# so the table follows whichever theme is selected in app.py.
-# Plain string (not an f-string) so CSS braces need no escaping.
-# --------------------------------------------------------------------------
-TABLE_CSS = """
-<style>
-.ix-wrap {
-    background: var(--surface, #FFFFFF);
-    border: 1px solid var(--border, #E2E6EC);
-    border-radius: 6px;
-    overflow-x: auto;
-}
-.ix-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.8rem;
-    color: var(--text, #0F1A2B);
-    font-variant-numeric: tabular-nums;
-}
-.ix-table thead th {
-    padding: 0.55rem 0.9rem;
-    text-align: right;
-    font-size: 0.64rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-3, #8793A5);
-    background: var(--bg, #F3F5F8);
-    border-bottom: 1px solid var(--border-strong, #CBD2DC);
-    white-space: nowrap;
-}
-.ix-table th.l, .ix-table td.l { text-align: left; }
-.ix-table tbody td {
-    padding: 0.5rem 0.9rem;
-    text-align: right;
-    border-bottom: 1px solid var(--border, #E2E6EC);
-    white-space: nowrap;
-}
-.ix-table tbody tr:last-child td { border-bottom: 0; }
-.ix-table tbody tr:hover td { background: var(--accent-soft, #EAF0FD); }
-
-.ix-sym   { font-weight: 650; letter-spacing: 0.01em; }
-.ix-close { font-weight: 600; }
-.ix-muted { color: var(--text-3, #8793A5); }
-
-/* SRT: value + range bar (min to max) with a marker at today's value */
-.ix-srt { display: inline-flex; align-items: center; gap: 0.6rem; justify-content: flex-end; }
-.ix-srt-val { min-width: 2.6rem; font-weight: 650; text-align: right; }
-.ix-track {
-    position: relative;
-    width: 84px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--border-strong, #CBD2DC);
-}
-.ix-mark {
-    position: absolute;
-    top: 50%;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    border: 2px solid var(--surface, #FFFFFF);
-    box-sizing: content-box;
-}
-.ix-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 0.4rem; }
-
-.ix-low  { --c: var(--up, #0E9F6E); }
-.ix-mid  { --c: #F79009; }
-.ix-high { --c: var(--down, #D92D20); }
-.ix-low .ix-srt-val, .ix-mid .ix-srt-val, .ix-high .ix-srt-val { color: var(--c); }
-.ix-mark { background: var(--c); }
-
-.ix-p-strong { color: var(--up, #0E9F6E); }
-.ix-p-mid    { color: #F79009; }
-.ix-p-weak   { color: var(--down, #D92D20); }
-
-.ix-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.1rem;
-    margin-top: 0.6rem;
-    font-size: 0.7rem;
-    color: var(--text-3, #8793A5);
-}
-</style>
-"""
+# SRT bands used by the table colours.
+SRT_LOW, SRT_HIGH = 0.9, 1.2
 
 
-# --------------------------------------------------------------------------
-# Helpers
-# --------------------------------------------------------------------------
-def _num(val, decimals=2):
-    return "-" if pd.isna(val) else f"{val:,.{decimals}f}"
+def add_distances(frame: pd.DataFrame) -> pd.DataFrame:
+    """Add % from all-time high, % from 52-week high and SRT range position."""
+    out = frame.copy()
+    close = out["Close"].astype(float)
+    for source, target in (("ATH", "% from ATH"), ("52W High", "% from 52W high")):
+        reference = out[source].astype(float)
+        out[target] = ((close / reference.where(reference > 0) - 1) * 100).round(1)
+    span = out["Max SRT"] - out["Min SRT"]
+    position = (out["SRT"] - out["Min SRT"]) / span.where(span > 0)
+    out["SRT range"] = position.clip(0, 1) * 100
+    return out
 
 
-def _pct_cell(val):
-    if pd.isna(val):
-        return '<span class="ix-muted">-</span>'
-    if val > -2:
-        cls = "ix-p-strong"
-    elif val > -8:
-        cls = "ix-p-mid"
-    else:
-        cls = "ix-p-weak"
-    return f'<span class="{cls}">{val:+.1f}%</span>'
+def _group_label(group: str) -> str:
+    return group.removesuffix(" Index")
 
 
-def _srt_class(val):
-    if pd.isna(val):
-        return ""
-    if val < 0.9:
-        return "ix-low"
-    if val < 1.2:
-        return "ix-mid"
-    return "ix-high"
+def _style(frame: pd.DataFrame):
+    palette = active_palette()
 
+    def srt(value: float) -> str:
+        if pd.isna(value):
+            return ""
+        tone = "up" if value < SRT_LOW else "down" if value >= SRT_HIGH else "warn"
+        return f"color:{palette[tone]};font-weight:600"
 
-def _srt_cell(val, lo, hi):
-    if pd.isna(val):
-        return '<span class="ix-muted">-</span>'
+    def distance(value: float) -> str:
+        if pd.isna(value):
+            return ""
+        tone = "up" if value > -2 else "warn" if value > -8 else "down"
+        return f"color:{palette[tone]}"
 
-    bar = ""
-    if pd.notna(lo) and pd.notna(hi) and hi > lo:
-        pos = min(max((val - lo) / (hi - lo), 0.0), 1.0) * 100
-        bar = (
-            '<span class="ix-track">'
-            f'<span class="ix-mark" style="left:{pos:.1f}%"></span>'
-            "</span>"
-        )
-
-    return (
-        f'<span class="ix-srt {_srt_class(val)}">'
-        f'<span class="ix-srt-val">{val:.2f}</span>{bar}'
-        "</span>"
+    return frame.style.map(srt, subset=["SRT"]).map(
+        distance, subset=["% from ATH", "% from 52W high"]
     )
 
 
-def _prepare(df):
-    df = df.copy()
-
-    df["Symbol"] = df["Symbol"].astype(str).str.upper()
-    df["Type"] = df["Type"].astype(str)
-
-    for col in ["SRT", "Min SRT", "Max SRT", "Close", "ATH", "52W High"]:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-
-    # Guard against zero / missing reference prices
-    ath = df["ATH"].where(df["ATH"] > 0)
-    hi52 = df["52W High"].where(df["52W High"] > 0)
-
-    df["%ATH"] = ((df["Close"] - ath) / ath * 100).round(1)
-    df["%52W"] = ((df["Close"] - hi52) / hi52 * 100).round(1)
-
-    return df
-
-
-def _table_html(df):
-    rows = []
-
-    for r in df.to_dict("records"):
-        rows.append(
-            "<tr>"
-            f'<td class="l ix-sym">{escape(str(r["Symbol"]))}</td>'
-            f'<td class="ix-close">{_num(r["Close"])}</td>'
-            f'<td>{_srt_cell(r["SRT"], r["Min SRT"], r["Max SRT"])}</td>'
-            f'<td class="ix-muted">{_num(r["Min SRT"])}</td>'
-            f'<td class="ix-muted">{_num(r["Max SRT"])}</td>'
-            f'<td>{_pct_cell(r["%ATH"])}</td>'
-            f'<td>{_pct_cell(r["%52W"])}</td>'
-            "</tr>"
-        )
-
-    legend = (
-        '<div class="ix-legend">'
-        '<span><span class="ix-dot" style="background:var(--up,#0E9F6E)"></span>SRT below 0.90</span>'
-        f'<span><span class="ix-dot" style="background:{AMBER}"></span>0.90 to 1.20</span>'
-        '<span><span class="ix-dot" style="background:var(--down,#D92D20)"></span>1.20 and above</span>'
-        "<span>Bar shows today's SRT between its min and max</span>"
-        "<span>% ATH / % 52W: distance of close from the high</span>"
-        "</div>"
-    )
-
-    return (
-        TABLE_CSS
-        + '<div class="ix-wrap"><table class="ix-table">'
-        "<thead><tr>"
-        '<th class="l">Symbol</th>'
-        "<th>Close</th>"
-        "<th>SRT</th>"
-        "<th>Min</th>"
-        "<th>Max</th>"
-        "<th>% ATH</th>"
-        "<th>% 52W</th>"
-        "</tr></thead><tbody>"
-        + "".join(rows)
-        + "</tbody></table></div>"
-        + legend
-    )
-
-
-# --------------------------------------------------------------------------
-def display_index_overview():
-
-    df = get_index_overview()
-    if df is None or df.empty:
-        st.info("No data available")
+def display_index_overview() -> None:
+    try:
+        frame = index_overview()
+    except Exception as exc:
+        st.error(f"Index data could not be read. {exc}")
         return
-
-    df = _prepare(df)
-
-    data_date = (
-        df["Date"].dropna().iloc[0]
-        if "Date" in df.columns and df["Date"].notna().any()
-        else "N/A"
-    )
-
-    available_types = set(df["Type"].dropna().unique())
-    types = [t for t in TYPE_ORDER if t in available_types]
-    types += sorted(available_types - set(TYPE_ORDER))
-
-    ctl_type, ctl_sort = st.columns([3, 1.2], vertical_alignment="bottom")
-
-    with ctl_type:
-        selected_type = st.radio(
-            f"Index group  ·  data as of {data_date}",
-            options=types,
-            index=0,
-            horizontal=True,
+    if frame.empty:
+        empty_state(
+            "No index prices stored yet",
+            "Run the daily NSE update in System admin to load them.",
+            "monitoring",
         )
-
-    with ctl_sort:
-        sort_label = st.selectbox("Sort by", list(SORT_OPTIONS))
-
-    df = df[df["Type"] == selected_type]
-
-    if df.empty:
-        st.warning("No data for selected type")
         return
+    frame = add_distances(frame)
 
-    sort_col, ascending = SORT_OPTIONS[sort_label]
-    df = df.sort_values(sort_col, ascending=ascending, na_position="last")
+    groups = [g for g in GROUP_ORDER if g in set(frame["Type"])]
+    groups += sorted(set(frame["Type"].dropna()) - set(groups))
+    group = st.segmented_control(
+        "Index group", [ALL, *groups], default=ALL, required=True,
+        format_func=_group_label, key="nse_group",
+    )
+    if group != ALL:
+        frame = frame[frame["Type"] == group]
 
-    st.html(_table_html(df))
+    near_high = int((frame["% from 52W high"] > -2).sum())
+    stat_strip([
+        Stat("Indices", str(len(frame)), f"as of {pd.Timestamp(frame['Date'].iloc[0]):%d %b %Y}"),
+        Stat("Median SRT", f"{frame['SRT'].median():.2f}" if frame["SRT"].notna().any() else "—"),
+        Stat(f"SRT below {SRT_LOW:.2f}", str(int((frame["SRT"] < SRT_LOW).sum()))),
+        Stat("Within 2% of 52-week high", str(near_high)),
+    ])
+
+    columns = [
+        "Symbol", "Type", "Close", "SRT", "SRT range", "Min SRT", "Max SRT",
+        "% from ATH", "% from 52W high",
+    ]
+    table = frame[columns].assign(Type=frame["Type"].map(_group_label))
+    number = st.column_config.NumberColumn
+    with st.container(key="panel_indices"):
+        head, export = st.columns([5, 1], vertical_alignment="center")
+        with head:
+            section_title(
+                "Index table",
+                f"SRT is green below {SRT_LOW:.2f}, amber up to {SRT_HIGH:.2f} and red above",
+            )
+        export.download_button(
+            "Download CSV", to_csv(table), "nse_index_overview.csv", "text/csv",
+            icon=":material/download:", on_click="ignore", width="stretch",
+        )
+        st.dataframe(
+            _style(table),
+            hide_index=True,
+            height=min(640, 38 + 35 * len(table)),
+            column_config={
+                "Symbol": st.column_config.TextColumn("Index", pinned=True, width="medium"),
+                "Type": st.column_config.TextColumn("Group", width="small"),
+                "Close": number(format="localized"),
+                "SRT": number(format="%.2f"),
+                "SRT range": st.column_config.ProgressColumn(
+                    "SRT in its range", min_value=0, max_value=100, format="%.0f%%",
+                    help="Where today's SRT sits between its stored minimum and maximum.",
+                ),
+                "Min SRT": number(format="%.2f"),
+                "Max SRT": number(format="%.2f"),
+                "% from ATH": number(format="%+.1f%%"),
+                "% from 52W high": number(format="%+.1f%%"),
+            },
+            alt="NSE index overview",
+        )

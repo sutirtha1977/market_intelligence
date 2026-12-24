@@ -4,7 +4,6 @@ from psycopg2 import sql
 from config.logger import log
 from database.equity.symbols import SYMBOL_TABLES
 
-
 # =========================================================
 # SYMBOL INFO TABLE CONFIGURATION
 # =========================================================

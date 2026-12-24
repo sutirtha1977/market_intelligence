@@ -1,35 +1,21 @@
 # database/equity/price.py
 
 from psycopg2 import sql
+
+from config.db_config import ASSET_KEYS, asset_tables
 from config.logger import log
-
-
-# =========================================================
-# PRICE TABLE CONFIGURATION
-# =========================================================
-
-PRICE_TABLES = [
-    ("yahoo_india_equity", "yahoo_india_equity_symbols"),
-    ("yahoo_usa_equity", "yahoo_usa_equity_symbols"),
-    ("yahoo_global_index", "yahoo_global_index_symbols"),
-    ("yahoo_india_index", "yahoo_india_index_symbols"),
-    ("yahoo_commodity", "yahoo_commodity_symbols"),
-    ("yahoo_crypto", "yahoo_crypto_symbols"),
-    ("yahoo_forex", "yahoo_forex_symbols"),
-    ("nse_india_index", "nse_india_index_symbols"),
-]
-
 
 # =========================================================
 # CREATE INDIVIDUAL PRICE TABLE
 # =========================================================
 
-def create_price_table(cur, prefix, symbol_table):
+def create_price_table(cur, asset_key):
 
-    table = f"{prefix}_price"
+    tables = asset_tables(asset_key)
+    table = tables["price"]
 
     table_id = sql.Identifier(table)
-    symbol_table_id = sql.Identifier(symbol_table)
+    symbol_table_id = sql.Identifier(tables["symbol"])
 
     # -----------------------------------------------------
     # CREATE TABLE
@@ -157,19 +143,15 @@ def create_price_tables(cur):
 
         log("========== PRICE TABLE SETUP START ==========")
 
-        for prefix, symbol_table in PRICE_TABLES:
+        for asset_key in ASSET_KEYS:
 
-            table = f"{prefix}_price"
+            table = asset_tables(asset_key)["price"]
 
             try:
 
                 log(f"📦 Creating price table: {table}")
 
-                create_price_table(
-                    cur,
-                    prefix,
-                    symbol_table
-                )
+                create_price_table(cur, asset_key)
 
                 log(f"✅ Price table ready: {table}")
 

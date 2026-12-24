@@ -1,12 +1,13 @@
-# services/nse/nse_future_service.py
-import pandas as pd
-import requests
+"""India equity futures universe, sourced from the NSE underlyings list."""
 
 from io import StringIO
 
+import pandas as pd
+import requests
+
+from config.db_config import INDIA_EQUITY, asset_tables
 from config.logger import log
 from database.connection import get_db_connection_cm
-
 
 # =========================================================
 # FETCH NSE F&O INDIVIDUAL SECURITIES
@@ -143,118 +144,34 @@ def fetch_nse_fno_individual_securities() -> pd.DataFrame:
 # UPDATE INDIA EQUITY FUTURE FLAGS
 # =========================================================
 
-def update_india_equity_future_flags(
-    df: pd.DataFrame
-) -> int:
+def update_india_equity_future_flags(df: pd.DataFrame) -> int:
+    """Set is_future to match the NSE list. Returns the symbols flagged."""
+    if df is None or df.empty or "SYMBOL" not in df.columns:
+        raise ValueError("Invalid NSE F&O DataFrame. SYMBOL column required.")
 
-    table = "yahoo_india_equity_symbols"
+    cleaned = df["SYMBOL"].dropna().astype(str).str.strip().str.upper()
+    symbols = sorted(set(cleaned) - {"", "NAN"})
+    if not symbols:
+        raise ValueError("NSE F&O symbol list is empty. Database not updated.")
 
-    try:
-
-        log("========== INDIA EQUITY F&O UPDATE START ==========")
-
-        # -------------------------------------------------
-        # VALIDATE INPUT
-        # -------------------------------------------------
-
-        if (
-            df is None
-            or df.empty
-            or "SYMBOL" not in df.columns
-        ):
-            raise ValueError(
-                "Invalid NSE F&O DataFrame. SYMBOL column required."
-            )
-
-        symbols = (
-            df["SYMBOL"]
-            .dropna()
-            .astype(str)
-            .str.strip()
-            .str.upper()
+    table = asset_tables(INDIA_EQUITY)["symbol"]
+    with get_db_connection_cm() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"""
+            UPDATE {table}
+            SET is_future = (UPPER(TRIM(symbol)) = ANY(%(symbols)s))
+            WHERE is_future IS DISTINCT FROM (UPPER(TRIM(symbol)) = ANY(%(symbols)s))
+            """,
+            {"symbols": symbols},
         )
-
-        symbols = sorted({
-            symbol
-            for symbol in symbols
-            if symbol and symbol != "NAN"
-        })
-
-        if not symbols:
-            raise ValueError(
-                "NSE F&O symbol list is empty. Database not updated."
-            )
-
-        log(f"NSE F&O symbols received: {len(symbols)}")
-
-        # -------------------------------------------------
-        # DATABASE UPDATE
-        # -------------------------------------------------
-
-        with get_db_connection_cm() as conn:
-
-            with conn.cursor() as cur:
-
-                # -----------------------------------------
-                # STEP 1: RESET ALL EXISTING FUTURE FLAGS
-                # -----------------------------------------
-
-                cur.execute(f"""
-                    UPDATE {table}
-                    SET is_future = FALSE
-                    WHERE is_future = TRUE;
-                """)
-
-                reset_count = cur.rowcount
-
-                log(
-                    f"Existing future flags reset: {reset_count}"
-                )
-
-                # -----------------------------------------
-                # STEP 2: EXACT SYMBOL MATCHING
-                # -----------------------------------------
-
-                cur.execute(
-                    """
-                    UPDATE yahoo_india_equity_symbols
-                    SET is_future = TRUE
-                    WHERE UPPER(TRIM(symbol)) = ANY(%s);
-                    """,
-                    (symbols,)
-                )
-
-                updated_count = cur.rowcount
-
-                # -----------------------------------------
-                # VALIDATE MATCHES
-                # -----------------------------------------
-
-                if updated_count == 0:
-
-                    raise ValueError(
-                        "No NSE F&O symbols matched "
-                        "yahoo_india_equity_symbols. "
-                        "Transaction rolled back."
-                    )
-
-        # -------------------------------------------------
-        # LOG RESULT
-        # -------------------------------------------------
-
-        log(f"Future flags reset: {reset_count}")
-        log(f"Future flags updated: {updated_count}")
-
-        log(
-            "========== INDIA EQUITY F&O UPDATE COMPLETE =========="
-        )
-
-        return updated_count
-
-    except Exception as e:
-
-        log(f"Error updating India Equity F&O flags: {e}")
-        raise
+        changed = cur.rowcount
+        cur.execute(f"SELECT COUNT(*) FROM {table} WHERE is_future = TRUE")
+        flagged = cur.fetchone()[0]
+        if flagged == 0:
+            # Raising rolls the reset back, keeping the previous flags.
+            raise ValueError("No NSE F&O symbols matched the India equity universe.")
+    log(f"Futures flags updated | flagged={flagged} | changed={changed}")
+    return flagged
 
 
 # =========================================================
@@ -262,37 +179,5 @@ def update_india_equity_future_flags(
 # =========================================================
 
 def refresh_india_equity_futures() -> int:
-
-    try:
-
-        log("========== FUTURES REFRESH START ==========")
-
-        # -------------------------------------------------
-        # STEP 1: FETCH NSE F&O SECURITIES
-        # -------------------------------------------------
-
-        df = fetch_nse_fno_individual_securities()
-
-        # -------------------------------------------------
-        # STEP 2: UPDATE DATABASE FLAGS
-        # -------------------------------------------------
-
-        updated_count = update_india_equity_future_flags(df)
-
-        # -------------------------------------------------
-        # LOG RESULT
-        # -------------------------------------------------
-
-        log(
-            f"India Equity Futures refresh successful: "
-            f"{updated_count} symbols"
-        )
-
-        log("========== FUTURES REFRESH COMPLETE ==========")
-
-        return updated_count
-
-    except Exception as e:
-
-        log(f"India Equity Futures refresh failed: {e}")
-        raise
+    """Download the NSE underlyings list and update the stored flags."""
+    return update_india_equity_future_flags(fetch_nse_fno_individual_securities())

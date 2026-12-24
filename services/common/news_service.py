@@ -1,6 +1,4 @@
-# services/common/news_service.py
-
-# Pure data service - no Streamlit imports, so it can be reused by jobs / APIs.
+"""Market headlines from RSS. No Streamlit imports, so jobs can reuse it."""
 
 from email.utils import parsedate_to_datetime
 
@@ -19,37 +17,39 @@ _COLUMNS = ["title", "link", "published", "published_dt", "source"]
 def _parse_dt(value: str):
     try:
         return parsedate_to_datetime(value)
-    except Exception:
+    except (TypeError, ValueError):
         return None
 
 
+def _safe_link(link: str) -> str:
+    """Feed content is untrusted: only plain web links are kept."""
+    return link if link.startswith(("https://", "http://")) else ""
+
+
 def fetch_news(feed: str = "Markets", limit: int = 10, timeout: int = 8) -> pd.DataFrame:
-    """Fetch latest headlines. Always returns a DataFrame (empty on failure)."""
-    url = FEEDS[feed]
-    try:
-        # feedparser has no timeout of its own, so download with requests first
-        resp = requests.get(url, headers=_HEADERS, timeout=timeout)
-        resp.raise_for_status()
-        parsed = feedparser.parse(resp.content)
-    except Exception:
-        return pd.DataFrame(columns=_COLUMNS)
+    """Return the latest headlines, newest first. Raises when the feed fails."""
+    # feedparser has no timeout of its own, so download with requests first.
+    response = requests.get(FEEDS[feed], headers=_HEADERS, timeout=timeout)
+    response.raise_for_status()
 
-    rows = []
-    for e in parsed.entries:
-        published = e.get("published", "")
-        rows.append({
-            "title": e.get("title", "").strip(),
-            "link": e.get("link", ""),
-            "published": published,
-            "published_dt": _parse_dt(published),
+    rows = [
+        {
+            "title": entry.get("title", "").strip(),
+            "link": _safe_link(entry.get("link", "")),
+            "published": entry.get("published", ""),
+            "published_dt": _parse_dt(entry.get("published", "")),
             "source": feed,
-        })
-
-    df = pd.DataFrame(rows, columns=_COLUMNS)
-    if df.empty:
-        return df
-    return (df.dropna(subset=["title"])
-              .drop_duplicates(subset="link")
-              .sort_values("published_dt", ascending=False, na_position="last")
-              .head(limit)
-              .reset_index(drop=True))
+        }
+        for entry in feedparser.parse(response.content).entries
+    ]
+    news = pd.DataFrame(rows, columns=_COLUMNS)
+    if news.empty:
+        return news
+    news["published_dt"] = pd.to_datetime(news["published_dt"], utc=True)
+    return (
+        news[news["title"] != ""]
+        .drop_duplicates(subset=["title", "link"])
+        .sort_values("published_dt", ascending=False, na_position="last")
+        .head(limit)
+        .reset_index(drop=True)
+    )

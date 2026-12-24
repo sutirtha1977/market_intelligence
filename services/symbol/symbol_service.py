@@ -1,44 +1,28 @@
-# services/symbol/symbol_service.py
+"""Symbol master maintenance: workbook import and Yahoo company profiles."""
 
-import pandas as pd
 import math
 import time
+
+import pandas as pd
 import yfinance as yf
-
 from psycopg2 import sql
-from psycopg2.extras import execute_values
 
+from config.db_config import (
+    INDIA_EQUITY,
+    SYMBOL_SHEET_COLUMNS,
+    SYMBOL_SHEETS,
+    asset_tables,
+)
 from config.logger import log
-from database.connection import get_db_connection_cm
-from config.db_config import SYMBOL_MAPPING
 from config.paths import SYMBOLS_MASTER
-
-from database.equity.price import PRICE_TABLES
-from database.equity.indicators import INDICATOR_TABLES
-
-from config.db_config import ASSET_TABLE_CONFIG
+from database.connection import get_db_connection_cm
 from database.equity.symbols_info import SYMBOL_INFO_COLUMNS
-# =========================================================
-# YAHOO FINANCE SYMBOL INFO CONFIGURATION
-# =========================================================
+from database.query import fetch_rows, upsert_frame
 
-YAHOO_INFO_SYMBOL_TABLES = [
-    "yahoo_india_equity_symbols",
-]
+YAHOO_INFO_ASSETS = (INDIA_EQUITY,)
+YAHOO_INFO_DELAY = 0.25  # seconds between requests
+YAHOO_INFO_BATCH = 100  # profiles saved per transaction
 
-YAHOO_INFO_DELAY = 0.25
-# =========================================================
-# DEPENDENCY TABLE MAPPINGS
-# =========================================================
-PRICE_TABLE_MAPPING = {
-    symbol_table: f"{prefix}_price"
-    for prefix, symbol_table in PRICE_TABLES
-}
-
-INDICATOR_TABLE_MAPPING = {
-    symbol_table: f"{prefix}_indicators"
-    for prefix, symbol_table in INDICATOR_TABLES
-}
 
 # =========================================================
 # PREPARE SYMBOL RECORDS
@@ -48,9 +32,10 @@ def prepare_symbol_records(
     table_name: str,
     df: pd.DataFrame,
     columns: list[str],
-):
-    """
-    Validate and prepare symbol records before database changes.
+) -> tuple[pd.DataFrame, list[str]]:
+    """Validate a worksheet before any database change.
+
+    Returns the cleaned rows and the columns that identify a symbol.
     """
 
     # Work on a copy; do not modify the original DataFrame.
@@ -117,345 +102,61 @@ def prepare_symbol_records(
             )
 
     # Keep the last record for duplicate conflict keys.
-    data.drop_duplicates(
-        subset=conflict_cols,
-        keep="last",
-        inplace=True
-    )
+    data = data.drop_duplicates(subset=conflict_cols, keep="last")
 
     if data.empty:
         raise ValueError(
             f"No valid symbol records found for {table_name}"
         )
 
-    # Convert pandas missing values to Python None (SQL NULL).
-    data = data.astype(object).where(pd.notna(data), None)
-
-    records = list(
-        data.itertuples(index=False, name=None)
-    )
-
-    return available_cols, conflict_cols, records
+    return data, conflict_cols
 
 
 # =========================================================
-# TRUNCATE RELATED PRICE AND INDICATOR TABLES
+# REFRESH SYMBOL TABLES
 # =========================================================
 
+def refresh_one_symbol_table(asset_key: str, df: pd.DataFrame, conn) -> int:
+    """Import one worksheet in the caller's transaction.
 
-def truncate_symbol_dependencies(
-    conn,
-    symbol_table: str,
-) -> None:
-
-    price_table = PRICE_TABLE_MAPPING.get(symbol_table)
-    indicator_table = INDICATOR_TABLE_MAPPING.get(symbol_table)
-    info_table = f"{symbol_table}_info"
-
-    if not price_table or not indicator_table:
-        raise ValueError(
-            f"Price or indicator table mapping missing "
-            f"for symbol table: {symbol_table}"
-        )
-
-    try:
-
-        table_ids = sql.SQL(", ").join([
-            sql.Identifier(price_table),
-            sql.Identifier(indicator_table),
-            sql.Identifier(info_table),
-        ])
-
-        with conn.cursor() as cur:
-
-            # Truncate price, indicator and symbol info tables.
-            cur.execute(
-                sql.SQL("TRUNCATE TABLE {}").format(table_ids)
-            )
-
-        log(
-            f"🗑️ Truncated dependent tables | "
-            f"Price: {price_table} | "
-            f"Indicators: {indicator_table} | "
-            f"Info: {info_table}"
-        )
-
-    except Exception as e:
-
-        log(
-            f"❌ Failed truncating dependent tables "
-            f"for {symbol_table}: {e}"
-        )
-
-        raise
-
-
-# =========================================================
-# UPSERT INDIVIDUAL SYMBOL TABLE
-# =========================================================
-
-def refresh_one_symbol_table(
-    table_name: str,
-    df: pd.DataFrame,
-    columns: list[str],
-    conn,
-) -> int:
-
-    try:
-
-        log(f"========== REFRESHING {table_name} ==========")
-
-        # -------------------------------------------------
-        # PREPARE AND VALIDATE RECORDS
-        # -------------------------------------------------
-
-        available_cols, conflict_cols, records = (
-            prepare_symbol_records(
-                table_name=table_name,
-                df=df,
-                columns=columns,
+    Prices, indicators and company profiles for the asset are cleared first,
+    because they are rebuilt against the refreshed symbol list.
+    """
+    tables = asset_tables(asset_key)
+    records, key = prepare_symbol_records(tables["symbol"], df, SYMBOL_SHEET_COLUMNS)
+    dependents = [tables["price"], tables["indicator"], tables["info"]]
+    with conn.cursor() as cur:
+        cur.execute(
+            sql.SQL("TRUNCATE TABLE {}").format(
+                sql.SQL(", ").join(map(sql.Identifier, dependents))
             )
         )
+    upsert_frame(conn, tables["symbol"], records, key)
+    log(f"{tables['symbol']}: {len(records)} symbols | cleared {', '.join(dependents)}")
+    return len(records)
+
+
+def refresh_symbols() -> int:
+    """Import every worksheet of the symbol master, all or nothing.
+
+    WARNING: this clears stored prices, indicators and company profiles for
+    each imported asset. Callers must confirm with the user first.
+    """
+    log(f"Symbol refresh started | source={SYMBOLS_MASTER.name}")
+    total = 0
+    with pd.ExcelFile(SYMBOLS_MASTER) as workbook, get_db_connection_cm() as conn:
+        for sheet, asset_key in SYMBOL_SHEETS.items():
+            if sheet not in workbook.sheet_names:
+                log(f"Worksheet {sheet} not found; existing data kept", "warning")
+                continue
+            df = workbook.parse(sheet)
+            if df.empty:
+                log(f"Worksheet {sheet} is empty; existing data kept", "warning")
+                continue
+            total += refresh_one_symbol_table(asset_key, df, conn)
+    log(f"Symbol refresh completed | symbols={total}")
+    return total
 
-        log(
-            f"Prepared {len(records)} unique symbol records "
-            f"for {table_name}"
-        )
-
-        # -------------------------------------------------
-        # TRUNCATE PRICE AND INDICATOR TABLES
-        # -------------------------------------------------
-
-        truncate_symbol_dependencies(
-            conn=conn,
-            symbol_table=table_name,
-        )
-
-        # -------------------------------------------------
-        # BUILD SAFE UPSERT QUERY
-        # -------------------------------------------------
-
-        table_id = sql.Identifier(table_name)
-
-        column_ids = sql.SQL(", ").join(
-            sql.Identifier(col)
-            for col in available_cols
-        )
-
-        conflict_ids = sql.SQL(", ").join(
-            sql.Identifier(col)
-            for col in conflict_cols
-        )
-
-        update_cols = [
-            col for col in available_cols
-            if col not in conflict_cols
-        ]
-
-        if update_cols:
-
-            set_clause = sql.SQL(", ").join(
-                sql.SQL("{} = EXCLUDED.{}").format(
-                    sql.Identifier(col),
-                    sql.Identifier(col),
-                )
-                for col in update_cols
-            )
-
-            conflict_action = sql.SQL(
-                "DO UPDATE SET {}"
-            ).format(set_clause)
-
-        else:
-
-            conflict_action = sql.SQL("DO NOTHING")
-
-        insert_query = sql.SQL("""
-            INSERT INTO {} ({})
-            VALUES %s
-            ON CONFLICT ({})
-            {}
-        """).format(
-            table_id,
-            column_ids,
-            conflict_ids,
-            conflict_action,
-        )
-
-        # -------------------------------------------------
-        # BULK UPSERT
-        # -------------------------------------------------
-
-        with conn.cursor() as cur:
-
-            execute_values(
-                cur,
-                insert_query.as_string(conn),
-                records,
-                page_size=1000,
-            )
-
-        log(
-            f"✅ {table_name}: "
-            f"{len(records)} symbols refreshed successfully"
-        )
-
-        log(
-            f"========== {table_name} REFRESH COMPLETE =========="
-        )
-
-        return len(records)
-
-    except Exception as e:
-
-        log(
-            f"❌ Error refreshing symbol table "
-            f"{table_name}: {e}"
-        )
-
-        raise
-
-
-# =========================================================
-# REFRESH ALL SYMBOL TABLES
-# =========================================================
-
-def refresh_symbols() -> None:
-
-    try:
-
-        log("========== SYMBOL REFRESH START ==========")
-
-        log(
-            f"Excel source: {SYMBOLS_MASTER}"
-        )
-
-        total_records = 0
-        successful_tables = 0
-        skipped_tables = 0
-
-        # -------------------------------------------------
-        # LOAD EXCEL WORKBOOK ONCE
-        # -------------------------------------------------
-
-        with pd.ExcelFile(SYMBOLS_MASTER) as xls:
-
-            available_sheets = set(xls.sheet_names)
-
-            log(
-                f"Excel workbook loaded | "
-                f"Worksheets: {len(available_sheets)}"
-            )
-
-            # -------------------------------------------------
-            # DATABASE TRANSACTION
-            # -------------------------------------------------
-
-            with get_db_connection_cm() as conn:
-
-                for sheet_name, table_name, columns in SYMBOL_MAPPING:
-
-                    try:
-
-                        # -------------------------------------
-                        # CHECK WORKSHEET
-                        # -------------------------------------
-
-                        if sheet_name not in available_sheets:
-
-                            log(
-                                f"⚠️ Skipped {table_name}: "
-                                f"Worksheet '{sheet_name}' not found"
-                            )
-
-                            skipped_tables += 1
-                            continue
-
-                        # -------------------------------------
-                        # READ WORKSHEET
-                        # -------------------------------------
-
-                        df = xls.parse(
-                            sheet_name=sheet_name
-                        )
-
-                        if df.empty:
-
-                            log(
-                                f"⚠️ Skipped {table_name}: "
-                                "Worksheet is empty. "
-                                "Existing data retained."
-                            )
-
-                            skipped_tables += 1
-                            continue
-
-                        # -------------------------------------
-                        # REFRESH SYMBOL TABLE
-                        # -------------------------------------
-
-                        inserted_records = refresh_one_symbol_table(
-                            table_name=table_name,
-                            df=df,
-                            columns=columns,
-                            conn=conn,
-                        )
-
-                        total_records += inserted_records
-                        successful_tables += 1
-
-                    except Exception as e:
-
-                        log(
-                            f"❌ Symbol refresh failed for "
-                            f"{table_name}: {e}"
-                        )
-
-                        raise
-
-        # -------------------------------------------------
-        # SUCCESS LOGGING
-        # -------------------------------------------------
-
-        log(
-            f"✅ SYMBOL REFRESH COMPLETED | "
-            f"Tables refreshed: {successful_tables} | "
-            f"Tables skipped: {skipped_tables} | "
-            f"Symbols processed: {total_records}"
-        )
-
-        log("========== SYMBOL REFRESH END ==========")
-
-    except Exception as e:
-
-        log(
-            f"❌ Full symbol refresh failed: {e}"
-        )
-
-        raise
-
-# =========================================================
-# GET INFO TABLE FROM ASSET CONFIG
-# =========================================================
-
-def get_info_table_name(symbol_table: str) -> str:
-
-    for config in ASSET_TABLE_CONFIG.values():
-
-        if config.get("symbol") == symbol_table:
-
-            info_table = config.get("info")
-
-            if not info_table:
-                raise ValueError(
-                    f"Info table configuration missing for {symbol_table}"
-                )
-
-            return info_table
-
-    raise ValueError(
-        f"Info table mapping not found: {symbol_table}"
-    )
 
 # =========================================================
 # PREPARE YAHOO FINANCE TICKER
@@ -585,236 +286,71 @@ def fetch_one_symbol_info(
 
 
 # =========================================================
-# REFRESH INDIVIDUAL SYMBOL INFO TABLE
+# REFRESH COMPANY PROFILES
 # =========================================================
 
-def refresh_one_symbol_info_table(
-    conn,
-    symbol_table: str,
-) -> dict:
-
-    info_table = get_info_table_name(symbol_table)
-
-    stats = {
-        "total": 0,
-        "success": 0,
-        "failed": 0,
-    }
-
-    log(
-        f"========== YAHOO INFO REFRESH: "
-        f"{symbol_table} =========="
+def _save_profiles(asset_key: str, records: list[dict]) -> None:
+    """Upsert profiles; values Yahoo did not return keep their stored value."""
+    if not records:
+        return
+    table = asset_tables(asset_key)["info"]
+    frame = pd.DataFrame(records)
+    for column, kind in SYMBOL_INFO_COLUMNS.items():
+        if kind == "BIGINT":
+            # object dtype keeps large integers exact alongside missing values
+            frame[column] = frame[column].astype(object)
+    stored = fetch_rows(
+        sql.SQL("SELECT * FROM {} WHERE symbol_id = ANY(%s)").format(sql.Identifier(table)),
+        (frame["symbol_id"].tolist(),),
     )
-
-    # -----------------------------------------------------
-    # FETCH ACTIVE SYMBOLS
-    # -----------------------------------------------------
-
-    with conn.cursor() as cur:
-
-        cur.execute(
-            sql.SQL("""
-                SELECT
-                    symbol_id,
-                    symbol,
-                    exchange
-                FROM {}
-                WHERE is_active = TRUE
-                ORDER BY symbol_id;
-            """).format(
-                sql.Identifier(symbol_table)
-            )
-        )
-
-        symbols = cur.fetchall()
-
-    stats["total"] = len(symbols)
-
-    if not symbols:
-
-        log(
-            f"⚠️ No active symbols found: {symbol_table}"
-        )
-
-        return stats
-
-    # -----------------------------------------------------
-    # PREPARE INSERT COLUMNS
-    # -----------------------------------------------------
-
-    info_columns = list(SYMBOL_INFO_COLUMNS.keys())
-
-    insert_columns = [
-        "symbol_id",
-        *info_columns,
+    previous = {row["symbol_id"]: row for row in stored}
+    merged = [
+        {
+            name: previous.get(record["symbol_id"], {}).get(name) if value is None else value
+            for name, value in record.items()
+        }
+        for record in records
     ]
+    with get_db_connection_cm() as conn:
+        upsert_frame(conn, table, pd.DataFrame(merged, dtype=object), ["symbol_id"])
 
-    column_ids = sql.SQL(", ").join(
-        sql.Identifier(column)
-        for column in insert_columns
+
+def refresh_one_symbol_info_table(asset_key: str) -> dict[str, int]:
+    """Fetch profiles for all active symbols, saving as it goes."""
+    symbol_table = asset_tables(asset_key)["symbol"]
+    symbols = fetch_rows(
+        f"""
+        SELECT symbol_id, symbol, exchange
+        FROM {symbol_table}
+        WHERE is_active = TRUE
+        ORDER BY symbol_id
+        """
     )
-
-    # -----------------------------------------------------
-    # BUILD POSTGRESQL UPSERT
-    # -----------------------------------------------------
-
-    update_clause = sql.SQL(", ").join(
-        sql.SQL(
-            "{} = COALESCE(EXCLUDED.{}, {}.{})"
-        ).format(
-            sql.Identifier(column),
-            sql.Identifier(column),
-            sql.Identifier(info_table),
-            sql.Identifier(column),
-        )
-        for column in info_columns
-    )
-
-    upsert_query = sql.SQL("""
-        INSERT INTO {} ({})
-        VALUES %s
-        ON CONFLICT (symbol_id)
-        DO UPDATE SET {};
-    """).format(
-        sql.Identifier(info_table),
-        column_ids,
-        update_clause,
-    )
-
-    records = []
-
-    # -----------------------------------------------------
-    # FETCH YAHOO FINANCE DATA
-    # -----------------------------------------------------
-
-    for symbol_id, symbol, exchange in symbols:
-
-        try:
-
-            info = fetch_one_symbol_info(
-                symbol=symbol,
-                exchange=exchange,
-                symbol_table=symbol_table,
-            )
-
-            if info is None:
-
-                stats["failed"] += 1
-
-                log(
-                    f"⚠️ No information available: {symbol}"
-                )
-
-                continue
-
-            record = (
-                symbol_id,
-                *[
-                    info[column]
-                    for column in info_columns
-                ],
-            )
-
-            records.append(record)
-
-            stats["success"] += 1
-
-            log(
-                f"✅ Yahoo info fetched: {symbol} | "
-                f"{stats['success']}/{stats['total']}"
-            )
-
-        except Exception as e:
-
+    stats = {"total": len(symbols), "success": 0, "failed": 0}
+    pending: list[dict] = []
+    for row in symbols:
+        info = fetch_one_symbol_info(row["symbol"], row["exchange"], symbol_table)
+        if info is None:
             stats["failed"] += 1
-
-            log(
-                f"❌ Symbol processing failed | "
-                f"{symbol}: {e}"
-            )
-
-        finally:
-
-            time.sleep(YAHOO_INFO_DELAY)
-
-    # -----------------------------------------------------
-    # EXECUTE BULK UPSERT
-    # -----------------------------------------------------
-
-    if records:
-
-        with conn.cursor() as cur:
-
-            execute_values(
-                cur,
-                upsert_query.as_string(conn),
-                records,
-                page_size=250,
-            )
-
-    log(
-        f"✅ INFO TABLE COMPLETED | "
-        f"{info_table} | "
-        f"Total: {stats['total']} | "
-        f"Success: {stats['success']} | "
-        f"Failed: {stats['failed']}"
-    )
-
+        else:
+            stats["success"] += 1
+            pending.append({"symbol_id": row["symbol_id"], **info})
+        if len(pending) >= YAHOO_INFO_BATCH:
+            _save_profiles(asset_key, pending)
+            pending = []
+            log(f"Yahoo profiles saved | {stats['success']}/{stats['total']}")
+        time.sleep(YAHOO_INFO_DELAY)
+    _save_profiles(asset_key, pending)
+    log(f"Yahoo profiles completed | {asset_key} | {stats}")
     return stats
 
 
-# =========================================================
-# PUBLIC FUNCTION: REFRESH YAHOO SYMBOL INFO
-# =========================================================
-
-def refresh_yahoo_symbol_info() -> None:
-    """
-    Independently refresh Yahoo Finance fundamental
-    information for Indian equity and Indian index symbols.
-
-    Uses PostgreSQL UPSERT.
-    Does not modify symbol, price or indicator tables.
-    """
-
-    try:
-
-        log(
-            "========== YAHOO SYMBOL INFO REFRESH START =========="
-        )
-
-        total_symbols = 0
-        total_success = 0
-        total_failed = 0
-
-        with get_db_connection_cm() as conn:
-
-            for symbol_table in YAHOO_INFO_SYMBOL_TABLES:
-
-                stats = refresh_one_symbol_info_table(
-                    conn=conn,
-                    symbol_table=symbol_table,
-                )
-
-                total_symbols += stats["total"]
-                total_success += stats["success"]
-                total_failed += stats["failed"]
-
-        log(
-            f"🚀 YAHOO SYMBOL INFO REFRESH COMPLETED | "
-            f"Total: {total_symbols} | "
-            f"Success: {total_success} | "
-            f"Failed: {total_failed}"
-        )
-
-        log(
-            "========== YAHOO SYMBOL INFO REFRESH END =========="
-        )
-
-    except Exception as e:
-
-        log(
-            f"🔥 YAHOO SYMBOL INFO REFRESH FAILED: {e}"
-        )
-
-        raise
-
+def refresh_yahoo_symbol_info() -> dict[str, int]:
+    """Refresh company profiles. Symbols, prices and indicators are untouched."""
+    totals = {"total": 0, "success": 0, "failed": 0}
+    for asset_key in YAHOO_INFO_ASSETS:
+        for name, count in refresh_one_symbol_info_table(asset_key).items():
+            totals[name] += count
+    if totals["total"] and not totals["success"]:
+        raise RuntimeError("Yahoo Finance returned no company information")
+    return totals

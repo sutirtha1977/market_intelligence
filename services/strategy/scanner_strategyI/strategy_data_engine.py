@@ -1,68 +1,38 @@
-# services/strategy/scanner_strategyI/strategy_data_engine.py
+"""Strategy I candidates.
+
+Needs the Chandelier Exit indicators, which the current indicator schema does
+not store. The runner checks `REQUIRED_INDICATORS` first and reports the
+strategy as unavailable instead of returning an empty result.
+"""
 
 import pandas as pd
 
-from config.db_config import ASSET_TABLE_CONFIG
-from database.connection import get_engine
-from services.scanners.common.scanner_data_columns import (
+from services.scanners.common.scanner_query import (
     SCANNER_SIGNAL_COLUMNS_SQL,
+    read_signals,
+    signal_source,
 )
 
+REQUIRED_INDICATORS = ("ce_direction", "ce_long_stop")
 
-def data_logic(
-    asset_type: str,
-    start_date: str,
-    end_date: str,
-) -> pd.DataFrame:
 
-    tables = ASSET_TABLE_CONFIG[asset_type]
-
-    symbol_table = tables["symbol"]
-    price_table = tables["price"]
-    indicator_table = tables["indicator"]
-
-    info_table = f"{symbol_table}_info"
-
-    engine = get_engine()
-
-    query = f"""
-        WITH daily_data AS (
-            SELECT
-                {SCANNER_SIGNAL_COLUMNS_SQL}
-            FROM {price_table} p
-            JOIN {indicator_table} i
-                ON i.symbol_id = p.symbol_id
-               AND i.date = p.date
-               AND i.timeframe = '1d'
-            JOIN {symbol_table} s
-                ON s.symbol_id = p.symbol_id
-            LEFT JOIN {info_table} si
-                ON si.symbol_id = s.symbol_id
-            WHERE p.timeframe = '1d'
-              AND p.date BETWEEN
-                  CAST(%(start)s AS DATE)
-                  AND CAST(%(end)s AS DATE)
-        )
-        SELECT *
-        FROM daily_data
-        WHERE signal_ce_direction = 1
-          AND signal_low <= signal_ce_long_stop
-          AND signal_close > signal_ce_long_stop
-          AND signal_low < signal_sma_20
-          AND signal_close > signal_sma_20
+def data_logic(asset_type: str, start_date: str, end_date: str) -> pd.DataFrame:
+    """Daily bars reclaiming both the Chandelier long stop and SMA 20."""
+    return read_signals(
+        f"""
+        SELECT {SCANNER_SIGNAL_COLUMNS_SQL},
+               i.ce_direction AS signal_ce_direction,
+               i.ce_long_stop AS signal_ce_long_stop
+        {signal_source(asset_type)}
+        WHERE p.timeframe = '1d'
+          AND p.date BETWEEN %(start)s AND %(end)s
+          AND i.ce_direction = 1
+          AND p.low <= i.ce_long_stop
+          AND p.close > i.ce_long_stop
+          AND p.low < i.sma_20
+          AND p.close > i.sma_20
         ORDER BY signal_date DESC, symbol
-    """
-
-    df = pd.read_sql(
-        query,
-        engine,
-        params={
-            "start": start_date,
-            "end": end_date,
-        },
+        """,
+        start_date,
+        end_date,
     )
-
-    if df is None or df.empty:
-        return pd.DataFrame()
-
-    return df

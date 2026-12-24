@@ -1,53 +1,46 @@
-# services/indicator/rs_engine.py
-from typing import Callable, Optional
+"""Relative strength against a benchmark index."""
+
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
 
-from sqlalchemy import text
-
-from database.connection import get_engine, get_db_connection_cm
-from config.logger import log
-from config.db_config import ASSET_TABLE_CONFIG
 from config.constants import FREQUENCIES
-
-
-# ==========================================================================
-# CONFIGURATION
-# ==========================================================================
+from config.db_config import asset_tables
+from config.logger import log
+from database.connection import get_db_connection_cm
+from database.query import fetch_frame, fetch_one, upsert_frame
 
 LOOKBACK = 123
 RS_MA_LEN = 50
 TREND_BARS = 3
 RS_SLOPE_PERIOD = 5
 
-# Database write batch size
-BATCH_SIZE = 10000
+BENCHMARK_NAME = "Nifty 50"
 
-# Progress callback frequency
-PROGRESS_UPDATES = 100
+# Asset type -> asset type that holds its benchmark index.
+INDEX_MAPPING = {
+    "yahoo_india_equity": "yahoo_india_index",
+    "nse_india_index": "yahoo_india_index",
+    "yahoo_india_index": "nse_india_index",
+}
 
 
-# ==========================================================================
-# INDEX ID
-# ==========================================================================
-
-def get_index_id(engine, symbol_table):
-
-    query = text(f"""
+def get_benchmark_id(symbol_table: str) -> int:
+    """Return the Nifty 50 id, or the first Nifty index if it is absent."""
+    row = fetch_one(
+        f"""
         SELECT symbol_id
         FROM {symbol_table}
-        WHERE name ILIKE '%Nifty%'
+        WHERE name ILIKE '%%Nifty%%'
+        ORDER BY (LOWER(TRIM(name)) = LOWER(%s)) DESC, symbol_id
         LIMIT 1
-    """)
-
-    with engine.connect() as conn:
-        result = conn.execute(query).scalar()
-
-    if result is None:
-        raise Exception("Index not found")
-
-    return int(result)
+        """,
+        (BENCHMARK_NAME,),
+    )
+    if row is None:
+        raise RuntimeError(f"No Nifty benchmark found in {symbol_table}")
+    return int(row["symbol_id"])
 
 
 # ==========================================================================
@@ -289,342 +282,85 @@ def calculate_all_symbols(stock_df, index_df):
 
 
 # ==========================================================================
-# DATABASE BULK UPSERT
-# ==========================================================================
-
-def save_rs_results(
-    final_df,
-    indicators_table,
-    timeframe,
-    progress_callback=None
-):
-
-    if final_df.empty:
-        return
-
-    # ----------------------------------------------------------------------
-    # CONVERT TO DATABASE PRECISION
-    # ----------------------------------------------------------------------
-
-    save_df = final_df.copy()
-
-    save_df["rs"] = save_df["rs"].round(2)
-    save_df["rs_ma"] = save_df["rs_ma"].round(2)
-    save_df["rs_slope"] = save_df["rs_slope"].round(2)
-
-    # ----------------------------------------------------------------------
-    # PREPARE SQL
-    # ----------------------------------------------------------------------
-
-    upsert_query = f"""
-        INSERT INTO {indicators_table} (
-            symbol_id,
-            timeframe,
-            date,
-            rs,
-            rs_ma,
-            rs_slope,
-            rs_ma_rising,
-            rs_ma_falling
-        )
-        VALUES (
-            %s, %s, %s,
-            %s, %s, %s,
-            %s, %s
-        )
-        ON CONFLICT (
-            symbol_id,
-            timeframe,
-            date
-        )
-        DO UPDATE SET
-
-            rs = EXCLUDED.rs,
-            rs_ma = EXCLUDED.rs_ma,
-            rs_slope = EXCLUDED.rs_slope,
-
-            rs_ma_rising =
-                EXCLUDED.rs_ma_rising,
-
-            rs_ma_falling =
-                EXCLUDED.rs_ma_falling
-    """
-
-    # ----------------------------------------------------------------------
-    # CONVERT DATAFRAME TO TUPLES
-    # ----------------------------------------------------------------------
-
-    data = [
-        (
-            int(row.symbol_id),
-            timeframe,
-            row.date,
-            float(row.rs),
-            float(row.rs_ma),
-            float(row.rs_slope),
-            bool(row.rs_ma_rising),
-            bool(row.rs_ma_falling)
-        )
-        for row in save_df.itertuples(index=False)
-    ]
-
-    total_rows = len(data)
-
-    total_batches = (
-        total_rows + BATCH_SIZE - 1
-    ) // BATCH_SIZE
-
-    # ----------------------------------------------------------------------
-    # BATCH UPSERT
-    # ----------------------------------------------------------------------
-
-    with get_db_connection_cm() as conn:
-
-        cur = conn.cursor()
-
-        try:
-
-            if progress_callback:
-                progress_callback(
-                    timeframe,
-                    "Saving RS",
-                    0,
-                    total_batches
-                )
-
-            for batch_number, start in enumerate(
-                range(0, total_rows, BATCH_SIZE),
-                start=1
-            ):
-
-                batch = data[
-                    start:start + BATCH_SIZE
-                ]
-
-                cur.executemany(
-                    upsert_query,
-                    batch
-                )
-
-                if progress_callback:
-                    progress_callback(
-                        timeframe,
-                        "Saving RS",
-                        batch_number,
-                        total_batches
-                    )
-
-            conn.commit()
-
-        except Exception:
-            conn.rollback()
-            raise
-
-        finally:
-            cur.close()
-
-
-# ==========================================================================
 # MAIN ENGINE
 # ==========================================================================
 
-def run_rs_engine(
-    asset_type,
-    progress_callback: Optional[
-        Callable[[str, str, int, int], None]
-    ] = None
-):
+RS_VALUES = ["rs", "rs_ma", "rs_slope"]
 
-    engine = get_engine()
 
-    cfg = ASSET_TABLE_CONFIG[asset_type]
-
-    # ----------------------------------------------------------------------
-    # INDEX MAPPING
-    # ----------------------------------------------------------------------
-
-    INDEX_MAPPING = {
-        "yahoo_india_equity": "yahoo_india_index",
-        "nse_india_index": "yahoo_india_index",
-        "yahoo_india_index": "nse_india_index",
-    }
-
-    index_asset_type = INDEX_MAPPING.get(asset_type)
-
-    if not index_asset_type:
-        raise Exception(
-            f"No index mapping defined for {asset_type}"
-        )
-
-    index_cfg = ASSET_TABLE_CONFIG[index_asset_type]
-
-    PRICE = cfg["price"]
-    INDICATORS = cfg["indicator"]
-    INDEX_PRICE = index_cfg["price"]
-
-    nifty_id = get_index_id(
-        engine,
-        index_cfg["symbol"]
+def _refresh_timeframe(tables, benchmark_table, benchmark_id, timeframe, report) -> int:
+    report("Computing RS", 0, 1)
+    params = {"timeframe": timeframe, "benchmark": benchmark_id}
+    stocks = fetch_frame(
+        f"""
+        SELECT symbol_id, date, COALESCE(adj_close, close) AS stock_close
+        FROM {tables["price"]}
+        WHERE timeframe = %(timeframe)s
+        ORDER BY symbol_id, date
+        """,
+        params,
     )
+    benchmark = fetch_frame(
+        f"""
+        SELECT date, COALESCE(adj_close, close) AS index_close
+        FROM {benchmark_table}
+        WHERE symbol_id = %(benchmark)s AND timeframe = %(timeframe)s
+        ORDER BY date
+        """,
+        params,
+    )
+    result = calculate_all_symbols(stocks, benchmark)
+    report("Computing RS", 1, 1)
+    if result.empty:
+        log(f"Not enough history for relative strength [{timeframe}]", "warning")
+        return 0
 
-    # ----------------------------------------------------------------------
-    # TIMEFRAME LOOP
-    # ----------------------------------------------------------------------
+    # Adding 0.0 turns the -0.0 that rounding can produce into 0.0.
+    result[RS_VALUES] = result[RS_VALUES].round(2) + 0.0
+    result["timeframe"] = timeframe
+    report("Saving RS", 0, 1)
+    with get_db_connection_cm() as conn:
+        changed = upsert_frame(
+            conn, tables["indicator"], result, ["symbol_id", "timeframe", "date"]
+        )
+    report("Saving RS", 1, 1)
+    log(
+        f"Relative strength saved [{timeframe}] | rows={len(result)} | "
+        f"symbols={result['symbol_id'].nunique()} | changed={changed}"
+    )
+    return changed
 
+
+def run_rs_engine(
+    asset_type: str,
+    progress_callback: Callable[[str, str, int, int], None] | None = None,
+) -> int:
+    """Recalculate relative strength for every timeframe. Returns rows changed.
+
+    A failing timeframe does not stop the others, but it is reported at the
+    end so a partial refresh is never shown as a success.
+    """
+    if asset_type not in INDEX_MAPPING:
+        raise ValueError(f"No benchmark index is mapped for {asset_type}")
+    tables = asset_tables(asset_type)
+    benchmark = asset_tables(INDEX_MAPPING[asset_type])
+    benchmark_id = get_benchmark_id(benchmark["symbol"])
+
+    changed = 0
+    failed: list[str] = []
     for timeframe in FREQUENCIES:
 
-        log(
-            f"Computing RS: "
-            f"{asset_type} | {timeframe}"
-        )
+        def report(phase: str, done: int, total: int, timeframe=timeframe) -> None:
+            if progress_callback:
+                progress_callback(timeframe, phase, done, total)
 
         try:
-
-            # --------------------------------------------------------------
-            # STOCK QUERY
-            # --------------------------------------------------------------
-
-            stock_query = text(f"""
-                SELECT
-                    symbol_id,
-                    date,
-                    COALESCE(adj_close, close) AS stock_close
-
-                FROM {PRICE}
-
-                WHERE timeframe = :timeframe
-
-                ORDER BY symbol_id, date
-            """)
-
-            # --------------------------------------------------------------
-            # INDEX QUERY
-            # --------------------------------------------------------------
-
-            index_query = text(f"""
-                SELECT
-                    date,
-                    COALESCE(adj_close, close) AS index_close
-
-                FROM {INDEX_PRICE}
-
-                WHERE symbol_id = :nifty_id
-                  AND timeframe = :timeframe
-
-                ORDER BY date
-            """)
-
-            # --------------------------------------------------------------
-            # FETCH DATA
-            # --------------------------------------------------------------
-
-            with engine.connect() as conn:
-
-                stock_df = pd.read_sql(
-                    stock_query,
-                    conn,
-                    params={
-                        "timeframe": timeframe
-                    }
-                )
-
-                index_df = pd.read_sql(
-                    index_query,
-                    conn,
-                    params={
-                        "nifty_id": nifty_id,
-                        "timeframe": timeframe
-                    }
-                )
-
-            total_symbols = (
-                stock_df["symbol_id"].nunique()
-                if not stock_df.empty
-                else 0
+            changed += _refresh_timeframe(
+                tables, benchmark["price"], benchmark_id, timeframe, report
             )
-
-            if progress_callback:
-                progress_callback(
-                    timeframe,
-                    "Computing RS",
-                    0,
-                    1
-                )
-
-            # --------------------------------------------------------------
-            # VECTOR CALCULATIONS
-            # --------------------------------------------------------------
-
-            final_df = calculate_all_symbols(
-                stock_df,
-                index_df
-            )
-
-            if final_df.empty:
-
-                log(
-                    f"No RS generated: "
-                    f"{asset_type} [{timeframe}]"
-                )
-
-                if progress_callback:
-                    progress_callback(
-                        timeframe,
-                        "Computing RS",
-                        1,
-                        1
-                    )
-
-                continue
-
-            # --------------------------------------------------------------
-            # LOG RESULTS
-            # --------------------------------------------------------------
-
-            log(
-                f"RS rows: "
-                f"{asset_type} [{timeframe}] "
-                f"= {len(final_df)}"
-            )
-
-            log(
-                f"RS symbols processed: "
-                f"{asset_type} [{timeframe}] "
-                f"= {final_df['symbol_id'].nunique()} "
-                f"/ {total_symbols}"
-            )
-
-            # --------------------------------------------------------------
-            # DATABASE UPSERT
-            # --------------------------------------------------------------
-
-            save_rs_results(
-                final_df=final_df,
-                indicators_table=INDICATORS,
-                timeframe=timeframe,
-                progress_callback=progress_callback
-            )
-
-            if progress_callback:
-                progress_callback(
-                    timeframe,
-                    "Computing RS",
-                    1,
-                    1
-                )
-
-            log(
-                f"RS completed: "
-                f"{asset_type} [{timeframe}]"
-            )
-
-        except Exception as e:
-
-            log(
-                f"RS FAILED: "
-                f"{asset_type} [{timeframe}] : {e}"
-            )
-
-            # Preserve existing behavior:
-            # continue processing subsequent timeframes.
-            continue
+        except Exception as exc:
+            log(f"Relative strength failed [{timeframe}]: {exc}", "error")
+            failed.append(f"{timeframe} ({exc})")
+    if failed:
+        raise RuntimeError(f"Relative strength failed for: {', '.join(failed)}")
+    return changed

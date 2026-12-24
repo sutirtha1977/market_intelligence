@@ -1,15 +1,11 @@
-# config/db_config.py
+"""Asset universe and table mapping.
 
-DB_CONFIG = {
-    "host": "localhost",
-    "dbname": "market_intelligence",
-    "user": "sutirtha",
-    "password": "1977",
-    "port": 5432
-}
-# ----------------------------------------------------------------------------------------------
-PG_CONN_STR = "postgresql+psycopg2://sutirtha:1977@localhost:5432/market_intelligence"
-# ----------------------------------------------------------------------------------------------
+Every asset prefix owns four tables with the same naming pattern, so the
+mapping is derived once here and reused by the schema and service layers.
+Connection settings live in `config/settings.py`.
+"""
+
+# Display label -> asset key, in the order shown in the UI.
 ASSET_CHOICE_MAP = {
     "INDIA Equity": "yahoo_india_equity",
     "INDIA Index": "yahoo_india_index",
@@ -19,96 +15,58 @@ ASSET_CHOICE_MAP = {
     "Crypto": "yahoo_crypto",
     "Forex": "yahoo_forex",
 }
-PREFIXES = set(ASSET_CHOICE_MAP.values())
-# ----------------------------------------------------------------------------------------------
-SYMBOL_MAPPING = [
-    ("YAHOO_INDIA_EQUITY", "yahoo_india_equity_symbols", ["symbol","name","series","exchange"]),
-    ("YAHOO_USA_EQUITY",   "yahoo_usa_equity_symbols",   ["symbol","name","series","exchange"]),
-    ("YAHOO_GLOBAL_INDEX", "yahoo_global_index_symbols", ["symbol","name","series","exchange"]),
-    ("YAHOO_INDIA_INDEX", "yahoo_india_index_symbols",   ["symbol","name","series","exchange"]),
-    ("YAHOO_COMMODITY",    "yahoo_commodity_symbols",    ["symbol","name","series","exchange"]),
-    ("YAHOO_CRYPTO",       "yahoo_crypto_symbols",       ["symbol","name","series","exchange"]),
-    ("YAHOO_FOREX",        "yahoo_forex_symbols",        ["symbol","name","series","exchange"]),
-    ("NSE_INDIA_INDEX",    "nse_india_index_symbols",    ["symbol","name","series","exchange"]),
-]
-# ----------------------------------------------------------------------------------------------
-ASSET_TABLE_CONFIG = {
-    # -------------------------------
-    # INDIA EQUITY
-    # -------------------------------
-    "yahoo_india_equity": {
-        "symbol": "yahoo_india_equity_symbols",
-        "price": "yahoo_india_equity_price",
-        "indicator": "yahoo_india_equity_indicators",
-        "info": "yahoo_india_equity_symbols_info"
-    },
-    # -------------------------------
-    # USA EQUITY
-    # -------------------------------
-    "yahoo_usa_equity": {
-        "symbol": "yahoo_usa_equity_symbols",
-        "price": "yahoo_usa_equity_price",
-        "indicator": "yahoo_usa_equity_indicators",
-        "info": "yahoo_usa_equity_symbols_info"
-    },
-    # -------------------------------
-    # INDEXES
-    # -------------------------------
-    "nse_india_index": {
-        "symbol": "nse_india_index_symbols",
-        "price": "nse_india_index_price",
-        "indicator": "nse_india_index_indicators",
-        "constituents": "nse_india_index_constituents",
-        "srt": "nse_india_index_srt",
-        "vix": "nse_vix_features",
-        "info": "nse_india_index_symbols_info"
-    },
-    "yahoo_india_index": {
-        "symbol": "yahoo_india_index_symbols",
-        "price": "yahoo_india_index_price",
-        "indicator": "yahoo_india_index_indicators",
-        "info": "yahoo_india_index_symbols_info"
-    },
-    "yahoo_global_index": {
-        "symbol": "yahoo_global_index_symbols",
-        "price": "yahoo_global_index_price",
-        "indicator": "yahoo_global_index_indicators",
-        "info": "yahoo_global_index_symbols_info"
-    },
-    # -------------------------------
-    # OTHER ASSETS
-    # -------------------------------
-    "yahoo_commodity": {
-        "symbol": "yahoo_commodity_symbols",
-        "price": "yahoo_commodity_price",
-        "indicator": "yahoo_commodity_indicators",
-        "info": "yahoo_commodity_symbols_info"
-    },
-    "yahoo_crypto": {
-        "symbol": "yahoo_crypto_symbols",
-        "price": "yahoo_crypto_price",
-        "indicator": "yahoo_crypto_indicators",
-        "info": "yahoo_crypto_symbols_info"
-    },
-    "yahoo_forex": {
-        "symbol": "yahoo_forex_symbols",
-        "price": "yahoo_forex_price",
-        "indicator": "yahoo_forex_indicators",
-        "info": "yahoo_forex_symbols_info"
-    },
-    # -------------------------------
-    # SCANNERS
-    # -------------------------------
-    "scanner": {
-        # "weekly": "scanner_signals_weekly",
-        "signals": "scanner_signals",
-        # "momentum": "scanner_signals_momentum",
-    },
-    # -------------------------------
-    # REFERENCE
-    # -------------------------------
+
+NSE_INDEX = "nse_india_index"
+INDIA_EQUITY = "yahoo_india_equity"
+
+# Asset keys that own symbol, info, price and indicator tables.
+ASSET_KEYS = (
+    "yahoo_india_equity",
+    "yahoo_usa_equity",
+    "yahoo_global_index",
+    "yahoo_india_index",
+    "yahoo_commodity",
+    "yahoo_crypto",
+    "yahoo_forex",
+    NSE_INDEX,
+)
+
+
+def _asset_tables(prefix: str) -> dict[str, str]:
+    return {
+        "symbol": f"{prefix}_symbols",
+        "price": f"{prefix}_price",
+        "indicator": f"{prefix}_indicators",
+        "info": f"{prefix}_symbols_info",
+    }
+
+
+ASSET_TABLE_CONFIG: dict[str, dict[str, str]] = {
+    **{key: _asset_tables(key) for key in ASSET_KEYS},
+    "scanner": {"signals": "scanner_signals"},
     "reference": {
         "currency_master": "currency_master",
-        "nse_holidays": "nse_holidays"
-    }
+        "nse_holidays": "nse_holidays",
+    },
 }
+ASSET_TABLE_CONFIG[NSE_INDEX].update(
+    constituents="nse_india_index_constituents",
+    srt="nse_india_index_srt",
+    vix="nse_vix_features",
+)
+
+
+def asset_tables(asset_key: str) -> dict[str, str]:
+    """Return the table mapping for an asset key, rejecting unknown keys.
+
+    Table names are interpolated into SQL, so every caller goes through this
+    allow-list rather than trusting its input.
+    """
+    if asset_key not in ASSET_KEYS:
+        raise ValueError(f"Unknown asset type: {asset_key!r}")
+    return ASSET_TABLE_CONFIG[asset_key]
+
+
+# Worksheet name in data/symbols_master.xlsx -> asset key.
+SYMBOL_SHEETS = {key.upper(): key for key in ASSET_KEYS}
+SYMBOL_SHEET_COLUMNS = ["symbol", "name", "series", "exchange"]
