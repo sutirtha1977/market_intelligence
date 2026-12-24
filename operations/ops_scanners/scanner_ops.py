@@ -16,7 +16,7 @@ from core.widgets import get_horizontal_internal_tab_styles
 from operations.ops_scanners.signal_chart import render_chart_pane, summary_strip
 from services.scanners.future_sell.future_sell_entry_engine import future_sell_entry_engine
 from services.scanners.momentum_buy.momentum_buy_entry_engine import momentum_buy_entry_engine
-from services.scanners.weekly_buy.weekly_buy_entry_engine import weekly_buy_entry_engine
+from services.scanners.weekly_long.weekly_long_entry_engine import weekly_buy_entry_engine
 
 RUN_LABEL = "Run scan"
 DATE_COLUMNS = ("signal_date", "Signal Date", "Date")
@@ -155,7 +155,7 @@ SCANNERS = (
         ),
     ),
     Scanner(
-        "future_sell", "Future sell", "graph-down-arrow", "Short",
+        "future_sell", "Future Short", "graph-down-arrow", "Short",
         "Weekly RSI turning down through its 21-period average, with negative relative strength.",
         future_sell_entry_engine, TONE_SHORT,
         (

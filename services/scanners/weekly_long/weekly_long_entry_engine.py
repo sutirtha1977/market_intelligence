@@ -7,8 +7,8 @@ import pandas as pd
 from services.scanners.common.scanner_runner import run_scanner
 from services.scanners.common.scanner_display_engine import display_engine
 
-from services.scanners.weekly_buy.weekly_buy_data_engine import data_engine
-from services.scanners.weekly_buy.weekly_buy_logic_engine import logic_engine
+from services.scanners.weekly_long.weekly_long_data_engine import data_engine
+from services.scanners.weekly_long.weekly_long_logic_engine import logic_engine
 
 
 
@@ -16,7 +16,7 @@ def weekly_buy_entry_engine(
     asset_type: str = "yahoo_india_equity",
     start_year: int | None = None,
     lookback_years: int = 5,
-    scanner_name="weekly_buy",
+    scanner_name="weekly_long",
 ) -> pd.DataFrame:
 
     return run_scanner(
