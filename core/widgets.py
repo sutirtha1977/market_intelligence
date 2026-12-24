@@ -494,13 +494,13 @@ _HOME_CSS = """
 /* ------------------------------------------------------------------
    MOTION
 ------------------------------------------------------------------ */
-@keyframes hm-rise  {from {opacity:0; transform:translateY(12px);} to {opacity:1; transform:none;}}
-@keyframes hm-flow  {0% {background-position:0% 50%;} 50% {background-position:100% 50%;} 100% {background-position:0% 50%;}}
-@keyframes hm-float {0%,100% {transform:translateY(0);} 50% {transform:translateY(-8px);}}
 @keyframes hm-pulse {0% {box-shadow:0 0 0 0 rgba(74,222,128,.65);} 70% {box-shadow:0 0 0 9px rgba(74,222,128,0);} 100% {box-shadow:0 0 0 0 rgba(74,222,128,0);}}
 
 @media (prefers-reduced-motion: reduce) {
-    .hm-hero, .hm-hero::before, .hm-hero::after, .kpi, .card, .hm-dot, .hm-live::before {animation:none !important;}
+    .hm-hero, .hm-hero::before, .hm-hero::after, .kpi, .card, .hm-dot, .hm-live::before {
+        animation:none !important;
+        transition:none !important;
+    }
 }
 
 /* ------------------------------------------------------------------
@@ -513,7 +513,6 @@ _HOME_CSS = """
     border:1px solid {{card-border}}; border-radius:16px;
     padding:16px 20px; color:{{text-primary}}; font-size:13.5px; line-height:1.4;
     box-shadow:{{shadow}};
-    animation:hm-rise .55s ease both;
 }
 .card::before {
     content:""; position:absolute; inset:0 0 auto 0; height:3px;
@@ -527,22 +526,20 @@ _HOME_CSS = """
 .hm-hero {
     position:relative; overflow:hidden;
     display:flex; justify-content:space-between; align-items:center; gap:24px; flex-wrap:wrap;
-    padding:26px 30px; border-radius:20px; color:#fff;
+    padding:24px 28px; border-radius:20px; color:#fff;
     background:linear-gradient(120deg,var(--accent-dark,{{blue-80}}) 0%,var(--accent,{{blue-60}}) 55%,var(--accent-end,{{teal-50}}) 100%);
-    background-size:220% 220%;
-    box-shadow:0 22px 44px -22px var(--accent-shadow,rgba(37,99,235,.5));
-    animation:hm-flow 18s ease infinite, hm-rise .5s ease both;
+    box-shadow:0 18px 36px -24px var(--accent-shadow,rgba(37,99,235,.5));
 }
 .hm-hero::before, .hm-hero::after {
     content:""; position:absolute; border-radius:50%; pointer-events:none;
     background:radial-gradient(circle,rgba(255,255,255,.26),rgba(255,255,255,0) 70%);
 }
-.hm-hero::before {width:300px; height:300px; right:-70px; top:-150px; animation:hm-float 10s ease-in-out infinite;}
-.hm-hero::after  {width:220px; height:220px; left:32%; bottom:-140px; animation:hm-float 13s ease-in-out infinite reverse;}
+.hm-hero::before {width:300px; height:300px; right:-70px; top:-150px;}
+.hm-hero::after  {width:220px; height:220px; left:32%; bottom:-140px;}
 .hm-hero > * {position:relative; z-index:1;}
 
 .hm-eyebrow {font-size:11.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; opacity:.78;}
-.hm-title   {font-size:28px; font-weight:800; letter-spacing:-.02em; line-height:1.2; margin-top:4px;}
+.hm-title   {font-size:clamp(24px,2.5vw,32px); font-weight:800; letter-spacing:-.025em; line-height:1.2; margin-top:4px;}
 .hm-sub     {font-size:14px; opacity:.85; margin-top:4px;}
 .hm-hero-right {display:flex; flex-direction:column; align-items:flex-end; gap:10px;}
 .hm-clock   {font-size:30px; font-weight:800; letter-spacing:-.02em; line-height:1; font-variant-numeric:tabular-nums;}
@@ -573,20 +570,16 @@ _HOME_CSS = """
 .kpi {
     --k:var(--accent,{{blue-60}});
     position:relative; overflow:hidden;
-    padding:16px 18px 15px 22px; border-radius:16px;
+    padding:15px 17px 14px 21px; border-radius:15px;
     border:1px solid {{card-border}};
     background:linear-gradient(135deg,color-mix(in srgb,var(--k) 9%,var(--mi-surface,#FFFFFF)) 0%,var(--mi-surface,#FFFFFF) 62%);
     box-shadow:{{shadow}};
-    animation:hm-rise .55s ease both;
     transition:transform .2s ease, box-shadow .2s ease;
 }
 .kpi::before {content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--k);}
 .kpi:hover   {transform:translateY(-3px); box-shadow:{{shadow-hover}};}
 .kpi.up      {--k:{{bullish}};}
 .kpi.down    {--k:{{bearish}};}
-.kpi:nth-child(2) {animation-delay:.07s;}
-.kpi:nth-child(3) {animation-delay:.14s;}
-.kpi:nth-child(4) {animation-delay:.21s;}
 
 .kpi-top {display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;}
 .kpi-lbl {font-size:11.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:{{text-secondary}};}
@@ -695,7 +688,7 @@ _HOME_CSS = """
 /* ------------------------------------------------------------------
    NEWS
 ------------------------------------------------------------------ */
-.news-scroll {max-height:420px; overflow-y:auto; padding-right:6px;}
+.news-scroll {max-height:520px; overflow-y:auto; padding-right:6px;}
 .news-scroll::-webkit-scrollbar {width:6px;}
 .news-scroll::-webkit-scrollbar-thumb {background:{{gray-30}}; border-radius:6px;}
 .news-day {position:sticky; top:0; z-index:1; background:var(--mi-surface,#FFFFFF); padding:10px 4px 6px;
@@ -712,6 +705,10 @@ _HOME_CSS = """
 .news-row a {color:{{text-primary}}; text-decoration:none; font-weight:500;}
 .news-row a:hover {color:var(--accent,{{blue-70}}); text-decoration:underline;}
 .news-empty {padding:14px 4px; color:{{text-secondary}}; font-size:13px;}
+@media (max-width:700px) {
+    .hm-hero {padding:20px; border-radius:16px;}
+    .news-scroll {max-height:420px;}
+}
 """
 
 

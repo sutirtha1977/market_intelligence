@@ -28,14 +28,14 @@ def handle_home_operations():
     # Row 1: hero banner + KPI cards, full width (refreshes every minute)
     _safe("Market summary", handle_header_section, None)
 
-    st.space("small")  # use st.write("") on older Streamlit
+    st.space("medium")
 
-    # Row 2: main analysis on the left, news as a side panel.
-    # No st.container(border=True): each card draws its own border, shadow and accent line.
-    main_col, side_col = st.columns([2.3, 1], gap="large")
+    st.subheader("Market intelligence")
+    st.caption("Index breadth and the latest market headlines.")
 
+    main_col, side_col = st.columns([2.15, 1], gap="medium")
     with main_col:
-        _safe("Signals", handle_srt_section)
+        _safe("Index SRT", handle_srt_section)
 
     with side_col:
-        _safe("News", handle_news_section)
+        _safe("Market news", handle_news_section)

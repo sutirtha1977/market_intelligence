@@ -121,8 +121,8 @@ def _render_srt_styles():
     <style>
     .srt-dashboard {{ font-family:{c["font"]}; font-size:{c["font_size"]}; color:{c["text"]}; }}
     .srt-dashboard .srt-card, .srt-dashboard .srt-empty {{
-        padding:20px; background:{c["surface"]}; border:1px solid {c["border"]};
-        border-radius:16px; box-shadow:{c["shadow"]}; }}
+        padding:clamp(16px, 2vw, 24px); background:{c["surface"]};
+        border:1px solid {c["border"]}; border-radius:18px; box-shadow:{c["shadow"]}; }}
 
     /* Header */
     .srt-dashboard .srt-heading {{ display:flex; align-items:center; gap:10px; }}
@@ -130,13 +130,15 @@ def _render_srt_styles():
     .srt-dashboard .srt-title {{ font-size:1.25em; font-weight:700; line-height:1.3; }}
     .srt-dashboard .srt-title.sub {{ font-size:.85em; font-weight:500; color:{c["text_secondary"]}; }}
 
-    /* Summary: one divided strip */
-    .srt-dashboard .srt-summary {{ display:grid; grid-template-columns:repeat(4,1fr); gap:1px;
-        margin-top:16px; background:{c["border"]}; border:1px solid {c["border"]};
-        border-radius:12px; overflow:hidden; }}
-    .srt-dashboard .srt-stat {{ padding:12px 16px; background:{c["surface_alt"]}; }}
-    .srt-dashboard .srt-stat-label {{ font-size:.85em; color:{c["text_secondary"]}; }}
-    .srt-dashboard .srt-stat-value {{ font-size:1.7em; font-weight:700; font-variant-numeric:tabular-nums; }}
+    /* Summary metrics */
+    .srt-dashboard .srt-summary {{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;
+        margin-top:16px; background:transparent; border:0; overflow:visible; }}
+    .srt-dashboard .srt-stat {{ min-width:0; padding:12px 14px; background:{c["surface_alt"]};
+        border:1px solid {c["border"]}; border-radius:12px; }}
+    .srt-dashboard .srt-stat-label {{ font-size:.78em; font-weight:600; letter-spacing:.04em;
+        color:{c["text_secondary"]}; }}
+    .srt-dashboard .srt-stat-value {{ margin-top:3px; font-size:1.55em; font-weight:750;
+        font-variant-numeric:tabular-nums; }}
     .srt-dashboard .up :is(.srt-stat-value,.value,.v) {{ color:{c["bullish"]}; }}
     .srt-dashboard .down :is(.srt-stat-value,.value,.v) {{ color:{c["bearish"]}; }}
     .srt-dashboard .srt-stat.up .srt-stat-value {{ color:{c["bullish"]}; }}
@@ -144,7 +146,8 @@ def _render_srt_styles():
 
     /* Leaders and laggards as ranked lists */
     .srt-dashboard .srt-rank-section {{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }}
-    .srt-dashboard .srt-rank-card {{ padding:12px 14px; border:1px solid {c["border"]}; border-radius:12px; }}
+    .srt-dashboard .srt-rank-card {{ padding:14px; background:{c["surface"]};
+        border:1px solid {c["border"]}; border-radius:14px; }}
     .srt-dashboard .srt-rank-title {{ display:flex; align-items:center; gap:8px; font-weight:700; margin-bottom:4px; }}
     .srt-dashboard .srt-rank-dot {{ width:8px; height:8px; border-radius:50%; }}
     .srt-dashboard .srt-rank-dot.up {{ background:{c["bullish"]}; }}
@@ -154,16 +157,24 @@ def _render_srt_styles():
     .srt-dashboard .value {{ font-weight:700; font-variant-numeric:tabular-nums; }}
 
     /* Segments */
-    .srt-dashboard .srt-group {{ margin-top:20px; }}
-    .srt-dashboard .srt-group-header {{ display:flex; align-items:center; gap:8px; margin-bottom:8px; }}
-    .srt-dashboard .srt-group-title {{ font-weight:700; }}
+    .srt-dashboard .srt-groups {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+        gap:10px; margin-top:16px; }}
+    .srt-dashboard .srt-group {{ min-width:0; padding:13px; background:{c["surface_alt"]};
+        border:1px solid {c["border"]}; border-radius:13px; }}
+    .srt-dashboard .srt-group.wide {{ grid-column:1 / -1; }}
+    .srt-dashboard .srt-group-header {{ display:flex; align-items:center; gap:8px; margin-bottom:9px; }}
+    .srt-dashboard .srt-group-title {{ display:flex; align-items:center; gap:8px;
+        min-width:0; font-size:.9em; font-weight:700; }}
+    .srt-dashboard .srt-group-mark {{ width:8px; height:8px; flex:0 0 8px; border-radius:50%;
+        background:linear-gradient(135deg,{c["primary"]},{c["bullish"]}); }}
     .srt-dashboard .srt-count {{ padding:0 8px; border-radius:99px; font-size:.8em;
         background:{c["primary_light"]}; color:{c["primary"]}; font-weight:700; }}
 
     /* Heatmap tiles */
     .srt-dashboard .srt-grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; }}
-    .srt-dashboard .srt-tile {{ min-width:0; padding:10px 12px; border-radius:10px;
-        background:{c["surface_alt"]}; transition:box-shadow .15s, transform .15s; }}
+    .srt-dashboard .srt-tile {{ min-width:0; padding:10px 12px; border:1px solid {c["border"]};
+        border-radius:11px; background:{c["surface_alt"]};
+        transition:box-shadow .15s, transform .15s; }}
     .srt-dashboard .srt-tile:hover {{ transform:translateY(-2px); box-shadow:{c["shadow_hover"]}; }}
     .srt-dashboard .srt-tile .n {{ display:block; white-space:nowrap; overflow:hidden;
         text-overflow:ellipsis; font-size:.85em; color:{c["text_secondary"]}; }}
@@ -176,6 +187,12 @@ def _render_srt_styles():
     @media (max-width:700px) {{
         .srt-dashboard .srt-summary {{ grid-template-columns:1fr 1fr; }}
         .srt-dashboard .srt-rank-section {{ grid-template-columns:1fr; }}
+        .srt-dashboard .srt-groups {{ grid-template-columns:1fr; }}
+        .srt-dashboard .srt-group.wide {{ grid-column:auto; }}
+    }}
+    @media (prefers-reduced-motion: reduce) {{
+        .srt-dashboard .srt-tile {{ transition:none; }}
+        .srt-dashboard .srt-tile:hover {{ transform:none; }}
     }}
     </style>
     """)
