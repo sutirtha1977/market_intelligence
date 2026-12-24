@@ -1,4 +1,4 @@
-# services/scanners/weekly_buy/weekly_buy_entry_engine.py
+# services/scanners/weekly_long/weekly_long_entry_engine.py
 
 from datetime import date
 
@@ -12,7 +12,7 @@ from services.scanners.weekly_long.weekly_long_logic_engine import logic_engine
 
 
 
-def weekly_buy_entry_engine(
+def weekly_long_entry_engine(
     asset_type: str = "yahoo_india_equity",
     start_year: int | None = None,
     lookback_years: int = 5,

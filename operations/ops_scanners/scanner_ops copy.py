@@ -126,7 +126,7 @@ SCANNERS = (
     Scanner(
         "weekly", "Weekly Long", "calendar-week", "Long",
         "Weekly trend pullback with a rising average and improving RSI momentum.",
-        weekly_buy_entry_engine, TONE_WEEKLY,
+        weekly_long_entry_engine, TONE_WEEKLY,
         (
             "Weekly Close > SMA(20)", "Weekly Close > SMA(50)",
             "Weekly Close > SMA(100)", "Weekly Close > SMA(200)",

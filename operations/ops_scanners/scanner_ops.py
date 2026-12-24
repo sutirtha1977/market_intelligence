@@ -14,9 +14,9 @@ from core.styles import COLOR_MAP, DEFAULT_ACCENT, FONT_FAMILY, THEME
 from core.ui_helpers import action_button
 from core.widgets import get_horizontal_internal_tab_styles
 from operations.ops_scanners.signal_chart import render_chart_pane, summary_strip
-from services.scanners.future_sell.future_sell_entry_engine import future_sell_entry_engine
+from services.scanners.future_short.future_short_entry_engine import future_short_entry_engine
 from services.scanners.momentum_buy.momentum_buy_entry_engine import momentum_buy_entry_engine
-from services.scanners.weekly_long.weekly_long_entry_engine import weekly_buy_entry_engine
+from services.scanners.weekly_long.weekly_long_entry_engine import weekly_long_entry_engine
 
 RUN_LABEL = "Run scan"
 DATE_COLUMNS = ("signal_date", "Signal Date", "Date")
@@ -126,7 +126,7 @@ SCANNERS = (
     Scanner(
         "weekly", "Weekly Long", "calendar-week", "Long",
         "Weekly trend pullback with a rising average and improving RSI momentum.",
-        weekly_buy_entry_engine, TONE_WEEKLY,
+        weekly_long_entry_engine, TONE_WEEKLY,
         (
             "Weekly Close > SMA(20)", "Weekly Close > SMA(50)",
             "Weekly Close > SMA(100)", "Weekly Close > SMA(200)",
@@ -157,7 +157,7 @@ SCANNERS = (
     Scanner(
         "future_sell", "Future Short", "graph-down-arrow", "Short",
         "Weekly RSI turning down through its 21-period average, with negative relative strength.",
-        future_sell_entry_engine, TONE_SHORT,
+        future_short_entry_engine, TONE_SHORT,
         (
             "Previous Weekly RSI(9) > Previous Weekly WMA(RSI(9), 21)",
             "Current Weekly RSI(9) < Current Weekly WMA(RSI(9), 21)",
