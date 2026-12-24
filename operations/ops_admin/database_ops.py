@@ -1,372 +1,358 @@
-# operations/ops_admin/database_ops.py
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any, Callable
 
 import streamlit as st
-from config.logger import log, clear_log
+
+from config.logger import clear_log, log
+from core.ui_helpers import action_button
 from core.styles import resolve_css_style_tokens
-from core.ui_helpers import action_button, show_message
-from database.create_equity_database import create_equity_database
-# from database.create_fno_database import create_fno_database
-from services.symbol.symbol_service import refresh_symbols, refresh_yahoo_symbol_info
-from services.common.utility_service import upsert_nse_holidays
-from services.nse.nse_future_service import refresh_india_equity_futures
 
-# --------------------------------------------------------------------------
-st.session_state.setdefault("db_message", None)
-st.session_state.setdefault("db_dates_df", None)
-# --------------------------------------------------------------------------
-# Description on the left, action on the right. Every card uses the same
-# split, so all buttons share one position and width.
-CARD_COLUMNS = [3.2, 1.2]
 
-# Each card has its own accent colour (set through the container key).
-# The accent drives the left edge, the icon badge and the action button.
-CARD_STYLE = resolve_css_style_tokens("""
+@dataclass(frozen=True)
+class Operation:
+    key: str
+    title: str
+    description: str
+    button_label: str
+    log_message: str
+    run: Callable[[], Any]
+    success_message: str | Callable[[Any], str]
+
+
+def _create_equity_database() -> None:
+    from database.create_equity_database import create_equity_database
+
+    create_equity_database(
+        drop_existing=bool(st.session_state.get("db_drop_existing", False))
+    )
+
+
+def _refresh_symbols() -> None:
+    from services.symbol.symbol_service import refresh_symbols
+
+    refresh_symbols()
+
+
+def _refresh_yahoo_symbol_info() -> None:
+    from services.symbol.symbol_service import refresh_yahoo_symbol_info
+
+    refresh_yahoo_symbol_info()
+
+
+def _refresh_india_equity_futures() -> int:
+    from services.nse.nse_future_service import refresh_india_equity_futures
+
+    return refresh_india_equity_futures()
+
+
+def _update_nse_holidays() -> None:
+    from services.common.utility_service import upsert_nse_holidays
+
+    upsert_nse_holidays()
+
+
+SETUP_OPERATIONS = [
+    Operation(
+        key="create_database",
+        title="Create equity database",
+        description="Create the equity tables and initialize the database schema.",
+        button_label="Create Equity Database",
+        log_message="Creating Equity database",
+        run=_create_equity_database,
+        success_message="Equity database created successfully.",
+    )
+]
+
+REFERENCE_DATA_OPERATIONS = [
+    Operation(
+        key="refresh_symbols",
+        title="Refresh symbols",
+        description="Refresh the supported equity symbol list.",
+        button_label="Refresh Symbols",
+        log_message="Refreshing symbols",
+        run=_refresh_symbols,
+        success_message="Symbols refreshed successfully.",
+    ),
+    Operation(
+        key="refresh_yahoo_symbol_info",
+        title="Update Yahoo symbol information",
+        description="Refresh company and instrument information for Yahoo symbols.",
+        button_label="Update Symbols Info",
+        log_message="Updating Yahoo symbol information",
+        run=_refresh_yahoo_symbol_info,
+        success_message="Yahoo symbol information updated successfully.",
+    ),
+    Operation(
+        key="refresh_india_equity_futures",
+        title="Refresh India equity futures",
+        description="Refresh the available India equity futures instruments.",
+        button_label="Refresh Futures",
+        log_message="Refreshing India equity futures",
+        run=_refresh_india_equity_futures,
+        success_message=lambda updated: (
+            f"India equity futures refreshed successfully. "
+            f"{updated} symbols updated."
+        ),
+    ),
+    Operation(
+        key="update_nse_holidays",
+        title="Update NSE holiday calendar",
+        description="Update the stored NSE trading holiday calendar.",
+        button_label="Update Exchange Calendar",
+        log_message="Updating NSE holiday calendar",
+        run=_update_nse_holidays,
+        success_message="NSE holiday calendar updated successfully.",
+    ),
+]
+
+ALL_OPERATIONS = SETUP_OPERATIONS + REFERENCE_DATA_OPERATIONS
+
+STYLE = resolve_css_style_tokens("""
 <style>
-/* ---------- card accents (container key -> colour) ---------- */
-.st-key-card_setup    { --accent: ${blue_60}; }   /* blue   */
-.st-key-card_symbols  { --accent: ${teal_50}; }   /* teal   */
-.st-key-card_futures  { --accent: ${yellow_70}; }   /* amber  */
-.st-key-card_calendar { --accent: ${violet_70}; }   /* violet */
-.st-key-card_symbols_info { --accent: ${cyan_70}; } /* cyan */
-
-/* ---------- card ---------- */
-[class*="st-key-card_"] {
-    padding: 1rem 1.25rem;
-    margin-bottom: .6rem;
+.st-key-database_hero {
+    position: relative;
+    overflow: hidden;
+    padding: 1.35rem 1.5rem;
+    margin-bottom: 1rem;
     font-family: ${font_family};
-    background: linear-gradient(
-        115deg,
-        color-mix(in srgb, var(--accent) 5%, var(--mi-surface, ${gray_0})),
-        var(--mi-surface, ${gray_0}) 68%
-    );
-    border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--mi-border, ${gray_15}));
-    border-left: 4px solid var(--accent, ${blue_60});
-    border-radius: 14px;
-    box-shadow: ${shadow_card};
-    transition: box-shadow .2s ease;
+    background:
+        radial-gradient(circle at 88% 12%, color-mix(in srgb, ${teal_50} 17%, transparent) 0, transparent 32%),
+        linear-gradient(120deg, color-mix(in srgb, var(--mi-accent, ${blue_60}) 8%, var(--mi-surface, ${gray_0})) 0%, var(--mi-surface, ${gray_0}) 58%, color-mix(in srgb, ${teal_50} 8%, var(--mi-surface, ${gray_0})) 100%);
+    border: 1px solid var(--mi-border, ${gray_15});
+    border-radius: 18px;
+    box-shadow: ${shadow_large_card};
 }
-
-[class*="st-key-card_"]:hover {
-    border-color: color-mix(in srgb, var(--accent) 32%, var(--mi-border, ${gray_15}));
-    box-shadow: ${shadow_large_card_hover};
+.st-key-database_hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 5px;
+    background: linear-gradient(180deg, ${blue_60}, ${teal_50}, ${violet_70});
 }
-
-/* ---------- card header ---------- */
-.card-head { display: flex; align-items: center; gap: 12px; }
-.card-head .badge {
-    flex: 0 0 44px;
-    width: 44px; height: 44px;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 11px;
-    font-size: ${font_icon};
-    color: var(--accent, ${blue_60});
-    background: color-mix(in srgb, var(--accent) 10%, var(--mi-surface, ${gray_0}));
-    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--mi-border, ${gray_15}));
-    box-shadow: ${shadow_card};
+.database-eyebrow {
+    margin-bottom: .35rem;
+    color: var(--mi-accent-dark, ${blue_80});
+    font-size: ${font_xsmall};
+    font-weight: ${weight_bold};
+    letter-spacing: .11em;
+    text-transform: uppercase;
 }
-.card-head .title { font-size: ${font_heading}; font-weight: ${weight_bold}; color: var(--mi-text, ${gray_90}); line-height: 1.25; }
-.card-head .desc  { font-size: ${font_body_small}; color: var(--mi-text-secondary, ${neutral}); margin-top: 2px; }
-
-/* ---------- section label ---------- */
-.sec-label {
-    display: flex; align-items: center; gap: 10px;
-    margin: 1.1rem 0 .55rem;
-    font-size: ${font_small}; font-weight: ${weight_bold};
-    letter-spacing: 1.2px; text-transform: uppercase;
-    color: var(--mi-text-secondary, ${gray_70});
+.database-title {
+    margin: 0;
+    color: var(--mi-text, ${gray_90});
+    font-size: ${font_display};
+    font-weight: ${weight_extrabold};
+    letter-spacing: -.025em;
+    line-height: 1.15;
 }
-.sec-label::after {
-    content: ""; flex: 1; height: 1px;
-    background: linear-gradient(90deg, var(--mi-border, ${gray_30}), transparent);
+.database-subtitle {
+    max-width: 47rem;
+    margin-top: .45rem;
+    color: var(--mi-text-secondary, ${neutral});
+    font-size: ${font_body_small};
+    line-height: 1.55;
 }
-
-/* ---------- action buttons: full width, equal height, accent gradient ---------- */
-[data-testid="stColumn"]:has(.btn-col) [data-testid="stElementContainer"],
-[data-testid="stColumn"]:has(.btn-col) [data-testid="stButton"],
-[data-testid="stColumn"]:has(.btn-col) .stButton,
-[data-testid="stColumn"]:has(.btn-col) div:has(> button) {
-    width: 100% !important;
-}
-[data-testid="stColumn"]:has(.btn-col) button {
-    width: 100% !important;
-    min-width: 100% !important;
-    height: 3rem;
-    justify-content: center;
-    white-space: nowrap;
-    border: none;
-    border-radius: 10px;
-    box-shadow: ${shadow_card};
-    transition: filter .15s ease, transform .15s ease, box-shadow .15s ease;
-}
-[data-testid="stColumn"]:has(.btn-col) button:not(:disabled) {
-    background: linear-gradient(135deg, ${blue_70}, ${blue_80}) !important;
-}
-[data-testid="stColumn"]:has(.btn-col) button,
-[data-testid="stColumn"]:has(.btn-col) button p {
-    color: ${white};
-    font-size: ${font_base};
-    font-weight: ${weight_semibold};
-}
-[data-testid="stColumn"]:has(.btn-col) button:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-    box-shadow: ${shadow_large_card_hover};
-}
-[data-testid="stColumn"]:has(.btn-col) button:active { transform: translateY(0); }
-[data-testid="stElementContainer"]:has(.btn-col) {
-    display: none;
-}
-
-/* ---------- checkbox / alerts ---------- */
-[class*="st-key-card_"] [data-testid="stCheckbox"] p {
-    font-size: ${font_body_small}; font-weight: ${weight_semibold}; color: var(--mi-text-secondary, ${text_strong});
-}
-[data-testid="stAlert"] { border-radius: 12px; font-size: ${font_base}; }
 </style>
 """)
 
 
-def button_column_marker() -> None:
-    st.markdown('<span class="btn-col"></span>', unsafe_allow_html=True)
-# --------------------------------------------------------------------------
-def section_label(text: str) -> None:
-    st.markdown(f'<div class="sec-label">{text}</div>', unsafe_allow_html=True)
-# --------------------------------------------------------------------------
-def card_header(title: str, description: str, icon: str = "🗄️") -> None:
-    st.markdown(
-        f"""
-        <div class="card-head">
-            <div class="badge">{icon}</div>
-            <div>
-                <div class="title">{title}</div>
-                <div class="desc">{description}</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-# --------------------------------------------------------------------------
-def operation_create_database(options_slot):
-    with options_slot:
-        drop_existing = st.checkbox(
-            "Drop existing tables",
-            key="db_drop_existing",
-            help="Deletes every existing table and all of its data before recreating the schema."
+def _initialize_state() -> None:
+    st.session_state.setdefault("database_runs", {})
+    st.session_state.setdefault("database_summary", None)
+    st.session_state.setdefault("db_drop_existing", False)
+
+
+def _state_of(operation: Operation) -> str:
+    record = st.session_state.database_runs.get(operation.key)
+    if not record:
+        return "idle"
+    if record.get("status") == "failed":
+        return "failed"
+    finished_at = record.get("finished_at")
+    if isinstance(finished_at, datetime) and finished_at.date() == date.today():
+        return "done"
+    return "idle"
+
+
+def _execute_operation(operation: Operation) -> bool:
+    started_at = time.perf_counter()
+    try:
+        clear_log()
+        log(operation.log_message)
+        if operation.key == "create_database":
+            log(
+                "Drop existing tables: "
+                f"{bool(st.session_state.get('db_drop_existing', False))}"
+            )
+
+        result = operation.run()
+        message = (
+            operation.success_message(result)
+            if callable(operation.success_message)
+            else operation.success_message
         )
-        if drop_existing:
-            st.warning(
-                "All existing tables and their data will be permanently deleted.",
-                icon=":material/warning:"
-            )
-    def task():
-        try:
-            clear_log()
-            log(f"Creating Equity database, drop={drop_existing}")
+        log(message)
+        st.session_state.database_runs[operation.key] = {
+            "status": "done",
+            "finished_at": datetime.now(),
+            "duration": time.perf_counter() - started_at,
+            "message": message,
+        }
+        return True
+    except Exception as exc:
+        message = f"ERROR: {operation.title} failed: {exc}"
+        log(message, level="error")
+        st.session_state.database_runs[operation.key] = {
+            "status": "failed",
+            "finished_at": datetime.now(),
+            "duration": time.perf_counter() - started_at,
+            "message": str(exc),
+        }
+        return False
 
-            create_equity_database(drop_existing)
 
-            st.session_state.db_message = (
-                "Equity database created successfully!"
-            )
-
-        except Exception as e:
-            log(f"Database creation failed: {e}", level="error")
-            st.session_state.db_message = f"ERROR {e}"
-            raise
-    action_button(
-        "Create Equity Database",
-        task,
-        transparent_overlay=True
+def _run_operation(operation: Operation) -> bool:
+    succeeded = _execute_operation(operation)
+    record = st.session_state.database_runs[operation.key]
+    st.session_state.database_summary = (
+        "success" if succeeded else "error",
+        record["message"],
     )
+    return succeeded
 
-# --------------------------------------------------------------------------
-def operation_refresh_symbols():
-    def task():
-        try:
-            clear_log()
-            log("Starting full symbol refresh")
-            refresh_symbols()
-            st.session_state.db_message = "Symbol refresh completed successfully"
-        except Exception as e:
-            log(f"Symbol refresh failed: {e}", level="error")
-            st.session_state.db_message = f"ERROR {e}"
-            raise
 
-    action_button(
-        "Refresh Symbols",
-        task,
-        transparent_overlay=True
+def _render_summary() -> None:
+    summary = st.session_state.database_summary
+    if summary:
+        level, message = summary
+        if level == "success":
+            st.success(message, icon=":material/check_circle:")
+        else:
+            st.error(message, icon=":material/error:")
+
+    records = st.session_state.database_runs
+    completed_today = sum(
+        1
+        for operation in ALL_OPERATIONS
+        if _state_of(operation) == "done"
     )
-# --------------------------------------------------------------------------
-def operation_refresh_futures():
-
-    def task():
-
-        try:
-            clear_log()
-
-            log("Starting India Equity Futures refresh")
-
-            updated_count = refresh_india_equity_futures()
-
-            st.session_state.db_message = (
-                f"Futures refreshed successfully. "
-                f"{updated_count} symbols updated."
-            )
-
-        except Exception as e:
-
-            log(f"Futures refresh failed: {e}", level="error")
-
-            st.session_state.db_message = f"ERROR {e}"
-
-            raise
-
-    action_button(
-        "Refresh Futures",
-        task,
-        transparent_overlay=True
+    failed = sum(
+        _state_of(operation) == "failed" for operation in ALL_OPERATIONS
     )
-# --------------------------------------------------------------------------
-def operation_update_calendar():
-    def task():
-        try:
-            clear_log()
-            upsert_nse_holidays()
-            st.session_state.db_message = "Exchange holidays updated successfully"
-        except Exception as e:
-            st.session_state.db_message = f"ERROR {e}"
-    action_button(
-        "Update Exchange Calendar",
-        task,
-        transparent_overlay=True
+    timestamps = [
+        record["finished_at"]
+        for record in records.values()
+        if isinstance(record.get("finished_at"), datetime)
+    ]
+    last_activity = f"{max(timestamps):%d %b, %H:%M}" if timestamps else "—"
+
+    first, second, third = st.columns(3)
+    first.metric("Operations completed today", completed_today)
+    second.metric("Failed operations", failed)
+    third.metric("Last activity", last_activity)
+
+
+def _render_operation(operation: Operation) -> None:
+    state = _state_of(operation)
+    record = st.session_state.database_runs.get(operation.key, {})
+    badge = {"idle": "Pending", "done": "Completed", "failed": "Failed"}[state]
+
+    with st.container(border=True, key=f"database_operation_{operation.key}_{state}"):
+        details, status, action = st.columns([4.3, 1.3, 1.6], vertical_alignment="center")
+
+        with details:
+            st.markdown(f"#### {operation.title}")
+            st.caption(operation.description)
+            if operation.key == "create_database":
+                drop_existing = st.checkbox(
+                    "Drop existing tables",
+                    key="db_drop_existing",
+                    help="This permanently removes the existing equity tables before setup.",
+                )
+                if drop_existing:
+                    st.warning(
+                        "Existing equity tables will be dropped before the database is created.",
+                        icon=":material/warning:",
+                    )
+
+        with status:
+            st.badge(
+                badge,
+                icon=(
+                    ":material/check_circle:"
+                    if state == "done"
+                    else ":material/error:"
+                    if state == "failed"
+                    else ":material/pending:"
+                ),
+                color="green" if state == "done" else "red" if state == "failed" else "gray",
+            )
+            if record.get("duration") is not None:
+                finished_at = record.get("finished_at")
+                run_time = (
+                    f"{finished_at:%H:%M} · "
+                    if isinstance(finished_at, datetime)
+                    else ""
+                )
+                st.caption(f"{run_time}{record['duration']:.1f}s")
+
+        with action:
+            result = action_button(
+                operation.button_label,
+                lambda: _run_operation(operation),
+                clear_logs_before=False,
+                transparent_overlay=True,
+                width="stretch",
+                icon=":material/play_arrow:",
+            )
+            if result is not None:
+                st.rerun()
+
+        if state == "failed":
+            with st.expander("Show operation error"):
+                st.error(record.get("message", "The operation failed."))
+
+
+def handle_database_operations() -> None:
+    _initialize_state()
+    st.html(STYLE)
+
+    with st.container(key="database_hero", border=True):
+        hero, label = st.columns([4.5, 1.2], vertical_alignment="center")
+        with hero:
+            st.html(
+                """
+                <div class="database-eyebrow">Admin control center</div>
+                <h1 class="database-title">Database operations</h1>
+                <p class="database-subtitle">
+                    Initialize the equity schema and maintain reference data.
+                </p>
+                """
+            )
+        with label:
+            st.badge("EQUITY DATA", icon=":material/database:", color="blue")
+
+    _render_summary()
+
+    workflow = st.segmented_control(
+        "Database workflow",
+        options=["Setup", "Reference data"],
+        default="Setup",
+        key="database_workflow",
+        label_visibility="collapsed",
     )
+    if workflow == "Reference data":
+        st.subheader("Reference data")
+        st.caption("These maintenance operations can be run independently.")
+        operations = REFERENCE_DATA_OPERATIONS
+    else:
+        st.subheader("Database setup")
+        st.caption("Create or recreate the database schema. Existing tables are preserved by default.")
+        operations = SETUP_OPERATIONS
 
-# --------------------------------------------------------------------------
-def operation_update_symbols_info():
-
-    def task():
-
-        try:
-            clear_log()
-
-            log("Starting Symbols Info refresh")
-
-            refresh_yahoo_symbol_info()
-
-            log("Symbols Info refresh completed successfully")
-
-            st.session_state.db_message = (
-                "Symbols Info updated successfully."
-            )
-
-        except Exception as e:
-
-            log(f"Symbols Info refresh failed: {e}", level="error")
-
-            st.session_state.db_message = f"ERROR: {e}"
-
-            raise
-
-    action_button(
-        "Update Symbols Info",
-        task,
-        transparent_overlay=True
-    )
-
-# --------------------------------------------------------------------------
-def handle_database_operations():
-    st.markdown(CARD_STYLE, unsafe_allow_html=True)
-
-    # st.subheader("Database operations")
-    # st.caption("Set up the database and keep reference data current.")
-
-    message_placeholder = st.empty()
-
-    section_label("Setup")
-    with st.container(key="card_setup"):
-        text_col, action_col = st.columns(CARD_COLUMNS, vertical_alignment="center")
-        with text_col:
-            card_header(
-                "Initialize equity database",
-                "Create the required equity database tables and indexes.",
-                icon="🛠️"
-            )
-            options_slot = st.container()
-        with action_col:
-            button_column_marker()
-            operation_create_database(options_slot)
-
-    section_label("Reference data")
-    # ---------------------------------------------------------
-    # SYMBOLS REFRESH
-    # ---------------------------------------------------------
-    with st.container(key="card_symbols"):
-        text_col, action_col = st.columns(CARD_COLUMNS, vertical_alignment="center")
-        with text_col:
-            card_header(
-                "Symbols",
-                "Refresh the market symbols used by the application.",
-                icon="🔤"
-            )
-        with action_col:
-            button_column_marker()
-            operation_refresh_symbols()
-
-    # ---------------------------------------------------------
-    # SYMBOLS INFO
-    # ---------------------------------------------------------
-
-    with st.container(key="card_symbols_info"):
-
-        text_col, action_col = st.columns(
-            CARD_COLUMNS,
-            vertical_alignment="center"
-        )
-
-        with text_col:
-            card_header(
-                "Symbols Info",
-                "Update company fundamentals, industry, sector and financial information.",
-                icon="📊"
-            )
-
-        with action_col:
-            button_column_marker()
-            operation_update_symbols_info()
-
-    # ---------------------------------------------------------
-    # FUTURES
-    # ---------------------------------------------------------
-    with st.container(key="card_futures"):
-
-        text_col, action_col = st.columns(
-            CARD_COLUMNS,
-            vertical_alignment="center"
-        )
-
-        with text_col:
-            card_header(
-                "Futures",
-                "Synchronize NSE F&O eligible individual equity securities.",
-                icon="📈"
-            )
-
-        with action_col:
-            button_column_marker()
-            operation_refresh_futures()
-    with st.container(key="card_calendar"):
-        text_col, action_col = st.columns(CARD_COLUMNS, vertical_alignment="center")
-        with text_col:
-            card_header(
-                "NSE calendar",
-                "Synchronize the NSE exchange holiday calendar.",
-                icon="📅"
-            )
-        with action_col:
-            button_column_marker()
-            operation_update_calendar()
-
-    with message_placeholder.container():
-        show_message("db_message")
-# --------------------------------------------------------------------------
+    for operation in operations:
+        _render_operation(operation)
