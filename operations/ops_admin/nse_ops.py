@@ -21,188 +21,73 @@ st.session_state.setdefault("nse_runs", {})
 st.session_state.setdefault("nse_summary", None)
 st.session_state.setdefault("nse_progress", None)
 
-# One column layout shared by the header row and every operation row, so the
-# button column has the same left edge and width everywhere.
-# [icon, title + description, status, button]
-ROW_COLUMNS = [0.5, 4, 2.4, 1.6]
-
-# Modern pipeline-board styling.
-#  * KPI cards on top, rows as cards with a status-coloured left edge
-#  * status chips, step badges, pill tabs, gradient progress bar
-#  * every button inside the tabs fills its column (one width for all)
+# This page intentionally uses mostly native Streamlit elements. The styles
+# below are scoped to its keyed containers for a distinctive, compact hero and
+# workflow selector without overriding app-wide controls.
 STYLE = resolve_css_style_tokens("""
 <style>
-:root {
-    --brand: var(--accent, var(--mi-accent, ${primary}));
-    --brand-2: var(--accent-end, var(--mi-accent, ${primary}));
-    --brand-soft: var(--accent-soft, var(--mi-accent-soft, ${primary_light}));
-    --ink: var(--mi-text, ${text});
-    --muted: var(--mi-text-secondary, ${text_secondary});
-    --line: var(--mi-border, ${border});
-    --ok: var(--mi-up, ${up});
-    --ok-soft: var(--mi-up-bg, ${up_bg});
-    --bad: var(--mi-down, ${down});
-    --bad-soft: var(--mi-down-bg, ${down_bg});
-}
-
-[data-testid="stAppViewContainer"] {
+.st-key-nse_hero {
+    position: relative;
+    overflow: hidden;
+    padding: 1.35rem 1.5rem;
+    margin-bottom: 1rem;
     font-family: ${font_family};
+    background:
+        radial-gradient(circle at 88% 12%, color-mix(in srgb, ${teal_50} 17%, transparent) 0, transparent 32%),
+        linear-gradient(120deg, color-mix(in srgb, var(--mi-accent, ${blue_60}) 8%, var(--mi-surface, ${gray_0})) 0%, var(--mi-surface, ${gray_0}) 58%, color-mix(in srgb, ${teal_50} 8%, var(--mi-surface, ${gray_0})) 100%);
+    border: 1px solid var(--mi-border, ${gray_15});
+    border-radius: 18px;
+    box-shadow: ${shadow_large_card};
 }
-
-/* ---------- KPI cards ---------- */
-.kpi-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-    margin-bottom: 14px;
+.st-key-nse_hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 5px;
+    background: linear-gradient(180deg, ${blue_60}, ${teal_50}, ${violet_70});
 }
-.kpi {
-    padding: 14px 16px;
-    border-radius: 14px;
-    background: var(--mi-surface, ${gray_0});
-    border: 1px solid var(--line);
-    border-top: 4px solid var(--k, var(--brand));
-    box-shadow: ${shadow_card};
+.nse-eyebrow {
+    margin-bottom: .35rem;
+    color: var(--mi-accent-dark, ${blue_80});
+    font-size: ${font_xsmall};
+    font-weight: ${weight_bold};
+    letter-spacing: .11em;
+    text-transform: uppercase;
 }
-.kpi-blue   { --k: ${blue_60}; }
-.kpi-green  { --k: ${emerald_600}; }
-.kpi-red    { --k: ${red_70}; }
-.kpi-violet { --k: ${violet_70}; }
-.kpi-label {
-    font-size: ${font_xsmall}; font-weight: ${weight_semibold};
-    letter-spacing: .6px; text-transform: uppercase;
-    color: var(--muted);
-}
-.kpi-value {
-    margin-top: 4px;
-    font-size: ${font_display}; font-weight: ${weight_extrabold};
-    color: var(--k, var(--ink));
+.nse-hero-title {
+    margin: 0;
+    color: var(--mi-text, ${gray_90});
+    font-size: ${font_display};
+    font-weight: ${weight_extrabold};
+    letter-spacing: -.025em;
     line-height: 1.15;
 }
-.kpi-bar {
-    margin-top: 10px; height: 6px;
-    background: var(--mi-border, ${gray_20}); border-radius: 999px; overflow: hidden;
+.nse-hero-copy {
+    max-width: 47rem;
+    margin-top: .45rem;
+    color: var(--mi-text-secondary, ${neutral});
+    font-size: ${font_body_small};
+    line-height: 1.55;
 }
-.kpi-bar > span {
-    display: block; height: 100%; border-radius: 999px;
-    background: linear-gradient(90deg, ${blue_60}, ${violet_70});
-}
-
-/* ---------- operation rows ---------- */
-
-[class*="st-key-row_"] {
-    padding: .7rem 1rem;
-    margin-bottom: .5rem;
-    background: var(--mi-surface, ${gray_0});
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--mi-border, ${gray_30});
-    border-radius: 14px;
-    box-shadow: ${shadow_row};
-    transition: box-shadow .2s ease;
-}
-
-[class*="st-key-row_"]:hover {
-    box-shadow: ${shadow_card_hover};
-}
-
-/* Status colours */
-.st-key-row_done {
-    border-left-color: var(--ok);
-}
-
-.st-key-row_failed {
-    border-left-color: var(--bad);
-    background: var(--mi-down-bg, ${negative_surface});
-}
-
-.row-title { font-size: ${font_heading_small}; font-weight: ${weight_bold}; color: var(--ink); line-height: 1.25; }
-.row-desc  { font-size: ${font_compact}; color: var(--muted); margin-top: 2px; }
-
-/* step badge */
-.badge {
-    width: 36px; height: 36px;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 50%;
-    font-size: ${font_body_small}; font-weight: ${weight_extrabold};
-}
-.badge-idle   { background: var(--mi-surface-alt, ${gray_10}); color: var(--muted); border: 1px solid var(--line); }
-.badge-done   { background: linear-gradient(135deg, ${emerald_600}, ${green_highlight}); color: ${white};
-                box-shadow: ${shadow_badge_success}; }
-.badge-failed { background: linear-gradient(135deg, ${red_70}, ${red_highlight}); color: ${white};
-                box-shadow: ${shadow_badge_error}; }
-
-/* status chip */
-.chip {
+.st-key-nse_workflow_switcher {
     display: inline-block;
-    padding: 4px 12px; border-radius: 999px;
-    font-size: ${font_xsmall}; font-weight: ${weight_semibold}; white-space: nowrap;
+    padding: .5rem .65rem .15rem;
+    margin: .2rem 0 1rem;
+    background: color-mix(in srgb, var(--mi-surface, ${gray_0}) 88%, var(--mi-accent-soft, ${blue_100}));
+    border: 1px solid var(--mi-border, ${gray_15});
+    border-radius: 14px;
 }
-.chip-idle   { background: var(--mi-surface-alt, ${gray_10}); color: var(--muted); }
-.chip-done   { background: var(--ok-soft); color: ${success_dark}; }
-.chip-failed { background: var(--bad-soft); color: ${error_dark}; }
-
-/* ---------- tabs ---------- */
-[data-testid="stTabs"] [data-baseweb="tab-list"] {
-    gap: 6px;
-    border-bottom: 1px solid var(--line);
+.nse-switcher-label {
+    margin-bottom: .35rem;
+    color: var(--mi-text-secondary, ${neutral});
+    font-size: ${font_xsmall};
+    font-weight: ${weight_bold};
+    letter-spacing: .08em;
+    text-transform: uppercase;
 }
-[data-testid="stTabs"] button[role="tab"] {
-    padding: .5rem 1.1rem;
-    border-radius: 10px 10px 0 0;
-    color: var(--muted);
+@media (prefers-reduced-motion: reduce) {
+    .st-key-nse_hero { transition: none; }
 }
-[data-testid="stTabs"] button[role="tab"] p { font-weight: ${weight_semibold}; font-size: ${font_base}; }
-[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-    background: var(--brand-soft);
-    color: var(--brand);
-}
-[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
-    height: 3px;
-    background: linear-gradient(90deg, var(--brand), var(--brand-2));
-}
-
-/* ---------- buttons: one width, outlined rows + filled "Run all" ---------- */
-[data-testid="stTabs"] .stElementContainer:has(.stButton),
-[data-testid="stTabs"] .stButton {
-    width: 100% !important;
-}
-[data-testid="stTabs"] .stButton > button {
-    width: 100% !important;
-    min-height: 2.8rem;
-    white-space: nowrap;
-    border-radius: 10px;
-    background: var(--mi-surface, ${gray_0});
-    border: 1px solid var(--mi-border, ${blue_20});
-    color: var(--brand);
-    font-weight: ${weight_semibold};
-    transition: all .15s ease;
-}
-[data-testid="stTabs"] .stButton > button p { color: inherit; font-size: ${font_body_small}; font-weight: ${weight_semibold}; }
-[data-testid="stTabs"] .stButton > button:hover {
-    background: var(--brand-soft);
-    border-color: var(--brand);
-}
-[data-testid="stTabs"] .st-key-run_all .stButton > button {
-    background: linear-gradient(135deg, var(--brand), var(--brand-2));
-    border: none;
-    color: ${white};
-    box-shadow: ${shadow_button};
-}
-[data-testid="stTabs"] .st-key-run_all .stButton > button:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-}
-
-/* ---------- progress, alerts, expander ---------- */
-[data-testid="stProgress"] [role="progressbar"] { border-radius: 999px; }
-[data-testid="stProgress"] [role="progressbar"] > div {
-    background: linear-gradient(90deg, var(--brand), var(--brand-2)) !important;
-    border-radius: 999px;
-}
-[data-testid="stAlert"] { border-radius: 12px; font-size: ${font_base}; }
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { font-size: ${font_compact}; }
-[data-testid="stProgress"] p { font-size: ${font_compact}; }
-[data-testid="stExpander"] { border-radius: 10px; }
 </style>
 """)
 
@@ -420,43 +305,53 @@ def _status_text(op: Operation) -> str:
     return f"{label} {run['finished_at']:%H:%M} · {run['seconds']:.1f}s"
 
 
-def _badge_html(state: str, step: Optional[int]) -> str:
-    glyph = {"done": "✓", "failed": "!"}.get(state, str(step) if step else "•")
-    return f'<div class="badge badge-{state}">{glyph}</div>'
+def _status_badge(state: str) -> tuple[str, str, str]:
+    """Return the native badge copy, icon, and color for an operation state."""
+    return {
+        "done": ("Updated", ":material/check_circle:", "green"),
+        "failed": ("Needs attention", ":material/error:", "red"),
+        "idle": ("Ready", ":material/schedule:", "gray"),
+    }[state]
 
 
 def _render_row(op: Operation, area: DeltaGenerator, step: Optional[int] = None) -> None:
     """Draw one operation row and run it behind the transparent blocker."""
     state = _state_of(op)
+    badge_label, badge_icon, badge_color = _status_badge(state)
 
-    # The state is part of the key so the card can be coloured by status.
-    with st.container(key=f"row_{state}_{op.key}"):
-        icon_col, text_col, status_col, action_col = st.columns(
-            ROW_COLUMNS, vertical_alignment="center"
+    # The state remains in the key so test tooling and future diagnostics can
+    # distinguish each operation's current presentation.
+    with st.container(border=True, key=f"nse_operation_{state}_{op.key}"):
+        details_col, status_col, action_col = st.columns(
+            [4.2, 1.55, 1.35],
+            vertical_alignment="bottom",
         )
-        icon_col.markdown(_badge_html(state, step), unsafe_allow_html=True)
-        text_col.markdown(
-            f'<div class="row-title">{op.title}</div>'
-            f'<div class="row-desc">{op.description}</div>',
-            unsafe_allow_html=True,
-        )
-        status_col.markdown(
-            f'<span class="chip chip-{state}">{_status_text(op)}</span>',
-            unsafe_allow_html=True,
-        )
+
+        with details_col:
+            if step is not None:
+                st.caption(f"Step {step} · runs in dependency order")
+            st.markdown(f"**{op.title}**")
+            st.caption(op.description)
+
+        with status_col:
+            st.badge(badge_label, icon=badge_icon, color=badge_color)
+            st.caption(_status_text(op))
+
         with action_col:
             result = action_button(
                 op.button,
                 lambda: _run_single_operation(op, area),
                 clear_logs_before=False,
                 transparent_overlay=True,
+                width="stretch",
+                icon=":material/play_arrow:",
             )
         if result is not None:
             st.rerun()
 
         run = st.session_state.nse_runs.get(op.key)
         if run and not run["ok"]:
-            with st.expander("Error details"):
+            with st.expander("Error details", icon=":material/error:"):
                 st.code(run["message"], language=None)
 
 
@@ -470,67 +365,102 @@ def _render_summary_metrics() -> None:
     ]
     last = max(times) if times else None
 
-    pct = int(100 * done / len(DAILY)) if DAILY else 0
-    failed_tone = "red" if failed else "green"
     last_text = f"{last:%H:%M}" if last else "None yet"
 
-    st.markdown(
-        '<div class="kpi-row">'
-        '<div class="kpi kpi-blue">'
-        '<div class="kpi-label">Daily steps updated today</div>'
-        f'<div class="kpi-value">{done} of {len(DAILY)}</div>'
-        f'<div class="kpi-bar"><span style="width:{pct}%"></span></div>'
-        '</div>'
-        f'<div class="kpi kpi-{failed_tone}">'
-        '<div class="kpi-label">Failed</div>'
-        f'<div class="kpi-value">{failed}</div>'
-        '</div>'
-        '<div class="kpi kpi-violet">'
-        '<div class="kpi-label">Last activity</div>'
-        f'<div class="kpi-value">{last_text}</div>'
-        '</div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
+    workflow_col, exceptions_col, activity_col = st.columns(3)
+
+    with workflow_col.container(border=True, height="stretch"):
+        st.badge("Today", icon=":material/calendar_today:", color="blue")
+        st.metric("Daily workflow", f"{done} / {len(DAILY)}")
+        st.caption("Steps completed in this session today.")
+
+    with exceptions_col.container(border=True, height="stretch"):
+        exception_color = "red" if failed else "green"
+        exception_label = "Review required" if failed else "No failures"
+        exception_icon = ":material/error:" if failed else ":material/check_circle:"
+        st.badge(exception_label, icon=exception_icon, color=exception_color)
+        st.metric("Exceptions", failed)
+        st.caption("Only failed steps need operator attention.")
+
+    with activity_col.container(border=True, height="stretch"):
+        st.badge("Session activity", icon=":material/history:", color="violet")
+        st.metric("Last activity", last_text)
+        st.caption("Most recent operation in this browser session.")
 
 
 def handle_nse_operations() -> None:
-    # st.subheader("NSE index data")
-    # st.caption("Update index prices, indicators and VIX data.")
+    st.html(STYLE)
 
-    st.markdown(STYLE, unsafe_allow_html=True)
+    with st.container(key="nse_hero", border=True):
+        hero_col, context_col = st.columns([4.8, 1.2], vertical_alignment="center")
+
+        with hero_col:
+            st.html(
+                """
+                <div class="nse-eyebrow">Admin workspace · index data pipeline</div>
+                <div class="nse-hero-title">NSE index operations</div>
+                <div class="nse-hero-copy">Coordinate daily price updates, derived analytics, and one-time index setup from a single operational workspace.</div>
+                """
+            )
+
+        with context_col:
+            st.badge(
+                "NSE indices",
+                icon=":material/account_balance:",
+                color="blue",
+            )
+            st.badge(
+                "Dependency aware",
+                icon=":material/account_tree:",
+                color="violet",
+            )
 
     _render_summary_metrics()
 
     summary = st.session_state.nse_summary
     if summary:
-        (st.success if summary[0] == "success" else st.error)(summary[1])
+        if summary[0] == "success":
+            st.success(summary[1], icon=":material/check_circle:")
+        else:
+            st.error(summary[1], icon=":material/error:")
 
     # Progress for any run appears here, above the lists.
     run_area = st.container()
 
-    daily_tab, one_time_tab = st.tabs(["Daily update", "One-time setup"])
+    with st.container(key="nse_workflow_switcher"):
+        st.html("<div class='nse-switcher-label'>Choose a workflow</div>")
+        workflow = st.segmented_control(
+            "NSE workflow",
+            options=["Daily update", "One-time setup"],
+            default="Daily update",
+            key="nse_workflow",
+            label_visibility="collapsed",
+        ) or "Daily update"
 
-    with daily_tab:
-        # Same columns as the rows below, so "Run all steps" sits directly
-        # above the row buttons with the same width.
-        _, head, _, action = st.columns(ROW_COLUMNS, vertical_alignment="center")
-        head.caption("Steps run top to bottom. Each step needs the one before it.")
-        with action:
-            with st.container(key="run_all"):
-                result = action_button(
-                    "Run all steps",
-                    lambda: _run_all_daily_operations(run_area),
-                    clear_logs_before=False,
-                    transparent_overlay=True,
-                )
+    if workflow == "Daily update":
+        head_col, action_col = st.columns([4.5, 1.5], vertical_alignment="bottom")
+        with head_col:
+            st.subheader("Daily update")
+            st.caption(
+                "Run all steps in dependency order, or run an individual step when needed."
+            )
+        with action_col:
+            result = action_button(
+                "Run all steps",
+                lambda: _run_all_daily_operations(run_area),
+                clear_logs_before=False,
+                transparent_overlay=True,
+                width="stretch",
+                icon=":material/play_circle:",
+            )
         if result is not None:
             st.rerun()
 
         for number, op in enumerate(DAILY, start=1):
             _render_row(op, run_area, step=number)
 
-    with one_time_tab:
+    else:
+        st.subheader("One-time setup")
         st.caption("Setup and backfill tasks. These are rarely needed.")
         for op in ONE_TIME:
             _render_row(op, run_area)

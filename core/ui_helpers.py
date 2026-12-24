@@ -1,7 +1,7 @@
 # core/ui_helpers.py
 import traceback
 from html import escape
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 import streamlit as st
 
@@ -30,7 +30,9 @@ def action_button(
     callback: Callable[[], Any],
     color: str | None = None,
     clear_logs_before: bool = True,
-    transparent_overlay: bool = False
+    transparent_overlay: bool = False,
+    width: Literal["content", "stretch"] = "content",
+    icon: str | None = None,
 ) -> Any:
     """
     Execute a callback through a styled Streamlit button.
@@ -50,7 +52,9 @@ def action_button(
     clicked = st.button(
         label,
         disabled=st.session_state.busy,
-        key=f"action_button_{label}"
+        key=f"action_button_{label}",
+        width=width,
+        icon=icon,
     )
 
     if not clicked:

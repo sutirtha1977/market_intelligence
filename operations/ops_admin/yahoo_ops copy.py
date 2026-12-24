@@ -12,6 +12,7 @@ from core.widgets import get_horizontal_internal_tab_styles
 
 from services.equity.yahoo.yahoo_service import insert_yahoo_price_data
 from services.indicator.indicator_engine import refresh_indicators
+# from services.symbol.symbol_service import refresh_yahoo_symbol_info
 
 
 # --------------------------------------------------------------------------
@@ -207,6 +208,9 @@ def operation_price_data(progress_placeholder):
                     start_date=start_date.strftime("%Y-%m-%d"),
                     progress_callback=update_progress,
                 )
+
+                # if asset_type == "yahoo_india_equity":
+                #     refresh_yahoo_symbol_info()
 
                 if failed:
                     st.session_state.yahoo_message = (
