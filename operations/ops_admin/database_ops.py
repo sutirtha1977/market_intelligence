@@ -32,13 +32,16 @@ SCHEMA = [
         icon="build",
     ),
     Operation(
-        "rebuild_derived", "Rebuild calculated tables",
-        "Drops and recreates indicators and scanner signals. Symbols, prices, company "
-        "information and holidays are kept.",
+        "rebuild_all", "Rebuild all tables",
+        "Drops and recreates every table: symbols, company information, prices, indicators, "
+        "SRT, VIX, holidays and scanner signals. All of it must be loaded again afterwards.",
         "Drop and rebuild",
         lambda _: create_equity_database(drop_existing=True),
-        lambda _: "Calculated tables were recreated empty. Refresh indicators, then rerun scans.",
-        confirm=f"Delete all stored data in {len(TABLES_TO_DROP)} indicator and signal tables",
+        lambda _: (
+            "All tables were recreated empty. Import symbols and holidays, then load prices, "
+            "indicators and scans again."
+        ),
+        confirm=f"Permanently delete all data in {len(TABLES_TO_DROP)} tables, including prices and symbols",
         icon="restart_alt",
     ),
 ]

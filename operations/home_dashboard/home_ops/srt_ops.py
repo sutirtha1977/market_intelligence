@@ -1,4 +1,4 @@
-"""Index breadth: every NSE index placed by its SRT (close / 124-day average)."""
+"""Index breadth: how NSE indices stand against their 124-day average (SRT)."""
 
 import re
 import statistics
@@ -65,30 +65,6 @@ def _tip(row: dict[str, Any]) -> str:
     return escape(f"{row['name']}: SRT {row['srt']:.2f} on {row['date']:%d %b %Y}", quote=True)
 
 
-def _tape_html(fresh: list[dict[str, Any]]) -> str:
-    """One tick per index on a shared SRT axis centred on 1.00."""
-    reach = max(max(abs(row["srt"] - NEUTRAL) for row in fresh) * 1.08, 0.05)
-    ticks = "".join(
-        f'<span class="tick {direction(row["srt"])}" '
-        f'style="left:{50 + (row["srt"] - NEUTRAL) / reach * 50:.2f}%" '
-        f'title="{_tip(row)}"></span>'
-        for row in fresh
-    )
-    axis = "".join(
-        f'<span class="axis" style="left:{50 + share * 50}%">'
-        f"{NEUTRAL + share * reach:.2f}</span>"
-        for share in (-0.92, -0.5, 0, 0.5, 0.92)
-    )
-    return (
-        '<div class="mi-tape" role="img" aria-label="Distribution of index SRT values">'
-        '<span class="zone" style="width:50%"></span>'
-        '<span class="zone up" style="left:50%;right:0"></span>'
-        f'{ticks}<span class="mid"></span>{axis}'
-        '<span class="tag edge" style="left:0">Below 124-day average</span>'
-        '<span class="tag edge" style="right:0">Above 124-day average</span></div>'
-    )
-
-
 def _ranks_html(fresh: list[dict[str, Any]]) -> str:
     ranked = sorted(fresh, key=lambda row: row["srt"], reverse=True)
 
@@ -140,7 +116,7 @@ def _segments_html(rows: list[dict[str, Any]]) -> str:
 
 
 def render_breadth() -> None:
-    """Breadth tape, counts, leaders and laggards, then every index by segment."""
+    """Counts, leaders and laggards, then every index by segment."""
     try:
         rows = clean_rows(market_snapshot()["index_srt"])
     except Exception:
@@ -163,7 +139,6 @@ def render_breadth() -> None:
         "Index breadth",
         f"SRT is the close divided by its 124-day average, as of {latest:%d %b %Y}",
     )
-    st.html(_tape_html(fresh))
     stat_strip([
         Stat("Above 1.00", str(sides.count("up")), f"of {len(fresh)} indices", tone="up"),
         Stat("Below 1.00", str(sides.count("down")), f"of {len(fresh)} indices", tone="down"),

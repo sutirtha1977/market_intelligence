@@ -26,7 +26,7 @@ SCHEMA_STEPS = (
 
 
 def create_equity_database(drop_existing: bool = False) -> None:
-    """Create missing tables; optionally drop derived tables first.
+    """Create missing tables; optionally drop all listed tables first.
 
     Everything commits together, so a failure leaves the schema untouched.
     """

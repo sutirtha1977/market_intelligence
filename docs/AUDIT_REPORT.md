@@ -111,7 +111,6 @@ another program writes to the database, a page can be up to 15 minutes behind.
 - One design system: tokens, one stylesheet and a small component set. All eight
   pages use it. Text colours meet WCAG AA contrast in both themes, checked by a test.
 - Native grouped sidebar with active states, open by default on desktop.
-- Market overview opens with a breadth tape that places every index by its SRT.
 - Index tables are sortable, searchable and exportable. Scanner signals add the
   move since each signal.
 - One chart everywhere. It follows the theme, and an empty placeholder pane was removed.

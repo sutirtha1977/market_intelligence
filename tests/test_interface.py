@@ -12,7 +12,7 @@ from config import settings
 from config.db_config import asset_tables
 from core import tokens
 from operations.common import price_chart
-from operations.home_dashboard.home_ops.srt_ops import _tape_html, _tile_html, clean_rows
+from operations.home_dashboard.home_ops.srt_ops import _tile_html, clean_rows
 from operations.ops_symbols.profile_format import format_field, profile_sections
 from services.common import news_service
 from services.common.holiday_service import read_holiday_file
@@ -96,7 +96,7 @@ def test_breadth_rows_flag_stale_and_escape_names():
         {"index_name": "No value", "index_segment": "", "date": date(2026, 12, 24), "srt": None},
     ])
     assert [row["stale"] for row in rows] == [False, True]
-    assert "<img>" not in _tile_html(rows[0]) + _tape_html(rows[:1])
+    assert "<img>" not in _tile_html(rows[0])
 
 
 def test_profile_formatting():
