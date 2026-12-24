@@ -168,6 +168,7 @@ def get_indicator_data(
             sma_20, sma_50, sma_100, sma_200,
             sma_10_vol, sma_20_vol,
             rsi_3, rsi_9, rsi_14,
+            ema_rsi_9_3, wma_rsi_9_21,
             bb_upper, bb_middle, bb_lower,
             obv, obv_sma_13, obv_sma_21
         FROM {indicator_table}

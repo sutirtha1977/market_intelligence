@@ -235,8 +235,13 @@ def render_chart_operations():
             st.rerun()
 
     with col3:
+        # all_indicators = [
+        #     "EMA 9", "EMA 21", "SMA 20", "SMA 50", "SMA 200",
+        #     "Bollinger Bands", "Volume"
+        # ]
         all_indicators = [
-            "EMA 9", "EMA 21", "SMA 20", "SMA 50", "SMA 200",
+            "EMA 3", "EMA 5", "EMA 7", "EMA 9", "EMA 10",
+            "SMA 20", "SMA 50", "SMA 100", "SMA 200",
             "Bollinger Bands", "Volume"
         ]
         indicators = st.multiselect(
@@ -272,276 +277,239 @@ def render_chart_operations():
         st.warning(f"No price data found for {selected_symbol['symbol']}")
         return
 
-    # Summary Metrics Strip
-    if not price_df.empty:
-        latest = price_df.iloc[-1]
-        summary_html = f"""
-        <div class="summary-strip">
-            <div class="summary-cell">
-                <div class="summary-label">Open</div>
-                <div class="summary-value">₹{latest['open']:.2f}</div>
-            </div>
-            <div class="summary-cell">
-                <div class="summary-label">High</div>
-                <div class="summary-value">₹{latest['high']:.2f}</div>
-            </div>
-            <div class="summary-cell">
-                <div class="summary-label">Low</div>
-                <div class="summary-value">₹{latest['low']:.2f}</div>
-            </div>
-            <div class="summary-cell">
-                <div class="summary-label">Close</div>
-                <div class="summary-value">₹{latest['close']:.2f}</div>
-            </div>
-            <div class="summary-cell">
-                <div class="summary-label">Volume</div>
-                <div class="summary-value">{latest['volume']/1e6:.1f}M</div>
-            </div>
-        </div>
-        """
-        st.markdown(summary_html, unsafe_allow_html=True)
-
     # Prepare and render chart
-    chart_data = prepare_chart_data(price_df, indicator_df, st.session_state.active_indicators)
+    chart_data = prepare_chart_data(price_df, indicator_df, st.session_state.active_indicators,
+                                   selected_symbol["symbol"], st.session_state.chart_timeframe)
 
-    st.markdown('<div class="chart-panel">', unsafe_allow_html=True)
-    st.markdown(f'<div class="chart-panel-title">📈 {selected_symbol["symbol"]} • {selected_symbol["name"][:30]} • {selected_symbol["exchange"]}</div>', unsafe_allow_html=True)
-    render_lightweight_chart(chart_data, st.session_state.chart_type, st.session_state.active_indicators)
-    st.markdown('</div>', unsafe_allow_html=True)
+    if chart_data:
+        st.markdown('<div class="chart-panel">', unsafe_allow_html=True)
+        render_lightweight_chart(chart_data, st.session_state.chart_type, st.session_state.active_indicators)
+        st.markdown('</div>', unsafe_allow_html=True)
+    else:
+        st.error("Could not prepare chart data")
 
 
-def prepare_chart_data(price_df: pd.DataFrame, indicator_df: pd.DataFrame, active_indicators: list) -> dict:
-    """Prepare data in format required by Lightweight Charts."""
+def prepare_chart_data(price_df: pd.DataFrame, indicator_df: pd.DataFrame, active_indicators: list, symbol: str, timeframe: str) -> dict:
+    """Prepare data in scanner's signal_chart format: rows array with all columns."""
 
-    candlesticks = []
-    for _, row in price_df.iterrows():
-        candlesticks.append({
-            "time": int(row["date"].timestamp()),
-            "open": float(row["open"]) if pd.notna(row["open"]) else 0,
-            "high": float(row["high"]) if pd.notna(row["high"]) else 0,
-            "low": float(row["low"]) if pd.notna(row["low"]) else 0,
-            "close": float(row["close"]) if pd.notna(row["close"]) else 0,
-        })
+    if price_df.empty or indicator_df.empty:
+        return None
 
-    volume_data = []
-    for _, row in price_df.iterrows():
-        volume_data.append({
-            "time": int(row["date"].timestamp()),
-            "value": float(row["volume"]) if pd.notna(row["volume"]) else 0,
-            "color": "#16A34A" if row["close"] >= row["open"] else "#DC2626"
-        })
+    # Merge price and indicators
+    merged = pd.merge(price_df[["date", "open", "high", "low", "close", "volume"]],
+                     indicator_df, on="date", how="left")
 
-    indicators = {}
+    # Ensure date column
+    merged["date"] = pd.to_datetime(merged["date"], errors="coerce")
+    merged = merged.dropna(subset=["date", "open", "high", "low", "close"])
+    merged = merged.sort_values("date", kind="stable")
 
-    if not indicator_df.empty:
-        merged = pd.merge(price_df[["date"]], indicator_df, on="date", how="left")
+    # Convert date to time string format (YYYY-MM-DD)
+    merged["time"] = merged["date"].dt.strftime("%Y-%m-%d")
+    merged = merged.drop_duplicates("time", keep="last").reset_index(drop=True)
+    merged = merged.drop("date", axis=1)
 
-        for indicator_name in active_indicators:
-            if indicator_name == "EMA 9" and "ema_9" in merged.columns:
-                indicators["ema_9"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["ema_9"]) if pd.notna(row["ema_9"]) else None}
-                    for _, row in merged.iterrows()
-                ]
-            elif indicator_name == "EMA 21" and "ema_10" in merged.columns:
-                indicators["ema_21"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["ema_10"]) if pd.notna(row["ema_10"]) else None}
-                    for _, row in merged.iterrows()
-                ]
-            elif indicator_name == "SMA 20" and "sma_20" in merged.columns:
-                indicators["sma_20"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["sma_20"]) if pd.notna(row["sma_20"]) else None}
-                    for _, row in merged.iterrows()
-                ]
-            elif indicator_name == "SMA 50" and "sma_50" in merged.columns:
-                indicators["sma_50"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["sma_50"]) if pd.notna(row["sma_50"]) else None}
-                    for _, row in merged.iterrows()
-                ]
-            elif indicator_name == "SMA 200" and "sma_200" in merged.columns:
-                indicators["sma_200"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["sma_200"]) if pd.notna(row["sma_200"]) else None}
-                    for _, row in merged.iterrows()
-                ]
-            elif indicator_name == "Bollinger Bands":
-                if all(col in merged.columns for col in ["bb_upper", "bb_middle", "bb_lower"]):
-                    indicators["bb_upper"] = [
-                        {"time": int(row["date"].timestamp()), "value": float(row["bb_upper"]) if pd.notna(row["bb_upper"]) else None}
-                        for _, row in merged.iterrows()
-                    ]
-                    indicators["bb_middle"] = [
-                        {"time": int(row["date"].timestamp()), "value": float(row["bb_middle"]) if pd.notna(row["bb_middle"]) else None}
-                        for _, row in merged.iterrows()
-                    ]
-                    indicators["bb_lower"] = [
-                        {"time": int(row["date"].timestamp()), "value": float(row["bb_lower"]) if pd.notna(row["bb_lower"]) else None}
-                        for _, row in merged.iterrows()
-                    ]
+    # Calculate OBV SMA 13 if missing
+    if "obv_sma_13" not in merged.columns and "obv" in merged.columns:
+        merged["obv_sma_13"] = merged["obv"].rolling(13).mean()
 
-        # Add RSI and OBV (always include for panes)
-        if "rsi_14" in merged.columns:
-            indicators["rsi_14"] = [
-                {"time": int(row["date"].timestamp()), "value": float(row["rsi_14"]) if pd.notna(row["rsi_14"]) else None}
-                for _, row in merged.iterrows()
-            ]
+    # Ensure numeric types
+    numeric_cols = ["open", "high", "low", "close", "volume", "rsi_14", "obv"]
+    for col in numeric_cols:
+        if col in merged.columns:
+            merged[col] = pd.to_numeric(merged[col], errors="coerce")
 
-        if "obv" in merged.columns:
-            indicators["obv"] = [
-                {"time": int(row["date"].timestamp()), "value": float(row["obv"]) if pd.notna(row["obv"]) else None}
-                for _, row in merged.iterrows()
-            ]
+    # Convert to records format for scanner chart
+    rows = json.loads(merged.to_json(orient="records"))
 
     return {
-        "candlesticks": candlesticks,
-        "volume": volume_data,
-        "indicators": indicators
+        "title": f"{symbol}, {timeframe.upper()}",
+        "rows": rows,
+        "short": False,
+        "signal": None,
+        "high": None,
+        "low": None,
+        "indicators": active_indicators
     }
 
 
+
 def render_lightweight_chart(chart_data: dict, chart_type: str, active_indicators: list):
-    """Render interactive chart using Lightweight Charts matching app design."""
+    """Render scanner-style multi-pane chart with rows data format."""
 
     data_json = json.dumps(chart_data)
 
-    # Convert candlestick data to line/area format
-    line_data = []
-    for candle in chart_data['candlesticks']:
-        line_data.append({
-            "time": candle["time"],
-            "value": candle["close"]
-        })
-
-    html_content = f"""<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
-<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+    html_content = f"""
 <style>
-*{{margin:0;padding:0;box-sizing:border-box}}
-body{{
-    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
-    background:#F6F7F9;
-    padding:0.5rem;
-}}
-.chart-wrapper{{
-    background:#FFFFFF;
-    border-radius:12px;
-    box-shadow:0 2px 8px rgba(15,23,42,.08);
-    overflow:hidden;
-    border:1px solid #E4E7EC;
-}}
-#chart-container{{width:100%;height:450px}}
-#volume-container{{width:100%;height:120px;border-top:1px solid #E4E7EC}}
-.chart-info{{
-    padding:0.6rem 1rem;
-    background:#F9FAFB;
-    border-bottom:1px solid #E4E7EC;
-    font-size:12px;
-    color:#666;
-    display:flex;
-    gap:1.5rem;
-}}
-.chart-info span{{font-weight:500}}
+body{{margin:0;background:#fff;color:#131722;
+  font:12px -apple-system,BlinkMacSystemFont,"Trebuchet MS",Roboto,Ubuntu,sans-serif}}
+#box{{border:1px solid #e0e3eb;border-radius:6px;overflow:hidden}}
+#bar{{display:flex;gap:2px;align-items:center;height:38px;padding:0 10px;border-bottom:1px solid #e0e3eb}}
+#name{{font-weight:700;font-size:14px;margin-right:auto}}
+button{{border:0;background:none;color:#131722;padding:4px 9px;border-radius:4px;cursor:pointer;font:inherit}}
+button:hover{{background:#f0f3fa}}
+button.on{{color:#2962ff;background:#e9efff}}
+button:focus-visible{{outline:2px solid #2962ff}}
+#wrap{{position:relative;height:780px}}
+#chart{{position:absolute;inset:0}}
+.legend{{position:absolute;left:10px;right:80px;z-index:3;pointer-events:none;line-height:18px}}
+.legend span{{margin-right:10px;white-space:nowrap}}
 </style>
-</head>
-<body>
-<div class="chart-wrapper">
-    <div class="chart-info">
-        <span>📊 Chart Type: {chart_type.capitalize()}</span>
-        <span>Candles: {len(chart_data['candlesticks'])}</span>
-    </div>
-    <div id="chart-container"></div>
-    <div id="volume-container"></div>
+<div id="box">
+  <div id="bar"><span id="name"></span>
+    <button data-n="13">3M</button><button data-n="26">6M</button>
+    <button data-n="52" class="on">1Y</button><button data-n="0">All</button>
+    <button id="log">Log</button></div>
+  <div id="wrap"><div id="chart"></div></div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script>
-try{{
-const chartData={data_json};
-const lineData={json.dumps(line_data)};
-const chartType='{chart_type}';
+const D = {data_json};
+const L = window.LightweightCharts;
+const wrap = document.getElementById('wrap');
+document.getElementById('name').textContent = D.title;
 
-if(!chartData.candlesticks||chartData.candlesticks.length===0)throw new Error('No data');
-
-const chartEl=document.getElementById('chart-container');
-const chart=LightweightCharts.createChart(chartEl,{{
-width:chartEl.clientWidth,height:450,
-layout:{{background:{{type:'solid',color:'#FFFFFF'}},textColor:'#111827',fontSize:12,fontFamily:'Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif'}},
-grid:{{vertLines:{{color:'#F1F5F9'}},horzLines:{{color:'#F1F5F9'}}}},
-crosshair:{{mode:LightweightCharts.CrosshairMode.Normal,vertLine:{{color:'#2563EB',width:1,style:3}},horzLine:{{color:'#2563EB',width:1,style:3}}}},
-rightPriceScale:{{borderColor:'#E4E7EC'}},
-timeScale:{{borderColor:'#E4E7EC',timeVisible:true,secondsVisible:false}},
-handleScroll:{{vertTouchDrag:true}},handleScale:{{axisPressedMouseMove:true}}
+if (!L) wrap.textContent = 'Chart library could not load.';
+else {{
+const UP = '#26a69a', DOWN = '#ef5350', BLUE = '#2962ff', ORANGE = '#ff9800', INK = '#131722';
+const chart = L.createChart(document.getElementById('chart'), {{
+  autoSize: true,
+  layout: {{background: {{color: '#fff'}}, textColor: INK, fontSize: 11,
+           panes: {{separatorColor: '#e0e3eb'}}}},
+  grid: {{vertLines: {{color: '#f0f3fa'}}, horzLines: {{color: '#f0f3fa'}}}},
+  crosshair: {{mode: L.CrosshairMode.Normal}},
+  rightPriceScale: {{borderColor: '#e0e3eb', minimumWidth: 70}},
+  timeScale: {{borderColor: '#e0e3eb', rightOffset: 6}}
 }});
 
-// Add price series based on chart type
-if(chartType==='candlestick'){{
-    const candleSeries=chart.addCandlestickSeries({{
-        upColor:'#16A34A',downColor:'#DC2626',borderVisible:false,
-        wickUpColor:'#16A34A',wickDownColor:'#DC2626',
-        priceFormat:{{type:'price',precision:2,minMove:0.01}}
-    }});
-    candleSeries.setData(chartData.candlesticks);
-}}else if(chartType==='line'){{
-    const lineSeries=chart.addLineSeries({{
-        color:'#2563EB',lineWidth:2.5,
-        priceFormat:{{type:'price',precision:2,minMove:0.01}},
-        lastValueVisible:true
-    }});
-    lineSeries.setData(lineData);
-}}else if(chartType==='area'){{
-    const areaSeries=chart.addAreaSeries({{
-        topColor:'rgba(37, 99, 235, 0.3)',
-        bottomColor:'rgba(37, 99, 235, 0.0)',
-        lineColor:'#2563EB',
-        lineWidth:2.5,
-        priceFormat:{{type:'price',precision:2,minMove:0.01}},
-        lastValueVisible:true
-    }});
-    areaSeries.setData(lineData);
+const points = key => D.rows.map(r => r[key] == null ? {{time: r.time}} : {{time: r.time, value: r[key]}});
+const groups = [[], [], [], []];
+const line = (pane, key, label, color, width = 1, extra = {{}}) => {{
+  const s = chart.addSeries(L.LineSeries, {{color, lineWidth: width, priceLineVisible: false,
+    lastValueVisible: false, crosshairMarkerVisible: false, ...extra}}, pane);
+  s.setData(points(key));
+  groups[pane].push({{key, label, color}});
+  return s;
+}};
+
+const candles = chart.addSeries(L.CandlestickSeries,
+  {{upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN}});
+candles.setData(D.rows);
+['open', 'high', 'low', 'close'].forEach(k =>
+  groups[0].push({{key: k, label: k[0].toUpperCase(), color: INK}}));
+
+// Add indicators only if selected
+const indicators = D.indicators || [];
+const MA_COLORS = {{
+  'EMA 3': '#00bcd4', 'EMA 5': '#8e24aa', 'EMA 7': '#6d4c41',
+  'EMA 9': '#2962ff', 'EMA 10': '#ff9800',
+  'SMA 20': '#e53935', 'SMA 50': '#2e7d32',
+  'SMA 100': '#f9a825', 'SMA 200': '#880e4f'
+}};
+Object.entries(MA_COLORS).forEach(([label, color]) => {{
+  if (indicators.includes(label))
+    line(0, label.toLowerCase().replace(' ', '_'), label, color, 2);
+}});
+if (indicators.includes('Bollinger Bands')) {{
+  line(0, 'bb_upper', 'BB upper', '#a8b8c8');
+  line(0, 'bb_middle', 'BB middle', '#a8b8c8', 2);
+  line(0, 'bb_lower', 'BB lower', '#a8b8c8');
 }}
 
-// Add indicators
-const indicators=chartData.indicators||{{}};
-if(indicators.ema_9){{const s=chart.addLineSeries({{color:'#EA580C',lineWidth:1.5,title:'EMA 9',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.ema_9)}}
-if(indicators.ema_21){{const s=chart.addLineSeries({{color:'#F59E0B',lineWidth:1.5,title:'EMA 21',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.ema_21)}}
-if(indicators.sma_20){{const s=chart.addLineSeries({{color:'#0D9488',lineWidth:1.5,title:'SMA 20',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.sma_20)}}
-if(indicators.sma_50){{const s=chart.addLineSeries({{color:'#7C3AED',lineWidth:1.5,title:'SMA 50',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.sma_50)}}
-if(indicators.sma_200){{const s=chart.addLineSeries({{color:'#DC2626',lineWidth:1.5,title:'SMA 200',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.sma_200)}}
-if(indicators.bb_upper&&indicators.bb_middle&&indicators.bb_lower){{
-    const u=chart.addLineSeries({{color:'#94A3B8',lineWidth:0.8,lineStyle:2,title:'BB Upper',lastValueVisible:false,priceLineVisible:false}});u.setData(indicators.bb_upper);
-    const m=chart.addLineSeries({{color:'#94A3B8',lineWidth:1,title:'BB Middle',lastValueVisible:false,priceLineVisible:false}});m.setData(indicators.bb_middle);
-    const l=chart.addLineSeries({{color:'#94A3B8',lineWidth:0.8,lineStyle:2,title:'BB Lower',lastValueVisible:false,priceLineVisible:false}});l.setData(indicators.bb_lower)
+// Volume histogram
+if (indicators.includes('Volume') && D.rows.some(r => r.volume != null)) {{
+  const vol = chart.addSeries(L.HistogramSeries, {{priceScaleId: 'vol',
+    priceFormat: {{type: 'volume'}}, lastValueVisible: false, priceLineVisible: false}});
+  vol.setData(D.rows.map(r => ({{time: r.time, value: r.volume ?? 0,
+    color: r.close >= r.open ? 'rgba(38,166,154,.35)' : 'rgba(239,83,80,.35)'}})));
+  chart.priceScale('vol').applyOptions({{scaleMargins: {{top: .82, bottom: 0}}}});
 }}
 
-// Volume chart
-const volumeEl=document.getElementById('volume-container');
-const volumeChart=LightweightCharts.createChart(volumeEl,{{
-width:volumeEl.clientWidth,height:120,
-layout:{{background:{{type:'solid',color:'#FFFFFF'}},textColor:'#111827',fontSize:10}},
-grid:{{vertLines:{{visible:false}},horzLines:{{color:'#F1F5F9'}}}},
-rightPriceScale:{{borderColor:'#E4E7EC',scaleMargins:{{top:0.2,bottom:0}}}},
-timeScale:{{borderColor:'#E4E7EC',visible:false}}
+// RSI Pane (Pane 1) - always show RSI components
+//const rsi = line(1, 'rsi_9', 'RSI 9', '#000000', 2, {{lastValueVisible: true}});
+const rsi = line(1, 'rsi_9', 'RSI 9', '#000000', 2, {{lastValueVisible: true,
+  autoscaleInfoProvider: () => ({{priceRange: {{minValue: 0, maxValue: 100}}}})}});
+line(1, 'ema_rsi_9_3', 'EMA 3', '#26a69a', 1);
+line(1, 'wma_rsi_9_21', 'WMA 21', '#ef5350', 1);
+//groups[1].push({{key: 'rsi_9', label: 'RSI 9', color: '#000000'}});
+
+// Add background areas to RSI pane
+// const rsiAreaLow = chart.addSeries(L.AreaSeries, {{topColor: 'rgba(41, 98, 255, 0.1)', bottomColor: 'rgba(41, 98, 255, 0.0)', lineColor: 'transparent', lineWidth: 0}}, 1);
+// const rsiAreaHigh = chart.addSeries(L.AreaSeries, {{topColor: 'rgba(38, 166, 154, 0.1)', bottomColor: 'rgba(38, 166, 154, 0.0)', lineColor: 'transparent', lineWidth: 0}}, 1);
+
+// Set data for background areas
+// rsiAreaLow.setData(D.rows.map(r => ({{time: r.time, value: 50}})));
+// rsiAreaHigh.setData(D.rows.map(r => ({{time: r.time, value: 100}})));
+
+// Add reference lines to RSI pane
+const rsiLevel = (price, color, title) => {{
+  rsi.createPriceLine({{price, color, title, lineWidth: 1, lineStyle: L.LineStyle.Dashed, axisLabelVisible: true}});
+}};
+rsiLevel(20, '#26a69a', '20');
+rsiLevel(50, '#000000', '50');
+rsiLevel(80, '#ef5350', '80');
+
+line(2, 'placeholder', 'Reserved', BLUE, 2);
+groups[2].push({{key: 'placeholder', label: 'Reserved', color: BLUE}});
+
+// OBV Pane (Pane 3)
+line(3, 'obv', 'OBV', '#00897b', 2, {{lastValueVisible: true, priceFormat: {{type: 'volume'}}}});
+line(3, 'obv_sma_13', 'OBV SMA 13', ORANGE, 1, {{priceFormat: {{type: 'volume'}}}});
+
+const level = (series, price, color, title, style = L.LineStyle.Dashed) => {{
+  if (price != null) series.createPriceLine({{price, color, title, lineWidth: 1,
+    lineStyle: style, axisLabelVisible: !!title}});
+}};
+level(rsi, 70, '#9598a1');
+level(rsi, 30, '#9598a1');
+
+chart.panes().forEach((p, i) => p.setStretchFactor([52, 18, 15, 15][i]));
+
+const legends = groups.map(() => {{
+  const el = wrap.appendChild(document.createElement('div'));
+  el.className = 'legend';
+  return el;
 }});
 
-const volumeSeries=volumeChart.addHistogramSeries({{priceFormat:{{type:'volume'}},priceScaleId:''}});
-volumeSeries.setData(chartData.volume);
+const byTime = new Map(D.rows.map(r => [r.time, r]));
+const format = new Intl.NumberFormat('en-IN', {{maximumFractionDigits: 2}});
+const compact = new Intl.NumberFormat('en', {{notation: 'compact', maximumFractionDigits: 2}});
 
-// Sync charts
-chart.timeScale().subscribeVisibleLogicalRangeChange(r=>volumeChart.timeScale().setVisibleLogicalRange(r));
-volumeChart.timeScale().subscribeVisibleLogicalRangeChange(r=>chart.timeScale().setVisibleLogicalRange(r));
+const show = time => {{
+  const r = byTime.get(time) || D.rows[D.rows.length - 1];
+  let top = 4;
+  chart.panes().forEach((pane, i) => {{
+    legends[i].style.top = top + 'px';
+    top += pane.getHeight() + 1;
+    legends[i].innerHTML = groups[i].map(g => {{
+      const v = r[g.key];
+      const color = 'ohlc'.includes(g.label.toLowerCase()) && g.label.length === 1
+        ? (r.close >= r.open ? UP : DOWN) : g.color;
+      const text = v == null ? 'n/a' : (g.key.startsWith('obv') ? compact : format).format(v);
+      return `<span style="color:${{color}}">${{g.label}} ${{text}}</span>`;
+    }}).join('');
+  }});
+}};
 
-// Handle resize
-window.addEventListener('resize',()=>{{
-    chart.applyOptions({{width:chartEl.clientWidth}});
-    volumeChart.applyOptions({{width:volumeEl.clientWidth}});
+chart.subscribeCrosshairMove(p => show(p.time));
+new ResizeObserver(() => requestAnimationFrame(() => show())).observe(wrap);
+
+document.querySelectorAll('button[data-n]').forEach(b => b.onclick = () => {{
+  document.querySelectorAll('button[data-n]').forEach(x => x.classList.toggle('on', x === b));
+  const n = +b.dataset.n, last = D.rows.length - 1;
+  if (!n) return chart.timeScale().fitContent();
+  chart.timeScale().setVisibleLogicalRange(
+    {{from: Math.max(0, last - n + 1), to: last + 6}});
 }});
-
-chart.timeScale().fitContent();
-volumeChart.timeScale().fitContent();
-}}catch(err){{document.body.innerHTML='<div style="padding:2rem;color:#DC2626;text-align:center;font-family:system-ui">Error: '+err.message+'</div>'}}
+document.querySelector('button[data-n="52"]').click();
+document.getElementById('log').onclick = e => {{
+  const on = e.target.classList.toggle('on');
+  candles.priceScale().applyOptions({{mode: on ? 1 : 0}});
+}};
+}}
 </script>
-</body>
-</html>"""
+"""
 
     html_b64 = base64.b64encode(html_content.encode('utf-8')).decode('utf-8')
     data_uri = f"data:text/html;base64,{html_b64}"
-    st.iframe(data_uri, height=620)
+    st.iframe(data_uri, height=820)
