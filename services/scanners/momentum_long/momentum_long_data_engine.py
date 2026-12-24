@@ -1,4 +1,4 @@
-"""Momentum Buy candidates with the immediately previous weekly bar."""
+"""Momentum Long candidates with the immediately previous weekly bar."""
 
 import pandas as pd
 

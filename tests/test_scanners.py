@@ -7,7 +7,7 @@ from services.scanners.common import scanner_runner
 from services.scanners.common.scanner_display_engine import display_engine
 from services.scanners.common.scanner_signal_store import normalize_bias, prepare_signals
 from services.scanners.future_short.future_short_logic_engine import future_short_logic_engine
-from services.scanners.momentum_buy.momentum_buy_logic_engine import logic_engine as momentum
+from services.scanners.momentum_long.momentum_long_logic_engine import logic_engine as momentum
 from services.scanners.registry import SCANNERS, STRATEGIES, scanner_title
 from services.scanners.weekly_long.weekly_long_logic_engine import weekly_long_logic_engine
 

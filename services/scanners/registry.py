@@ -14,8 +14,8 @@ from services.scanners.common.scanner_runner import missing_indicators
 from services.scanners.future_short.future_short_entry_engine import (
     future_short_entry_engine,
 )
-from services.scanners.momentum_buy.momentum_buy_entry_engine import (
-    momentum_buy_entry_engine,
+from services.scanners.momentum_long.momentum_long_entry_engine import (
+    momentum_long_entry_engine,
 )
 from services.scanners.weekly_long.weekly_long_entry_engine import (
     weekly_long_entry_engine,
@@ -70,11 +70,11 @@ SCANNERS = (
         india_only=True,
     ),
     ScanDefinition(
-        name="momentum_buy",
-        title="Momentum",
+        name="momentum_long",
+        title="Momentum long",
         side="Long",
         description="Weekly RSI crossing up through its average while price holds above every trend line.",
-        run=momentum_buy_entry_engine,
+        run=momentum_long_entry_engine,
         rules=(
             "Weekly close at or above SMA 20, and above SMA 50, 100 and 200",
             "RSI 9 crossed above WMA 21 of RSI 9 this week",
