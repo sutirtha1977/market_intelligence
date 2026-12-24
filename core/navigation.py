@@ -23,6 +23,7 @@ GROUPS = {
         ("home", "Market Overview", "dashboard"),
         ("symbol_operations", "Equity Overview", "candlestick_chart"),
         ("nse_index_overview", "NSE Indices", "monitoring"),
+        ("chart_operations", "TradingView Charts", "show_chart"),
     ],
     "Research": [
         ("signal_operations", "Scanner Signals", "notifications"),
@@ -44,6 +45,7 @@ def _c(name: str, fallback: str = "#2563EB") -> str:
 # the icon tile and the active highlight; group colours are the heading dots.
 _PAGE_COLOR_NAMES = {
     "home": "blue-60", "symbol_operations": "teal-50", "nse_index_overview": "cyan-70",
+    "chart_operations": "green-70",
     "signal_operations": "rose-500", "scanner_operations": "green-70",
     "strategy_operations": "violet-70", "admin_operations": "orange-70",
 }

@@ -598,7 +598,11 @@ def render_content_box(menu):
         )
         from operations.ops_nse.nse_ops import handle_index_overview_operations
         handle_index_overview_operations()
-        
+
+    elif menu == "chart_operations":
+        from operations.ops_charts.chart_ops import render_chart_operations
+        render_chart_operations()
+
     elif menu == "signal_operations":
         render_section_header(
             "SCANNER SIGNALS",

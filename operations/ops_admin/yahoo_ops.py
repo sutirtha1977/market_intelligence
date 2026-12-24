@@ -111,7 +111,6 @@ PAGE_STYLE = resolve_css_style_tokens("""
 .st-key-yahoo_rs_card:hover {
     border-color: color-mix(in srgb, var(--card-accent) 42%, var(--mi-border, ${gray_15}));
     box-shadow: ${shadow_large_card_hover};
-    transform: translateY(-2px);
 }
 
 /* ---------- card header ---------- */
