@@ -7,8 +7,8 @@ import pandas as pd
 from services.scanners.common.scanner_runner import run_scanner
 from services.scanners.common.scanner_display_engine import display_engine
 
-from services.scanners.weekly_long.weekly_long_data_engine import data_engine
-from services.scanners.weekly_long.weekly_long_logic_engine import logic_engine
+from services.scanners.weekly_long.weekly_long_data_engine import weekly_long_data_engine
+from services.scanners.weekly_long.weekly_long_logic_engine import weekly_long_logic_engine
 
 
 
@@ -23,8 +23,8 @@ def weekly_long_entry_engine(
         asset_type=asset_type,
         scanner_name=scanner_name,
         scanner_bias="BUY",
-        data_func=data_engine,
-        logic_func=logic_engine,
+        data_func=weekly_long_data_engine,
+        logic_func=weekly_long_logic_engine,
         display_func=display_engine,
         start_year=start_year or date.today().year,
         lookback_years=lookback_years,

@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
+def weekly_long_logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
     if df.empty:
         return df
 

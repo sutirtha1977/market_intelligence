@@ -8,7 +8,7 @@ from services.scanners.common.scanner_data_columns import (
     SCANNER_SIGNAL_COLUMNS_SQL,
 )
 
-def data_engine(
+def weekly_long_data_engine(
     asset_type: str,
     start_date: str,
     end_date: str
