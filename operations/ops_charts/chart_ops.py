@@ -154,136 +154,140 @@ def render_chart_operations():
         </div>
     """, unsafe_allow_html=True)
 
-    # Controls Panel
-    with st.container(key="chart_controls_container"):
-        st.markdown('<div class="chart-controls">', unsafe_allow_html=True)
+    # Row 1: Asset Class and Symbol Selection
+    col1, col2 = st.columns([1, 2], gap="medium")
 
-        # Row 1: Asset Class and Symbol Selection
-        col1, col2 = st.columns([1, 2], gap="medium")
+    with col1:
+        asset_display = st.selectbox(
+            "Asset Class",
+            options=list(ASSET_CHOICE_MAP.keys()),
+            index=list(ASSET_CHOICE_MAP.keys()).index(st.session_state.chart_asset_class_display),
+            key="asset_class_selector"
+        )
 
-        with col1:
-            asset_display = st.selectbox(
-                "Asset Class",
-                options=list(ASSET_CHOICE_MAP.keys()),
-                index=list(ASSET_CHOICE_MAP.keys()).index(st.session_state.chart_asset_class_display),
-                key="asset_class_selector"
+        if asset_display != st.session_state.chart_asset_class_display:
+            st.session_state.chart_asset_class_display = asset_display
+            st.session_state.chart_symbol_id = None
+            st.session_state.chart_symbol_name = None
+            st.rerun()
+
+        asset_class_key = ASSET_CHOICE_MAP[asset_display]
+
+    with col2:
+        symbol_options = get_symbols_for_asset_class(asset_class_key)
+
+        if symbol_options:
+            # Initialize search state
+            if "symbol_search" not in st.session_state:
+                st.session_state.symbol_search = ""
+
+            # Search input
+            search_query = st.text_input(
+                "Search Symbol",
+                value=st.session_state.symbol_search,
+                placeholder="e.g., RELIANCE, AAPL, BTC",
+                key="symbol_search_input",
+                label_visibility="collapsed"
             )
+            st.session_state.symbol_search = search_query
 
-            if asset_display != st.session_state.chart_asset_class_display:
-                st.session_state.chart_asset_class_display = asset_display
-                st.session_state.chart_symbol_id = None
-                st.session_state.chart_symbol_name = None
-                st.rerun()
-
-            asset_class_key = ASSET_CHOICE_MAP[asset_display]
-
-        with col2:
-            symbol_options = get_symbols_for_asset_class(asset_class_key)
-
-            if symbol_options:
-                # Initialize search state
-                if "symbol_search" not in st.session_state:
-                    st.session_state.symbol_search = ""
-
-                # Search input
-                search_query = st.text_input(
-                    "Search Symbol",
-                    value=st.session_state.symbol_search,
-                    placeholder="e.g., RELIANCE, AAPL, BTC",
-                    key="symbol_search_input",
-                    label_visibility="collapsed"
-                )
-                st.session_state.symbol_search = search_query
-
-                # Filter symbols based on search
-                filtered_symbols = []
-                if search_query.strip():
-                    query_lower = search_query.lower()
-                    filtered_symbols = [
-                        opt for opt in symbol_options
-                        if query_lower in opt['symbol'].lower() or query_lower in opt['name'].lower()
-                    ]
-                else:
-                    filtered_symbols = symbol_options[:100]  # Show only first 100 on load
-
-                if not filtered_symbols:
-                    st.warning("No symbols match your search")
-                    st.markdown('</div>', unsafe_allow_html=True)
-                    return
-
-                # Create compact labels for filtered symbols
-                symbol_labels = [f"{opt['symbol']}" for opt in filtered_symbols]
-                symbol_map = {f"{opt['symbol']}": opt for opt in filtered_symbols}
-
-                current_index = 0
-                if st.session_state.chart_symbol_id:
-                    for i, opt in enumerate(filtered_symbols):
-                        if opt["symbol_id"] == st.session_state.chart_symbol_id:
-                            current_index = i
-                            break
-
-                # Compact dropdown
-                selected_symbol_ticker = st.selectbox(
-                    "Select Symbol",
-                    options=symbol_labels,
-                    index=min(current_index, len(symbol_labels) - 1) if symbol_labels else 0,
-                    key="symbol_selector",
-                    label_visibility="collapsed"
-                )
-
-                # Get the selected symbol object
-                if selected_symbol_ticker in symbol_map:
-                    selected_symbol = symbol_map[selected_symbol_ticker]
-
-                    if selected_symbol:
-                        st.session_state.chart_symbol_id = selected_symbol["symbol_id"]
-                        st.session_state.chart_symbol_name = selected_symbol["symbol"]
+            # Filter symbols based on search
+            filtered_symbols = []
+            if search_query.strip():
+                query_lower = search_query.lower()
+                filtered_symbols = [
+                    opt for opt in symbol_options
+                    if query_lower in opt['symbol'].lower() or query_lower in opt['name'].lower()
+                ]
             else:
-                st.warning(f"No symbols found for {asset_display}")
-                st.markdown('</div>', unsafe_allow_html=True)
+                filtered_symbols = symbol_options[:100]  # Show only first 100 on load
+
+            if not filtered_symbols:
+                st.warning("No symbols match your search")
                 return
 
-        # Row 2: Chart Controls
-        col1, col2, col3 = st.columns([1, 1, 1.5], gap="medium")
+            # Create compact labels for filtered symbols
+            symbol_labels = [f"{opt['symbol']}" for opt in filtered_symbols]
+            symbol_map = {f"{opt['symbol']}": opt for opt in filtered_symbols}
 
-        with col1:
-            timeframe = st.selectbox(
-                "Timeframe",
-                options=["1d", "1wk", "1mo"],
-                index=["1d", "1wk", "1mo"].index(st.session_state.chart_timeframe),
-                key="timeframe_selector"
+            current_index = 0
+            if st.session_state.chart_symbol_id:
+                for i, opt in enumerate(filtered_symbols):
+                    if opt["symbol_id"] == st.session_state.chart_symbol_id:
+                        current_index = i
+                        break
+
+            # Compact dropdown
+            selected_symbol_ticker = st.selectbox(
+                "Select Symbol",
+                options=symbol_labels,
+                index=min(current_index, len(symbol_labels) - 1) if symbol_labels else 0,
+                key="symbol_selector",
+                label_visibility="collapsed"
             )
-            if timeframe != st.session_state.chart_timeframe:
-                st.session_state.chart_timeframe = timeframe
-                st.rerun()
 
-        with col2:
-            chart_type = st.selectbox(
-                "Chart Style",
-                options=["candlestick", "line", "area"],
-                index=["candlestick", "line", "area"].index(st.session_state.chart_type),
-                key="chart_type_selector"
-            )
-            if chart_type != st.session_state.chart_type:
-                st.session_state.chart_type = chart_type
-                st.rerun()
+            # Get the selected symbol object
+            if selected_symbol_ticker in symbol_map:
+                selected_symbol = symbol_map[selected_symbol_ticker]
 
-        with col3:
-            all_indicators = [
-                "EMA 9", "EMA 21", "SMA 20", "SMA 50", "SMA 200",
-                "Bollinger Bands", "Volume"
-            ]
-            indicators = st.multiselect(
-                "Technical Indicators",
-                options=all_indicators,
-                default=st.session_state.active_indicators,
-                key="indicator_selector"
-            )
-            if indicators != st.session_state.active_indicators:
-                st.session_state.active_indicators = indicators
-                st.rerun()
+                if selected_symbol:
+                    st.session_state.chart_symbol_id = selected_symbol["symbol_id"]
+                    st.session_state.chart_symbol_name = selected_symbol["symbol"]
+        else:
+            st.warning(f"No symbols found for {asset_display}")
+            return
 
-        st.markdown('</div>', unsafe_allow_html=True)
+    # Row 2: Chart Controls
+    col1, col2, col3 = st.columns([1, 1, 1.5], gap="medium")
+
+    with col1:
+        timeframe_map = {"Daily": "1d", "Weekly": "1wk", "Monthly": "1mo"}
+        timeframe_display = {v: k for k, v in timeframe_map.items()}
+
+        current_display = timeframe_display.get(st.session_state.chart_timeframe, "Daily")
+        selected_display = st.selectbox(
+            "Timeframe",
+            options=["Daily", "Weekly", "Monthly"],
+            index=["Daily", "Weekly", "Monthly"].index(current_display),
+            key="timeframe_selector"
+        )
+
+        timeframe = timeframe_map[selected_display]
+        if timeframe != st.session_state.chart_timeframe:
+            st.session_state.chart_timeframe = timeframe
+            st.rerun()
+
+    with col2:
+        chart_type_map = {"CANDLESTICK": "candlestick", "LINE": "line"}
+        chart_type_display = {v: k for k, v in chart_type_map.items()}
+
+        current_display = chart_type_display.get(st.session_state.chart_type, "CANDLESTICK")
+        selected_display = st.selectbox(
+            "Chart Style",
+            options=["CANDLESTICK", "LINE"],
+            index=["CANDLESTICK", "LINE"].index(current_display),
+            key="chart_type_selector"
+        )
+
+        chart_type = chart_type_map[selected_display]
+        if chart_type != st.session_state.chart_type:
+            st.session_state.chart_type = chart_type
+            st.rerun()
+
+    with col3:
+        all_indicators = [
+            "EMA 9", "EMA 21", "SMA 20", "SMA 50", "SMA 200",
+            "Bollinger Bands", "Volume"
+        ]
+        indicators = st.multiselect(
+            "Technical Indicators",
+            options=all_indicators,
+            default=st.session_state.active_indicators,
+            key="indicator_selector"
+        )
+        if indicators != st.session_state.active_indicators:
+            st.session_state.active_indicators = indicators
+            st.rerun()
 
     # Fetch chart data
     if not st.session_state.chart_symbol_id:
@@ -337,47 +341,13 @@ def render_chart_operations():
         """
         st.markdown(summary_html, unsafe_allow_html=True)
 
-    # Multi-panel layout: Chart (left) + Sidebar (right)
-    chart_col, sidebar_col = st.columns([3.5, 1], gap="medium")
+    # Prepare and render chart
+    chart_data = prepare_chart_data(price_df, indicator_df, st.session_state.active_indicators)
 
-    with chart_col:
-        # Prepare and render chart
-        chart_data = prepare_chart_data(price_df, indicator_df, st.session_state.active_indicators)
-
-        st.markdown('<div class="chart-panel">', unsafe_allow_html=True)
-        st.markdown(f'<div class="chart-panel-title">📈 {selected_symbol["symbol"]} • {selected_symbol["name"][:30]} • {selected_symbol["exchange"]}</div>', unsafe_allow_html=True)
-        render_lightweight_chart(chart_data, st.session_state.chart_type, st.session_state.active_indicators)
-        st.markdown('</div>', unsafe_allow_html=True)
-
-    with sidebar_col:
-        st.markdown('<div class="sidebar-panel">', unsafe_allow_html=True)
-        st.markdown('<div style="font-size:0.9rem;font-weight:600;color:#111827;margin-bottom:1rem;">Symbol Info</div>', unsafe_allow_html=True)
-
-        # Symbol details
-        st.markdown(f"""
-            <div class="sidebar-metric">
-                <div class="sidebar-label">Ticker</div>
-                <div class="sidebar-value">{selected_symbol['symbol']}</div>
-            </div>
-            <div class="sidebar-metric">
-                <div class="sidebar-label">Exchange</div>
-                <div class="sidebar-value">{selected_symbol['exchange']}</div>
-            </div>
-            <div class="sidebar-metric">
-                <div class="sidebar-label">Timeframe</div>
-                <div class="sidebar-value">{st.session_state.chart_timeframe.upper()}</div>
-            </div>
-            <div class="sidebar-metric">
-                <div class="sidebar-label">Chart Type</div>
-                <div class="sidebar-value">{st.session_state.chart_type.capitalize()}</div>
-            </div>
-            <div class="sidebar-metric">
-                <div class="sidebar-label">Data Points</div>
-                <div class="sidebar-value">{len(price_df)}</div>
-            </div>
-        """, unsafe_allow_html=True)
-
-        st.markdown('</div>', unsafe_allow_html=True)
+    st.markdown('<div class="chart-panel">', unsafe_allow_html=True)
+    st.markdown(f'<div class="chart-panel-title">📈 {selected_symbol["symbol"]} • {selected_symbol["name"][:30]} • {selected_symbol["exchange"]}</div>', unsafe_allow_html=True)
+    render_lightweight_chart(chart_data, st.session_state.chart_type, st.session_state.active_indicators)
+    st.markdown('</div>', unsafe_allow_html=True)
 
 
 def prepare_chart_data(price_df: pd.DataFrame, indicator_df: pd.DataFrame, active_indicators: list) -> dict:
@@ -446,6 +416,19 @@ def prepare_chart_data(price_df: pd.DataFrame, indicator_df: pd.DataFrame, activ
                         {"time": int(row["date"].timestamp()), "value": float(row["bb_lower"])}
                         for _, row in merged.iterrows() if pd.notna(row["bb_lower"])
                     ]
+
+        # Add RSI and OBV (always include for panes)
+        if "rsi_14" in merged.columns:
+            indicators["rsi_14"] = [
+                {"time": int(row["date"].timestamp()), "value": float(row["rsi_14"])}
+                for _, row in merged.iterrows() if pd.notna(row["rsi_14"])
+            ]
+
+        if "obv" in merged.columns:
+            indicators["obv"] = [
+                {"time": int(row["date"].timestamp()), "value": float(row["obv"])}
+                for _, row in merged.iterrows() if pd.notna(row["obv"])
+            ]
 
     return {
         "candlesticks": candlesticks,
