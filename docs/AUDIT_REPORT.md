@@ -27,8 +27,7 @@ These affect which signals appear, so they were left as they are.
 2. **Strategy I cannot run.** It filters on `ce_direction` and `ce_long_stop`,
    which were removed from the indicators on 24 December. The old page showed
    "no signals" and deleted the previous CSV. It now says why it is unavailable.
-   Restore the Chandelier columns or redefine the strategy. The Chandelier Buy
-   scanner, which no page links to, has the same problem.
+   Restore the Chandelier columns or redefine the strategy.
 3. **The first week of each year is missed.** Weekly long and Futures short load
    one calendar year at a time, so early January has no previous week to compare
    with. Loading a few extra weeks fixes it and would add signals.

@@ -155,4 +155,4 @@ def test_catalogue():
     assert all(not scan.unavailable_reason and scan.rules for scan in SCANNERS)
     assert "ce_direction" in STRATEGIES[0].unavailable_reason
     assert scanner_title("future_short") == "Futures short"
-    assert scanner_title("chandelier_buy") == "Chandelier buy"
+    assert scanner_title("retired_scan") == "Retired scan"  # still in stored signals
