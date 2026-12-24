@@ -9,17 +9,88 @@ import streamlit as st
 import pandas as pd
 import json
 import base64
+from dataclasses import dataclass
+
 from services.chart.chart_data_service import (
     get_price_data,
     get_indicator_data,
 )
 from services.chart.symbol_loader import get_symbols_for_asset_class
 from config.db_config import ASSET_CHOICE_MAP
-from core.styles import resolve_css_style_tokens
+from core.styles import COLOR_MAP, DEFAULT_ACCENT, FONT_FAMILY, THEME
+
+
+@dataclass(frozen=True)
+class Tone:
+    accent: str
+    soft: str
+    ink: str
+
+
+TONE_CHART = Tone(DEFAULT_ACCENT.main, DEFAULT_ACCENT.soft, DEFAULT_ACCENT.dark)
+
+CHART_STYLE = """
+<style>
+html, body, [class*="st-"], .stMarkdown, button, input { font-family: __FONT__; }
+[data-testid="stIconMaterial"], span[class*="material-symbols"], span[class*="material-icons"],
+[data-testid="stExpander"] summary span[class*="material"] {
+  font-family: "Material Symbols Rounded", "Material Symbols Outlined", "Material Icons" !important; }
+.block-container { max-width: 1600px; }
+
+.chart-head { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .7rem; margin: .2rem 0 .8rem; }
+.chart-title { font-size: 1.25rem; font-weight: 650; color: __TEXT__; }
+.chart-chip { padding: .12rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600;
+  color: var(--chart-ink); background: var(--chart-soft); }
+.chart-desc { flex-basis: 100%; max-width: 70ch; font-size: .88rem; color: __TEXT_2__; }
+
+.st-key-chart_controls {
+  background: __SURFACE__; border-color: __BORDER__; border-radius: 10px;
+  box-shadow: __SHADOW__; border: 1px solid __BORDER__; padding: 1rem; margin-bottom: 1rem; }
+
+.chart-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px;
+  margin: .5rem 0 .9rem; overflow: hidden; border: 1px solid __BORDER__; border-radius: 10px;
+  background: __BORDER__; box-shadow: __SHADOW__; }
+.chart-cell { padding: .7rem 1rem; background: __SURFACE__; }
+.chart-label { font-size: .78rem; font-weight: 500; color: __TEXT_2__; }
+.chart-val { font-size: 1.15rem; font-weight: 650; font-variant-numeric: tabular-nums; color: __TEXT__; }
+.chart-cell:first-child .chart-val { font-size: 1.7rem; line-height: 1.25; color: var(--chart-ink); }
+
+.chart-panel { background: __SURFACE__; border: 1px solid __BORDER__; border-radius: 10px;
+  overflow: hidden; box-shadow: __SHADOW__; }
+.chart-panel-title { padding: 0.75rem 1rem; background: __BORDER__; border-bottom: 1px solid __BORDER__;
+  font-size: 0.9rem; font-weight: 600; color: __TEXT__; }
+
+div[data-testid="stDataFrame"] { border: 1px solid __BORDER__; border-radius: 10px; overflow: hidden; }
+</style>
+"""
+
+
+def inject_chart_css(tone: Tone) -> None:
+    css = CHART_STYLE
+    for token, value in {
+        "__FONT__": FONT_FAMILY,
+        "__TEXT__": THEME["text"],
+        "__TEXT_2__": THEME["text_secondary"],
+        "__BORDER__": THEME["border"],
+        "__SURFACE__": THEME["surface"],
+        "__SHADOW__": THEME["card_shadow"],
+    }.items():
+        css = css.replace(token, value)
+    css += (
+        f"<style>:root {{ --chart-accent: {tone.accent}; "
+        f"--chart-soft: {tone.soft}; --chart-ink: {tone.ink}; }}</style>"
+    )
+    if hasattr(st, "html"):
+        st.html(css)
+    else:
+        st.markdown(css, unsafe_allow_html=True)
 
 
 def render_chart_operations():
     """Main entry point for TradingView-style charting."""
+
+    # Inject scanner-style CSS
+    inject_chart_css(TONE_CHART)
 
     # Initialize session state
     if "chart_asset_class_display" not in st.session_state:
@@ -35,122 +106,11 @@ def render_chart_operations():
     if "active_indicators" not in st.session_state:
         st.session_state.active_indicators = []
 
-    # Custom CSS matching app design system
-    st.html(resolve_css_style_tokens("""
-        <style>
-        .chart-header {
-            margin-bottom: 1rem;
-            padding-bottom: 0.75rem;
-            border-bottom: 1px solid ${gray_15};
-        }
-        .chart-header h2 {
-            margin: 0;
-            color: ${gray_90};
-            font-size: 1.125rem;
-            font-weight: 600;
-        }
-        .chart-controls {
-            background: ${gray_0};
-            border: 1px solid ${gray_15};
-            border-radius: 10px;
-            padding: 1rem;
-            margin-bottom: 1rem;
-            box-shadow: ${shadow_card};
-        }
-        .control-row {
-            display: grid;
-            grid-template-columns: 1.5fr 2fr 2fr;
-            gap: 1rem;
-            margin-bottom: 0.75rem;
-        }
-        .control-row:last-child {
-            margin-bottom: 0;
-        }
-        .summary-strip {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-            gap: 1px;
-            margin: 0.75rem 0 1rem;
-            overflow: hidden;
-            border: 1px solid ${gray_15};
-            border-radius: 10px;
-            background: ${gray_15};
-            box-shadow: ${shadow_card};
-        }
-        .summary-cell {
-            padding: 0.75rem 1rem;
-            background: ${gray_0};
-        }
-        .summary-label {
-            font-size: 0.75rem;
-            font-weight: 500;
-            color: ${gray_70};
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-        .summary-value {
-            font-size: 1.1rem;
-            font-weight: 650;
-            color: ${gray_90};
-            margin-top: 0.3rem;
-        }
-        .chart-panel {
-            background: ${gray_0};
-            border: 1px solid ${gray_15};
-            border-radius: 10px;
-            overflow: hidden;
-            box-shadow: ${shadow_card};
-        }
-        .chart-panel-title {
-            padding: 0.75rem 1rem;
-            background: ${gray_5};
-            border-bottom: 1px solid ${gray_15};
-            font-size: 0.9rem;
-            font-weight: 600;
-            color: ${gray_80};
-        }
-        .multi-panel-container {
-            display: grid;
-            grid-template-columns: 1fr 280px;
-            gap: 1rem;
-        }
-        .sidebar-panel {
-            background: ${gray_0};
-            border: 1px solid ${gray_15};
-            border-radius: 10px;
-            padding: 1rem;
-            box-shadow: ${shadow_card};
-        }
-        .sidebar-metric {
-            margin-bottom: 1rem;
-            padding-bottom: 1rem;
-            border-bottom: 1px solid ${gray_15};
-        }
-        .sidebar-metric:last-child {
-            margin-bottom: 0;
-            padding-bottom: 0;
-            border-bottom: none;
-        }
-        .sidebar-label {
-            font-size: 0.75rem;
-            font-weight: 600;
-            color: ${gray_70};
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-        .sidebar-value {
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: ${gray_90};
-            margin-top: 0.4rem;
-        }
-        </style>
-    """))
-
-    # Compact header
+    # Header
     st.markdown("""
-        <div class="chart-header">
-            <h2>📊 Advanced Charting</h2>
+        <div class="chart-head">
+            <span class="chart-title">📊 Advanced Charting</span>
+            <span class="chart-chip">Multi-Timeframe</span>
         </div>
     """, unsafe_allow_html=True)
 
@@ -379,55 +339,55 @@ def prepare_chart_data(price_df: pd.DataFrame, indicator_df: pd.DataFrame, activ
         for indicator_name in active_indicators:
             if indicator_name == "EMA 9" and "ema_9" in merged.columns:
                 indicators["ema_9"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["ema_9"])}
-                    for _, row in merged.iterrows() if pd.notna(row["ema_9"])
+                    {"time": int(row["date"].timestamp()), "value": float(row["ema_9"]) if pd.notna(row["ema_9"]) else None}
+                    for _, row in merged.iterrows()
                 ]
             elif indicator_name == "EMA 21" and "ema_10" in merged.columns:
                 indicators["ema_21"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["ema_10"])}
-                    for _, row in merged.iterrows() if pd.notna(row["ema_10"])
+                    {"time": int(row["date"].timestamp()), "value": float(row["ema_10"]) if pd.notna(row["ema_10"]) else None}
+                    for _, row in merged.iterrows()
                 ]
             elif indicator_name == "SMA 20" and "sma_20" in merged.columns:
                 indicators["sma_20"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["sma_20"])}
-                    for _, row in merged.iterrows() if pd.notna(row["sma_20"])
+                    {"time": int(row["date"].timestamp()), "value": float(row["sma_20"]) if pd.notna(row["sma_20"]) else None}
+                    for _, row in merged.iterrows()
                 ]
             elif indicator_name == "SMA 50" and "sma_50" in merged.columns:
                 indicators["sma_50"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["sma_50"])}
-                    for _, row in merged.iterrows() if pd.notna(row["sma_50"])
+                    {"time": int(row["date"].timestamp()), "value": float(row["sma_50"]) if pd.notna(row["sma_50"]) else None}
+                    for _, row in merged.iterrows()
                 ]
             elif indicator_name == "SMA 200" and "sma_200" in merged.columns:
                 indicators["sma_200"] = [
-                    {"time": int(row["date"].timestamp()), "value": float(row["sma_200"])}
-                    for _, row in merged.iterrows() if pd.notna(row["sma_200"])
+                    {"time": int(row["date"].timestamp()), "value": float(row["sma_200"]) if pd.notna(row["sma_200"]) else None}
+                    for _, row in merged.iterrows()
                 ]
             elif indicator_name == "Bollinger Bands":
                 if all(col in merged.columns for col in ["bb_upper", "bb_middle", "bb_lower"]):
                     indicators["bb_upper"] = [
-                        {"time": int(row["date"].timestamp()), "value": float(row["bb_upper"])}
-                        for _, row in merged.iterrows() if pd.notna(row["bb_upper"])
+                        {"time": int(row["date"].timestamp()), "value": float(row["bb_upper"]) if pd.notna(row["bb_upper"]) else None}
+                        for _, row in merged.iterrows()
                     ]
                     indicators["bb_middle"] = [
-                        {"time": int(row["date"].timestamp()), "value": float(row["bb_middle"])}
-                        for _, row in merged.iterrows() if pd.notna(row["bb_middle"])
+                        {"time": int(row["date"].timestamp()), "value": float(row["bb_middle"]) if pd.notna(row["bb_middle"]) else None}
+                        for _, row in merged.iterrows()
                     ]
                     indicators["bb_lower"] = [
-                        {"time": int(row["date"].timestamp()), "value": float(row["bb_lower"])}
-                        for _, row in merged.iterrows() if pd.notna(row["bb_lower"])
+                        {"time": int(row["date"].timestamp()), "value": float(row["bb_lower"]) if pd.notna(row["bb_lower"]) else None}
+                        for _, row in merged.iterrows()
                     ]
 
         # Add RSI and OBV (always include for panes)
         if "rsi_14" in merged.columns:
             indicators["rsi_14"] = [
-                {"time": int(row["date"].timestamp()), "value": float(row["rsi_14"])}
-                for _, row in merged.iterrows() if pd.notna(row["rsi_14"])
+                {"time": int(row["date"].timestamp()), "value": float(row["rsi_14"]) if pd.notna(row["rsi_14"]) else None}
+                for _, row in merged.iterrows()
             ]
 
         if "obv" in merged.columns:
             indicators["obv"] = [
-                {"time": int(row["date"].timestamp()), "value": float(row["obv"])}
-                for _, row in merged.iterrows() if pd.notna(row["obv"])
+                {"time": int(row["date"].timestamp()), "value": float(row["obv"]) if pd.notna(row["obv"]) else None}
+                for _, row in merged.iterrows()
             ]
 
     return {
