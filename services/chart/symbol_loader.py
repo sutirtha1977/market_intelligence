@@ -11,7 +11,7 @@ from config.db_config import ASSET_TABLE_CONFIG
 from config.logger import log
 
 
-def get_symbols_for_asset_class(asset_class: str, limit: int = 1000) -> list[dict]:
+def get_symbols_for_asset_class(asset_class: str, limit: int = 10000) -> list[dict]:
     """
     Get all active symbols for a specific asset class.
 

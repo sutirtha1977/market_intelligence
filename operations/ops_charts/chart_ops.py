@@ -38,163 +38,252 @@ def render_chart_operations():
     # Custom CSS matching app design system
     st.html(resolve_css_style_tokens("""
         <style>
-        .st-key-chart_hero {
-            position: relative;
-            overflow: hidden;
-            padding: 1.35rem 1.5rem;
-            margin-bottom: 1.5rem;
-            background:
-                radial-gradient(circle at 88% 12%, color-mix(in srgb, ${teal_50} 17%, transparent) 0, transparent 32%),
-                linear-gradient(120deg, color-mix(in srgb, ${blue_60} 8%, ${gray_0}) 0%, ${gray_0} 58%, color-mix(in srgb, ${teal_50} 8%, ${gray_0}) 100%);
-            border: 1px solid ${gray_15};
-            border-radius: 18px;
-            box-shadow: ${shadow_large_card};
+        .chart-header {
+            margin-bottom: 1rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid ${gray_15};
         }
-        .st-key-chart_hero::before {
-            content: "";
-            position: absolute;
-            inset: 0 auto 0 0;
-            width: 5px;
-            background: linear-gradient(180deg, ${blue_60}, ${teal_50}, ${violet_70});
-        }
-        .chart-eyebrow {
-            margin-bottom: .35rem;
-            color: ${blue_80};
-            font-size: ${font_xsmall};
-            font-weight: ${weight_bold};
-            letter-spacing: .11em;
-            text-transform: uppercase;
-        }
-        .chart-title {
+        .chart-header h2 {
             margin: 0;
             color: ${gray_90};
-            font-size: ${font_display};
-            font-weight: ${weight_extrabold};
-            letter-spacing: -.025em;
-            line-height: 1.15;
+            font-size: 1.125rem;
+            font-weight: 600;
         }
-        .chart-subtitle {
-            max-width: 47rem;
-            margin-top: .45rem;
-            color: ${gray_70};
-            font-size: ${font_body_small};
-            line-height: 1.55;
-        }
-        .symbol-card {
+        .chart-controls {
             background: ${gray_0};
-            border: 1px solid ${gray_20};
-            border-left: 4px solid ${blue_60};
-            border-radius: 12px;
-            padding: 1rem 1.25rem;
+            border: 1px solid ${gray_15};
+            border-radius: 10px;
+            padding: 1rem;
             margin-bottom: 1rem;
             box-shadow: ${shadow_card};
         }
-        .symbol-name {
-            font-size: ${font_heading};
-            font-weight: ${weight_bold};
-            color: ${gray_90};
-            margin: 0;
+        .control-row {
+            display: grid;
+            grid-template-columns: 1.5fr 2fr 2fr;
+            gap: 1rem;
+            margin-bottom: 0.75rem;
         }
-        .symbol-meta {
-            font-size: ${font_small};
+        .control-row:last-child {
+            margin-bottom: 0;
+        }
+        .summary-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1px;
+            margin: 0.75rem 0 1rem;
+            overflow: hidden;
+            border: 1px solid ${gray_15};
+            border-radius: 10px;
+            background: ${gray_15};
+            box-shadow: ${shadow_card};
+        }
+        .summary-cell {
+            padding: 0.75rem 1rem;
+            background: ${gray_0};
+        }
+        .summary-label {
+            font-size: 0.75rem;
+            font-weight: 500;
             color: ${gray_70};
-            margin-top: 0.25rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .summary-value {
+            font-size: 1.1rem;
+            font-weight: 650;
+            color: ${gray_90};
+            margin-top: 0.3rem;
+        }
+        .chart-panel {
+            background: ${gray_0};
+            border: 1px solid ${gray_15};
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: ${shadow_card};
+        }
+        .chart-panel-title {
+            padding: 0.75rem 1rem;
+            background: ${gray_5};
+            border-bottom: 1px solid ${gray_15};
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: ${gray_80};
+        }
+        .multi-panel-container {
+            display: grid;
+            grid-template-columns: 1fr 280px;
+            gap: 1rem;
+        }
+        .sidebar-panel {
+            background: ${gray_0};
+            border: 1px solid ${gray_15};
+            border-radius: 10px;
+            padding: 1rem;
+            box-shadow: ${shadow_card};
+        }
+        .sidebar-metric {
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid ${gray_15};
+        }
+        .sidebar-metric:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+        .sidebar-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: ${gray_70};
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .sidebar-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: ${gray_90};
+            margin-top: 0.4rem;
         }
         </style>
     """))
 
-    # Hero section
-    with st.container(key="chart_hero"):
-        st.markdown("""
-            <div class="chart-eyebrow">MARKET ANALYSIS</div>
-            <h1 class="chart-title">Advanced Charting</h1>
-            <p class="chart-subtitle">Interactive technical analysis with candlestick charts, moving averages, and volume indicators across multiple asset classes.</p>
-        """, unsafe_allow_html=True)
+    # Compact header
+    st.markdown("""
+        <div class="chart-header">
+            <h2>📊 Advanced Charting</h2>
+        </div>
+    """, unsafe_allow_html=True)
 
-    # Row 1: Asset Class and Symbol Selection
-    col1, col2 = st.columns([1, 2])
+    # Controls Panel
+    with st.container(key="chart_controls_container"):
+        st.markdown('<div class="chart-controls">', unsafe_allow_html=True)
 
-    with col1:
-        asset_display = st.selectbox(
-            "Asset Class",
-            options=list(ASSET_CHOICE_MAP.keys()),
-            index=list(ASSET_CHOICE_MAP.keys()).index(st.session_state.chart_asset_class_display),
-            key="asset_class_selector"
-        )
+        # Row 1: Asset Class and Symbol Selection
+        col1, col2 = st.columns([1, 2], gap="medium")
 
-        if asset_display != st.session_state.chart_asset_class_display:
-            st.session_state.chart_asset_class_display = asset_display
-            st.session_state.chart_symbol_id = None
-            st.session_state.chart_symbol_name = None
-            st.rerun()
-
-        asset_class_key = ASSET_CHOICE_MAP[asset_display]
-
-    with col2:
-        symbol_options = get_symbols_for_asset_class(asset_class_key)
-
-        if symbol_options:
-            current_index = 0
-            if st.session_state.chart_symbol_id:
-                for i, opt in enumerate(symbol_options):
-                    if opt["symbol_id"] == st.session_state.chart_symbol_id:
-                        current_index = i
-                        break
-
-            selected_symbol = st.selectbox(
-                "Select Symbol",
-                options=symbol_options,
-                index=current_index,
-                format_func=lambda x: f"{x['symbol']} - {x['name']}",
-                key="symbol_selector"
+        with col1:
+            asset_display = st.selectbox(
+                "Asset Class",
+                options=list(ASSET_CHOICE_MAP.keys()),
+                index=list(ASSET_CHOICE_MAP.keys()).index(st.session_state.chart_asset_class_display),
+                key="asset_class_selector"
             )
 
-            if selected_symbol:
-                st.session_state.chart_symbol_id = selected_symbol["symbol_id"]
-                st.session_state.chart_symbol_name = selected_symbol["symbol"]
-        else:
-            st.warning(f"No symbols found for {asset_display}")
-            return
+            if asset_display != st.session_state.chart_asset_class_display:
+                st.session_state.chart_asset_class_display = asset_display
+                st.session_state.chart_symbol_id = None
+                st.session_state.chart_symbol_name = None
+                st.rerun()
 
-    # Row 2: Chart Controls
-    col1, col2, col3 = st.columns([1, 1, 2])
+            asset_class_key = ASSET_CHOICE_MAP[asset_display]
 
-    with col1:
-        timeframe = st.selectbox(
-            "Timeframe",
-            options=["1d", "1wk", "1mo"],
-            index=["1d", "1wk", "1mo"].index(st.session_state.chart_timeframe),
-            key="timeframe_selector"
-        )
-        if timeframe != st.session_state.chart_timeframe:
-            st.session_state.chart_timeframe = timeframe
-            st.rerun()
+        with col2:
+            symbol_options = get_symbols_for_asset_class(asset_class_key)
 
-    with col2:
-        chart_type = st.selectbox(
-            "Chart Style",
-            options=["candlestick", "line", "area"],
-            index=["candlestick", "line", "area"].index(st.session_state.chart_type),
-            key="chart_type_selector"
-        )
-        if chart_type != st.session_state.chart_type:
-            st.session_state.chart_type = chart_type
-            st.rerun()
+            if symbol_options:
+                # Initialize search state
+                if "symbol_search" not in st.session_state:
+                    st.session_state.symbol_search = ""
 
-    with col3:
-        all_indicators = [
-            "EMA 9", "EMA 21", "SMA 20", "SMA 50", "SMA 200",
-            "Bollinger Bands", "Volume"
-        ]
-        indicators = st.multiselect(
-            "Technical Indicators",
-            options=all_indicators,
-            default=st.session_state.active_indicators,
-            key="indicator_selector"
-        )
-        if indicators != st.session_state.active_indicators:
-            st.session_state.active_indicators = indicators
-            st.rerun()
+                # Search input
+                search_query = st.text_input(
+                    "Search Symbol",
+                    value=st.session_state.symbol_search,
+                    placeholder="e.g., RELIANCE, AAPL, BTC",
+                    key="symbol_search_input",
+                    label_visibility="collapsed"
+                )
+                st.session_state.symbol_search = search_query
+
+                # Filter symbols based on search
+                filtered_symbols = []
+                if search_query.strip():
+                    query_lower = search_query.lower()
+                    filtered_symbols = [
+                        opt for opt in symbol_options
+                        if query_lower in opt['symbol'].lower() or query_lower in opt['name'].lower()
+                    ]
+                else:
+                    filtered_symbols = symbol_options[:100]  # Show only first 100 on load
+
+                if not filtered_symbols:
+                    st.warning("No symbols match your search")
+                    st.markdown('</div>', unsafe_allow_html=True)
+                    return
+
+                # Create compact labels for filtered symbols
+                symbol_labels = [f"{opt['symbol']}" for opt in filtered_symbols]
+                symbol_map = {f"{opt['symbol']}": opt for opt in filtered_symbols}
+
+                current_index = 0
+                if st.session_state.chart_symbol_id:
+                    for i, opt in enumerate(filtered_symbols):
+                        if opt["symbol_id"] == st.session_state.chart_symbol_id:
+                            current_index = i
+                            break
+
+                # Compact dropdown
+                selected_symbol_ticker = st.selectbox(
+                    "Select Symbol",
+                    options=symbol_labels,
+                    index=min(current_index, len(symbol_labels) - 1) if symbol_labels else 0,
+                    key="symbol_selector",
+                    label_visibility="collapsed"
+                )
+
+                # Get the selected symbol object
+                if selected_symbol_ticker in symbol_map:
+                    selected_symbol = symbol_map[selected_symbol_ticker]
+
+                    if selected_symbol:
+                        st.session_state.chart_symbol_id = selected_symbol["symbol_id"]
+                        st.session_state.chart_symbol_name = selected_symbol["symbol"]
+            else:
+                st.warning(f"No symbols found for {asset_display}")
+                st.markdown('</div>', unsafe_allow_html=True)
+                return
+
+        # Row 2: Chart Controls
+        col1, col2, col3 = st.columns([1, 1, 1.5], gap="medium")
+
+        with col1:
+            timeframe = st.selectbox(
+                "Timeframe",
+                options=["1d", "1wk", "1mo"],
+                index=["1d", "1wk", "1mo"].index(st.session_state.chart_timeframe),
+                key="timeframe_selector"
+            )
+            if timeframe != st.session_state.chart_timeframe:
+                st.session_state.chart_timeframe = timeframe
+                st.rerun()
+
+        with col2:
+            chart_type = st.selectbox(
+                "Chart Style",
+                options=["candlestick", "line", "area"],
+                index=["candlestick", "line", "area"].index(st.session_state.chart_type),
+                key="chart_type_selector"
+            )
+            if chart_type != st.session_state.chart_type:
+                st.session_state.chart_type = chart_type
+                st.rerun()
+
+        with col3:
+            all_indicators = [
+                "EMA 9", "EMA 21", "SMA 20", "SMA 50", "SMA 200",
+                "Bollinger Bands", "Volume"
+            ]
+            indicators = st.multiselect(
+                "Technical Indicators",
+                options=all_indicators,
+                default=st.session_state.active_indicators,
+                key="indicator_selector"
+            )
+            if indicators != st.session_state.active_indicators:
+                st.session_state.active_indicators = indicators
+                st.rerun()
+
+        st.markdown('</div>', unsafe_allow_html=True)
 
     # Fetch chart data
     if not st.session_state.chart_symbol_id:
@@ -219,38 +308,76 @@ def render_chart_operations():
         st.warning(f"No price data found for {selected_symbol['symbol']}")
         return
 
-    # Symbol Header Card
-    st.markdown(f"""
-        <div class="symbol-card">
-            <h3 class="symbol-name">{selected_symbol['symbol']}</h3>
-            <p class="symbol-meta">{selected_symbol['name']} • {selected_symbol['exchange']}</p>
-        </div>
-    """, unsafe_allow_html=True)
-
-    # Prepare and render chart
-    chart_data = prepare_chart_data(price_df, indicator_df, st.session_state.active_indicators)
-    render_lightweight_chart(chart_data, st.session_state.chart_type, st.session_state.active_indicators)
-
-    # Display metrics
+    # Summary Metrics Strip
     if not price_df.empty:
         latest = price_df.iloc[-1]
-        col1, col2, col3, col4, col5, col6 = st.columns(6)
+        summary_html = f"""
+        <div class="summary-strip">
+            <div class="summary-cell">
+                <div class="summary-label">Open</div>
+                <div class="summary-value">₹{latest['open']:.2f}</div>
+            </div>
+            <div class="summary-cell">
+                <div class="summary-label">High</div>
+                <div class="summary-value">₹{latest['high']:.2f}</div>
+            </div>
+            <div class="summary-cell">
+                <div class="summary-label">Low</div>
+                <div class="summary-value">₹{latest['low']:.2f}</div>
+            </div>
+            <div class="summary-cell">
+                <div class="summary-label">Close</div>
+                <div class="summary-value">₹{latest['close']:.2f}</div>
+            </div>
+            <div class="summary-cell">
+                <div class="summary-label">Volume</div>
+                <div class="summary-value">{latest['volume']/1e6:.1f}M</div>
+            </div>
+        </div>
+        """
+        st.markdown(summary_html, unsafe_allow_html=True)
 
-        with col1:
-            st.metric("Open", f"₹{latest['open']:.2f}")
-        with col2:
-            st.metric("High", f"₹{latest['high']:.2f}")
-        with col3:
-            st.metric("Low", f"₹{latest['low']:.2f}")
-        with col4:
-            st.metric("Close", f"₹{latest['close']:.2f}")
-        with col5:
-            change_pct = latest.get('pct_price_change', 0)
-            st.metric("Change", f"{change_pct:.2f}%", delta=f"{change_pct:.2f}%")
-        with col6:
-            volume = latest['volume']
-            vol_display = f"{volume/1e6:.2f}M" if volume > 1e6 else f"{volume/1e3:.0f}K"
-            st.metric("Volume", vol_display)
+    # Multi-panel layout: Chart (left) + Sidebar (right)
+    chart_col, sidebar_col = st.columns([3.5, 1], gap="medium")
+
+    with chart_col:
+        # Prepare and render chart
+        chart_data = prepare_chart_data(price_df, indicator_df, st.session_state.active_indicators)
+
+        st.markdown('<div class="chart-panel">', unsafe_allow_html=True)
+        st.markdown(f'<div class="chart-panel-title">📈 {selected_symbol["symbol"]} • {selected_symbol["name"][:30]} • {selected_symbol["exchange"]}</div>', unsafe_allow_html=True)
+        render_lightweight_chart(chart_data, st.session_state.chart_type, st.session_state.active_indicators)
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with sidebar_col:
+        st.markdown('<div class="sidebar-panel">', unsafe_allow_html=True)
+        st.markdown('<div style="font-size:0.9rem;font-weight:600;color:#111827;margin-bottom:1rem;">Symbol Info</div>', unsafe_allow_html=True)
+
+        # Symbol details
+        st.markdown(f"""
+            <div class="sidebar-metric">
+                <div class="sidebar-label">Ticker</div>
+                <div class="sidebar-value">{selected_symbol['symbol']}</div>
+            </div>
+            <div class="sidebar-metric">
+                <div class="sidebar-label">Exchange</div>
+                <div class="sidebar-value">{selected_symbol['exchange']}</div>
+            </div>
+            <div class="sidebar-metric">
+                <div class="sidebar-label">Timeframe</div>
+                <div class="sidebar-value">{st.session_state.chart_timeframe.upper()}</div>
+            </div>
+            <div class="sidebar-metric">
+                <div class="sidebar-label">Chart Type</div>
+                <div class="sidebar-value">{st.session_state.chart_type.capitalize()}</div>
+            </div>
+            <div class="sidebar-metric">
+                <div class="sidebar-label">Data Points</div>
+                <div class="sidebar-value">{len(price_df)}</div>
+            </div>
+        """, unsafe_allow_html=True)
+
+        st.markdown('</div>', unsafe_allow_html=True)
 
 
 def prepare_chart_data(price_df: pd.DataFrame, indicator_df: pd.DataFrame, active_indicators: list) -> dict:
@@ -332,6 +459,14 @@ def render_lightweight_chart(chart_data: dict, chart_type: str, active_indicator
 
     data_json = json.dumps(chart_data)
 
+    # Convert candlestick data to line/area format
+    line_data = []
+    for candle in chart_data['candlesticks']:
+        line_data.append({
+            "time": candle["time"],
+            "value": candle["close"]
+        })
+
     html_content = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -343,38 +478,34 @@ def render_lightweight_chart(chart_data: dict, chart_type: str, active_indicator
 body{{
     font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
     background:#F6F7F9;
-    padding:1rem;
+    padding:0.5rem;
 }}
 .chart-wrapper{{
     background:#FFFFFF;
-    border-radius:16px;
-    box-shadow:0 4px 14px rgba(15,23,42,.06);
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(15,23,42,.08);
     overflow:hidden;
     border:1px solid #E4E7EC;
 }}
-#chart-container{{width:100%;height:520px}}
-#volume-container{{width:100%;height:140px;border-top:1px solid #E4E7EC}}
-.chart-toolbar{{
-    background:linear-gradient(135deg,#2563EB 0%,#0D9488 100%);
-    padding:0.9rem 1.25rem;
-    color:white;
-    font-size:13px;
-    font-weight:600;
+#chart-container{{width:100%;height:450px}}
+#volume-container{{width:100%;height:120px;border-top:1px solid #E4E7EC}}
+.chart-info{{
+    padding:0.6rem 1rem;
+    background:#F9FAFB;
+    border-bottom:1px solid #E4E7EC;
+    font-size:12px;
+    color:#666;
     display:flex;
-    align-items:center;
-    gap:1rem;
+    gap:1.5rem;
 }}
-.chart-toolbar .label{{opacity:0.9;font-weight:500}}
-.chart-toolbar .value{{font-weight:700}}
+.chart-info span{{font-weight:500}}
 </style>
 </head>
 <body>
 <div class="chart-wrapper">
-    <div class="chart-toolbar">
-        <span>📊</span>
-        <span class="value">Interactive Chart</span>
-        <span class="label">•</span>
-        <span class="value">{len(chart_data['candlesticks'])} candles</span>
+    <div class="chart-info">
+        <span>📊 Chart Type: {chart_type.capitalize()}</span>
+        <span>Candles: {len(chart_data['candlesticks'])}</span>
     </div>
     <div id="chart-container"></div>
     <div id="volume-container"></div>
@@ -382,11 +513,14 @@ body{{
 <script>
 try{{
 const chartData={data_json};
+const lineData={json.dumps(line_data)};
+const chartType='{chart_type}';
+
 if(!chartData.candlesticks||chartData.candlesticks.length===0)throw new Error('No data');
 
 const chartEl=document.getElementById('chart-container');
 const chart=LightweightCharts.createChart(chartEl,{{
-width:chartEl.clientWidth,height:520,
+width:chartEl.clientWidth,height:450,
 layout:{{background:{{type:'solid',color:'#FFFFFF'}},textColor:'#111827',fontSize:12,fontFamily:'Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif'}},
 grid:{{vertLines:{{color:'#F1F5F9'}},horzLines:{{color:'#F1F5F9'}}}},
 crosshair:{{mode:LightweightCharts.CrosshairMode.Normal,vertLine:{{color:'#2563EB',width:1,style:3}},horzLine:{{color:'#2563EB',width:1,style:3}}}},
@@ -395,47 +529,76 @@ timeScale:{{borderColor:'#E4E7EC',timeVisible:true,secondsVisible:false}},
 handleScroll:{{vertTouchDrag:true}},handleScale:{{axisPressedMouseMove:true}}
 }});
 
-const candleSeries=chart.addCandlestickSeries({{
-upColor:'#16A34A',downColor:'#DC2626',borderVisible:false,
-wickUpColor:'#16A34A',wickDownColor:'#DC2626',
-priceFormat:{{type:'price',precision:2,minMove:0.01}}
-}});
-candleSeries.setData(chartData.candlesticks);
-
-const indicators=chartData.indicators||{{}};
-if(indicators.ema_9){{const s=chart.addLineSeries({{color:'#2563EB',lineWidth:2,title:'EMA 9',lastValueVisible:true,priceLineVisible:false}});s.setData(indicators.ema_9)}}
-if(indicators.ema_21){{const s=chart.addLineSeries({{color:'#EA580C',lineWidth:2,title:'EMA 21',lastValueVisible:true,priceLineVisible:false}});s.setData(indicators.ema_21)}}
-if(indicators.sma_20){{const s=chart.addLineSeries({{color:'#0D9488',lineWidth:2,title:'SMA 20',lastValueVisible:true,priceLineVisible:false}});s.setData(indicators.sma_20)}}
-if(indicators.sma_50){{const s=chart.addLineSeries({{color:'#7C3AED',lineWidth:2,title:'SMA 50',lastValueVisible:true,priceLineVisible:false}});s.setData(indicators.sma_50)}}
-if(indicators.sma_200){{const s=chart.addLineSeries({{color:'#DC2626',lineWidth:2,title:'SMA 200',lastValueVisible:true,priceLineVisible:false}});s.setData(indicators.sma_200)}}
-if(indicators.bb_upper&&indicators.bb_middle&&indicators.bb_lower){{
-const u=chart.addLineSeries({{color:'#94A3B8',lineWidth:1,lineStyle:2,title:'BB Upper',lastValueVisible:false,priceLineVisible:false}});u.setData(indicators.bb_upper);
-const m=chart.addLineSeries({{color:'#94A3B8',lineWidth:1,title:'BB Middle',lastValueVisible:false,priceLineVisible:false}});m.setData(indicators.bb_middle);
-const l=chart.addLineSeries({{color:'#94A3B8',lineWidth:1,lineStyle:2,title:'BB Lower',lastValueVisible:false,priceLineVisible:false}});l.setData(indicators.bb_lower)
+// Add price series based on chart type
+if(chartType==='candlestick'){{
+    const candleSeries=chart.addCandlestickSeries({{
+        upColor:'#16A34A',downColor:'#DC2626',borderVisible:false,
+        wickUpColor:'#16A34A',wickDownColor:'#DC2626',
+        priceFormat:{{type:'price',precision:2,minMove:0.01}}
+    }});
+    candleSeries.setData(chartData.candlesticks);
+}}else if(chartType==='line'){{
+    const lineSeries=chart.addLineSeries({{
+        color:'#2563EB',lineWidth:2.5,
+        priceFormat:{{type:'price',precision:2,minMove:0.01}},
+        lastValueVisible:true
+    }});
+    lineSeries.setData(lineData);
+}}else if(chartType==='area'){{
+    const areaSeries=chart.addAreaSeries({{
+        topColor:'rgba(37, 99, 235, 0.3)',
+        bottomColor:'rgba(37, 99, 235, 0.0)',
+        lineColor:'#2563EB',
+        lineWidth:2.5,
+        priceFormat:{{type:'price',precision:2,minMove:0.01}},
+        lastValueVisible:true
+    }});
+    areaSeries.setData(lineData);
 }}
 
+// Add indicators
+const indicators=chartData.indicators||{{}};
+if(indicators.ema_9){{const s=chart.addLineSeries({{color:'#EA580C',lineWidth:1.5,title:'EMA 9',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.ema_9)}}
+if(indicators.ema_21){{const s=chart.addLineSeries({{color:'#F59E0B',lineWidth:1.5,title:'EMA 21',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.ema_21)}}
+if(indicators.sma_20){{const s=chart.addLineSeries({{color:'#0D9488',lineWidth:1.5,title:'SMA 20',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.sma_20)}}
+if(indicators.sma_50){{const s=chart.addLineSeries({{color:'#7C3AED',lineWidth:1.5,title:'SMA 50',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.sma_50)}}
+if(indicators.sma_200){{const s=chart.addLineSeries({{color:'#DC2626',lineWidth:1.5,title:'SMA 200',lastValueVisible:false,priceLineVisible:false}});s.setData(indicators.sma_200)}}
+if(indicators.bb_upper&&indicators.bb_middle&&indicators.bb_lower){{
+    const u=chart.addLineSeries({{color:'#94A3B8',lineWidth:0.8,lineStyle:2,title:'BB Upper',lastValueVisible:false,priceLineVisible:false}});u.setData(indicators.bb_upper);
+    const m=chart.addLineSeries({{color:'#94A3B8',lineWidth:1,title:'BB Middle',lastValueVisible:false,priceLineVisible:false}});m.setData(indicators.bb_middle);
+    const l=chart.addLineSeries({{color:'#94A3B8',lineWidth:0.8,lineStyle:2,title:'BB Lower',lastValueVisible:false,priceLineVisible:false}});l.setData(indicators.bb_lower)
+}}
+
+// Volume chart
 const volumeEl=document.getElementById('volume-container');
 const volumeChart=LightweightCharts.createChart(volumeEl,{{
-width:volumeEl.clientWidth,height:140,
-layout:{{background:{{type:'solid',color:'#FFFFFF'}},textColor:'#111827',fontSize:11}},
+width:volumeEl.clientWidth,height:120,
+layout:{{background:{{type:'solid',color:'#FFFFFF'}},textColor:'#111827',fontSize:10}},
 grid:{{vertLines:{{visible:false}},horzLines:{{color:'#F1F5F9'}}}},
-rightPriceScale:{{borderColor:'#E4E7EC',scaleMargins:{{top:0.1,bottom:0}}}},
+rightPriceScale:{{borderColor:'#E4E7EC',scaleMargins:{{top:0.2,bottom:0}}}},
 timeScale:{{borderColor:'#E4E7EC',visible:false}}
 }});
 
 const volumeSeries=volumeChart.addHistogramSeries({{priceFormat:{{type:'volume'}},priceScaleId:''}});
 volumeSeries.setData(chartData.volume);
 
+// Sync charts
 chart.timeScale().subscribeVisibleLogicalRangeChange(r=>volumeChart.timeScale().setVisibleLogicalRange(r));
 volumeChart.timeScale().subscribeVisibleLogicalRangeChange(r=>chart.timeScale().setVisibleLogicalRange(r));
-window.addEventListener('resize',()=>{{chart.applyOptions({{width:chartEl.clientWidth}});volumeChart.applyOptions({{width:volumeEl.clientWidth}})}});
+
+// Handle resize
+window.addEventListener('resize',()=>{{
+    chart.applyOptions({{width:chartEl.clientWidth}});
+    volumeChart.applyOptions({{width:volumeEl.clientWidth}});
+}});
+
 chart.timeScale().fitContent();
 volumeChart.timeScale().fitContent();
-}}catch(err){{document.body.innerHTML='<div style="padding:2rem;color:#DC2626;text-align:center">Error: '+err.message+'</div>'}}
+}}catch(err){{document.body.innerHTML='<div style="padding:2rem;color:#DC2626;text-align:center;font-family:system-ui">Error: '+err.message+'</div>'}}
 </script>
 </body>
 </html>"""
 
     html_b64 = base64.b64encode(html_content.encode('utf-8')).decode('utf-8')
     data_uri = f"data:text/html;base64,{html_b64}"
-    st.iframe(data_uri, height=720)
+    st.iframe(data_uri, height=620)
