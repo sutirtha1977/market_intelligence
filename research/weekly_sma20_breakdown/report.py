@@ -14,12 +14,14 @@ SIGNAL_COLUMNS = [
 ]
 
 
-def _table(rows: list[list], header: list[str]) -> str:
+def text_table(rows: list[list], header: list[str]) -> str:
+    """A Markdown table with right-aligned numbers."""
     lines = ["| " + " | ".join(header) + " |", "|---|" + "---:|" * (len(header) - 1)]
     return "\n".join(lines + ["| " + " | ".join(map(str, row)) + " |" for row in rows])
 
 
-def _main_table(summary: pd.DataFrame) -> str:
+def main_table(summary: pd.DataFrame) -> str:
+    """Every horizon with counts and margins."""
     rows = []
     for r in summary.to_dict("records"):
         cells = [
@@ -28,17 +30,18 @@ def _main_table(summary: pd.DataFrame) -> str:
         ] if r["valid"] else ["–"] * 3
         rows.append([f"{r['weeks']} week{'s' * (r['weeks'] > 1)}", f"{r['valid']:,}",
                      f"{r['signals'] - r['valid']:,}", *cells, f"{r['median_change_%']:.2f}%"])
-    return _table(rows, ["Horizon", "Valid", "Unavailable", "Within range", "Below range",
+    return text_table(rows, ["Horizon", "Valid", "Unavailable", "Within range", "Below range",
                          "Above range", "Median change"])
 
 
-def _compact(groups: dict[str, pd.DataFrame]) -> str:
+def compact_table(groups: dict[str, pd.DataFrame]) -> str:
+    """Percentages for several sets at 1, 3 and 5 weeks."""
     rows = []
     for name, summary in groups.items():
         for r in summary[summary["weeks"].isin((1, 3, 5))].to_dict("records"):
             rows.append([name, r["weeks"], f"{r['valid']:,}",
                          *(f"{r[f'{c.lower()}_%']:.1f}%" for c in CATEGORIES)])
-    return _table(rows, ["Set", "Weeks", "Valid", *CATEGORIES])
+    return text_table(rows, ["Set", "Weeks", "Valid", *CATEGORIES])
 
 
 def write_report(folder: Path, results: dict[str, dict], quality: dict[str, dict], symbols: int) -> Path:
@@ -52,15 +55,15 @@ def write_report(folder: Path, results: dict[str, dict], quality: dict[str, dict
     ]
     for source, result in results.items():
         tag = source.split()[0].lower()
-        text += [f"## {source}", "", _main_table(result["summary"]), "", "### Signals", ""]
+        text += [f"## {source}", "", main_table(result["summary"]), "", "### Signals", ""]
         text += [f"- {k}: {v:,}" for k, v in result["counts"].items()]
         text += [
             f"- Signals within five weeks of the same stock's previous one: {result['repeat_signals']:,}",
             "", "### Data", "", *[f"- {k}: {v:,}" if isinstance(v, int) else f"- {k}: {v}"
                                  for k, v in quality[source].items()],
-            "", "### Do the choices matter?", "", _compact(result["robustness"]),
-            "", "### Ordinary weeks, classified the same way", "", _compact(result["comparisons"]),
-            "", "### By period", "", _compact(result["periods"]), "",
+            "", "### Do the choices matter?", "", compact_table(result["robustness"]),
+            "", "### Ordinary weeks, classified the same way", "", compact_table(result["comparisons"]),
+            "", "### By period", "", compact_table(result["periods"]), "",
         ]
         signals = result["signals"].reindex(columns=SIGNAL_COLUMNS).rename(columns={"date": "week_start"})
         signals.to_csv(folder / f"{tag}_signals.csv", index=False, date_format="%Y-%m-%d",

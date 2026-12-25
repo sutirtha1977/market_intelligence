@@ -54,10 +54,12 @@ def add_outcomes(bars: pd.DataFrame) -> pd.DataFrame:
     return bars.assign(**columns)
 
 
-def select_signals(bars: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
-    """Usable breakdowns, and how many were set aside for each reason."""
+def select_signals(
+    bars: pd.DataFrame, label: str = "Closes below SMA 20 after a close at or above it"
+) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Usable rows flagged `breakdown`, and how many were set aside for each reason."""
     signals = bars[bars["breakdown"]].copy()
-    counts = {"Closes below SMA 20 after a close at or above it": len(signals)}
+    counts = {label: len(signals)}
     signals["ohlc_ok"] = signals["valid"] & signals["previous_valid"]
     signals["clean"] = ~signals["overlap"]
     for reason, ok in (

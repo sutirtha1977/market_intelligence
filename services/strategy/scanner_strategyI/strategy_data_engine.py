@@ -20,15 +20,11 @@ def data_logic(asset_type: str, start_date: str, end_date: str) -> pd.DataFrame:
     """Daily bars reclaiming both the Chandelier long stop and SMA 20."""
     return read_signals(
         f"""
-        SELECT {SCANNER_SIGNAL_COLUMNS_SQL},
-               i.ce_direction AS signal_ce_direction,
-               i.ce_long_stop AS signal_ce_long_stop
+        SELECT {SCANNER_SIGNAL_COLUMNS_SQL}
         {signal_source(asset_type)}
         WHERE p.timeframe = '1d'
           AND p.date BETWEEN %(start)s AND %(end)s
           AND i.ce_direction = 1
-          AND p.low <= i.ce_long_stop
-          AND p.close > i.ce_long_stop
           AND p.low < i.sma_20
           AND p.close > i.sma_20
         ORDER BY signal_date DESC, symbol
