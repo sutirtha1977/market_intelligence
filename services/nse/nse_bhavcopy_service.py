@@ -103,6 +103,16 @@ def saved_files(folder: Path) -> dict[date, Path]:
     return dict(sorted((day, path) for day, path in dated if day))
 
 
+def clear_bhavcopies(folder: Path | None = None) -> int:
+    """Delete the downloaded bhavcopy files. Other files in the folder are kept."""
+    folder = folder or NSE_SEC_BHAVDATA_DIR
+    files = [path for path in folder.glob("*.csv") if file_date(path)]
+    for path in files:
+        path.unlink()
+    log(f"Bhavcopy files deleted | files={len(files)}")
+    return len(files)
+
+
 def read_bhavcopy(path: Path, day: date) -> pd.DataFrame:
     """Return symbol, date and the five price columns, one row per symbol.
 
@@ -358,7 +368,7 @@ def update_prices(
 
 def update_nse_bhavcopy(
     progress: ProgressCallback | None = None,
-    folder: Path = NSE_SEC_BHAVDATA_DIR,
+    folder: Path | None = None,
     today: date | None = None,
 ) -> BhavcopyResult:
     """Download new bhavcopy files and update India equity daily prices.
@@ -372,6 +382,7 @@ def update_nse_bhavcopy(
         f"SELECT 1 FROM {table} WHERE timeframe = %s AND date >= %s LIMIT 1", (TIMEFRAME, ARCHIVE_START)
     ):
         raise RuntimeError("No India equity daily prices are stored. Load Yahoo Finance prices first.")
+    folder = folder or NSE_SEC_BHAVDATA_DIR
     folder.mkdir(parents=True, exist_ok=True)
     result = BhavcopyResult()
     download_bhavcopies(result, folder, today or datetime.now(IST).date(), progress)

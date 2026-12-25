@@ -26,6 +26,17 @@ def _database_available() -> bool:
         return False
 
 
+@pytest.fixture(autouse=True)
+def bhavcopy_folder(tmp_path, monkeypatch):
+    """Point the bhavcopy folder at a temporary one, so no test can touch real downloads."""
+    from services.nse import nse_bhavcopy_service
+
+    folder = tmp_path / "bhavcopy"
+    folder.mkdir()
+    monkeypatch.setattr(nse_bhavcopy_service, "NSE_SEC_BHAVDATA_DIR", folder)
+    return folder
+
+
 @pytest.fixture(scope="session")
 def schema():
     """Create the schema once, or skip when no test database is configured."""

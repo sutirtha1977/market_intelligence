@@ -84,11 +84,14 @@ REFERENCE = [
     Operation(
         "refresh_symbols", "Import symbol master",
         "Loads data/symbols_master.xlsx. The import also clears stored prices, indicators "
-        "and company information for every market in the workbook.",
+        "and company information for every market in the workbook, and deletes the downloaded "
+        "NSE bhavcopy files.",
         "Import symbols",
         lambda _: refresh_symbols(),
-        lambda count: f"{count:,} symbols imported. Reload prices, then refresh indicators.",
-        confirm="Delete stored prices, indicators and company information",
+        lambda count: (
+            f"{count:,} symbols imported. Reload prices, refresh indicators, then update the bhavcopy."
+        ),
+        confirm="Delete stored prices, indicators, company information and downloaded bhavcopy files",
         icon="upload_file",
     ),
     Operation(

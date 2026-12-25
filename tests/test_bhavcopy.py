@@ -159,7 +159,7 @@ def test_404_is_skipped_and_nothing_is_saved_for_it(download, nse, tmp_path):
     (tmp_path / "sec_bhavdata_full_18Dec2026bhav.csv").write_text(bhavcopy(date(2026, 12, 18)))
     result = download(THU, traded=[MON, TUE, WED, THU])
     assert (result.downloaded, result.missing, result.failure) == (2, [TUE], "")
-    assert [p.name for p in sorted(tmp_path.iterdir())] == [
+    assert [p.name for p in sorted(tmp_path.iterdir()) if p.name != "bhavcopy"] == [
         "sec_bhavdata_full_18Dec2026bhav.csv", "sec_bhavdata_full_21Dec2026bhav.csv",
         "sec_bhavdata_full_23Dec2026bhav.csv"]
 
@@ -281,3 +281,58 @@ def test_clear_errors_before_downloading(db, add_symbol, nse, newest):
         assert nse.asked == []
     finally:
         db(f"ALTER TABLE {EQUITY}_price RENAME COLUMN deliv_per_old TO deliv_per")
+
+
+# ---------------------------------------------------------------- symbol import
+
+@pytest.fixture
+def workbook(monkeypatch, tmp_path):
+    """Write a symbol master with the given sheets and use it for the import."""
+    import pandas as pd
+
+    from services.symbol import symbol_service
+
+    def write(sheets):
+        path = tmp_path / "master.xlsx"
+        with pd.ExcelWriter(path) as writer:
+            for name, symbols in sheets.items():
+                pd.DataFrame({
+                    "symbol": symbols, "name": symbols, "series": "EQ", "exchange": "NSE",
+                }).to_excel(writer, sheet_name=name, index=False)
+        monkeypatch.setattr(symbol_service, "SYMBOLS_MASTER", path)
+        return symbol_service.refresh_symbols
+
+    return write
+
+
+def test_importing_symbols_clears_the_files_and_the_next_update_starts_over(
+    db, add_symbol, nse, workbook, bhavcopy_folder
+):
+    add_symbol(EQUITY, "AAA", bars=5)
+    (bhavcopy_folder / "sec_bhavdata_full_22Dec2026bhav.csv").write_text(bhavcopy(TUE))
+    (bhavcopy_folder / "notes.csv").write_text("mine")
+    assert workbook({"YAHOO_INDIA_EQUITY": ["AAA", "BBB"]})() == 2
+    assert db(f"SELECT COUNT(*) FROM {EQUITY}_price") == [(0,)]
+    assert [p.name for p in bhavcopy_folder.iterdir()] == ["notes.csv"]
+    assert service._start_date(bhavcopy_folder) == service.ARCHIVE_START
+
+
+def test_files_are_kept_when_india_equity_is_not_imported(
+    db, add_symbol, workbook, bhavcopy_folder, monkeypatch
+):
+    from services.symbol import symbol_service
+
+    add_symbol(EQUITY, "AAA", bars=5)
+    saved = bhavcopy_folder / "sec_bhavdata_full_22Dec2026bhav.csv"
+    saved.write_text(bhavcopy(TUE))
+    workbook({"YAHOO_USA_EQUITY": ["AAPL"]})()
+    assert saved.exists()
+
+    def fail(*_):
+        raise ValueError("broken sheet")
+
+    run = workbook({"YAHOO_INDIA_EQUITY": ["AAA"]})
+    monkeypatch.setattr(symbol_service, "refresh_one_symbol_table", fail)
+    with pytest.raises(ValueError, match="broken sheet"):
+        run()
+    assert saved.exists() and db(f"SELECT COUNT(*) FROM {EQUITY}_price")[0][0] > 0

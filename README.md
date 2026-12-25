@@ -116,6 +116,8 @@ the same colours; a test checks that they agree.
 `yahoo_india_equity_price`: `ttl_trd_qnty`, `turnover_lacs`, `no_of_trades`,
 `deliv_qty` and `deliv_per`.
 
+- Importing the symbol master clears India equity prices, so it deletes these
+  files too. The next update downloads everything again from September 2019.
 - Only existing daily (`1d`) rows are updated. Weekly and monthly rows, and all
   other markets, keep 0.
 - Each symbol uses its ordinary share series: EQ, BE, BZ, SM, ST or SZ.

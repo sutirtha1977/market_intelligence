@@ -18,6 +18,7 @@ from config.paths import SYMBOLS_MASTER
 from database.connection import get_db_connection_cm
 from database.equity.symbols_info import SYMBOL_INFO_COLUMNS
 from database.query import fetch_rows, upsert_frame
+from services.nse.nse_bhavcopy_service import clear_bhavcopies
 
 YAHOO_INFO_ASSETS = (INDIA_EQUITY,)
 YAHOO_INFO_DELAY = 0.25  # seconds between requests
@@ -140,10 +141,12 @@ def refresh_symbols() -> int:
     """Import every worksheet of the symbol master, all or nothing.
 
     WARNING: this clears stored prices, indicators and company profiles for
-    each imported asset. Callers must confirm with the user first.
+    each imported asset, and the downloaded bhavcopy files when India equity is
+    imported. Callers must confirm with the user first.
     """
     log(f"Symbol refresh started | source={SYMBOLS_MASTER.name}")
     total = 0
+    imported = set()
     with pd.ExcelFile(SYMBOLS_MASTER) as workbook, get_db_connection_cm() as conn:
         for sheet, asset_key in SYMBOL_SHEETS.items():
             if sheet not in workbook.sheet_names:
@@ -154,6 +157,10 @@ def refresh_symbols() -> int:
                 log(f"Worksheet {sheet} is empty; existing data kept", "warning")
                 continue
             total += refresh_one_symbol_table(asset_key, df, conn)
+            imported.add(asset_key)
+    # Only after the commit: a failed import keeps both the prices and the files.
+    if INDIA_EQUITY in imported:
+        clear_bhavcopies()
     log(f"Symbol refresh completed | symbols={total}")
     return total
 
