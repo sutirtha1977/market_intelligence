@@ -108,13 +108,6 @@ the same colours; a test checks that they agree.
    exactly as the engines implement them.
 3. Add a passing row and one breaking value per rule to `tests/test_scanners.py`.
 
-## Research
-
-`research/` holds studies that are independent of the app. They read prices
-through `database/query.py`, never write to the database, and save results in
-their own git-ignored `results/` folder. See
-[`research/volume_price_contraction/README.md`](research/volume_price_contraction/README.md).
-
 ## Tests
 
 ```bash
