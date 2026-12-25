@@ -75,6 +75,9 @@ class ChartSpec:
     relative_strength: bool = False
     signal: SignalMark | None = field(default=None)
     volume_studies: bool = True  # False for markets without volume, such as forex
+    # (column, colour) pairs that replace the default price line colours.
+    # Colours are "green", "red", "blue" or "black", and follow the theme.
+    line_colors: tuple[tuple[str, str], ...] = ()
 
 
 def indicator_columns(overlays: tuple[str, ...], relative_strength: bool) -> tuple[str, ...]:
@@ -122,6 +125,10 @@ def build_payload(
         ]
         if "SMA 20" not in spec.overlays:  # the middle band is the SMA 20
             price_lines.append(_line("bb_middle", "BB middle", muted))
+    named = {"green": palette["up"], "red": palette["down"], "blue": series[0], "black": ink}
+    chosen = {column: named[name] for column, name in spec.line_colors}
+    for line in price_lines:
+        line["color"] = chosen.get(line["key"], line["color"])
     levels, marker = [], None
     if spec.signal:
         levels = [

@@ -1,18 +1,30 @@
-"""One market: sortable table, with a chart for the selected row."""
+"""One market or index universe: sortable table, with a chart for the selected row."""
 
 import pandas as pd
 import streamlit as st
 
-from config.db_config import FOREX, GLOBAL_INDEX
+from config.db_config import FOREX, GLOBAL_INDEX, NSE_INDEX
 from core.components import empty_state, format_price, section_title
 from core.tokens import active_palette
-from operations.common.price_chart import ChartSpec, indicator_columns, render_price_chart
+from operations.common.price_chart import (
+    BOLLINGER,
+    ChartSpec,
+    indicator_columns,
+    render_price_chart,
+)
 from operations.common.queries import global_market_table, price_history, to_csv
 from services.market.global_market_service import PERIODS
 
 ALL = "All"
 TIMEFRAMES = {"Daily": "1d", "Weekly": "1wk", "Monthly": "1mo"}
-CHART_OVERLAYS = ("SMA 50", "SMA 200")
+CHART_OVERLAYS = ("SMA 50", "SMA 200", BOLLINGER)
+CHART_COLORS = (
+    ("sma_50", "green"),
+    ("sma_200", "red"),
+    ("bb_upper", "blue"),
+    ("bb_lower", "blue"),
+    ("bb_middle", "black"),
+)
 BARS = 500
 
 
@@ -37,8 +49,14 @@ def _style(table: pd.DataFrame):
             return ""
         return f"color:{palette['up' if value > 0 else 'down']}"
 
+    def trend(side: str) -> str:
+        if pd.isna(side):
+            return ""
+        return f"color:{palette['up' if side == 'Above' else 'down']}"
+
     return (
         table.style.map(signed, subset=list(PERIODS))
+        .map(trend, subset=["sma_50", "sma_200"])
         .format(format_price, subset=["close"])
         .format("{:+.2f}%", subset=[*PERIODS, "from_high"], na_rep="—")
         .format("{:.0f}", subset=["rsi_14"], na_rep="—")
@@ -68,6 +86,7 @@ def _chart(asset_key: str, row: pd.Series) -> None:
         timeframe=timeframe,
         overlays=CHART_OVERLAYS,
         volume_studies=asset_key != FOREX,
+        line_colors=CHART_COLORS,
     ))
 
 
@@ -78,9 +97,10 @@ def display_market(label: str, asset_key: str) -> None:
         st.error(f"{label} could not be read. {exc}")
         return
     if frame.empty:
+        update = "Run the daily NSE update" if asset_key == NSE_INDEX else "Update Yahoo Finance prices"
         empty_state(
-            f"No {label.lower()} prices stored yet",
-            "Update Yahoo Finance prices in System admin to load them.",
+            f"No {label} prices stored yet",
+            f"{update} in System admin to load them.",
             "public",
         )
         return
@@ -91,6 +111,7 @@ def display_market(label: str, asset_key: str) -> None:
         group = st.pills(
             "Country" if asset_key == GLOBAL_INDEX else "Group", [ALL, *groups],
             default=ALL, required=True, key=f"global_group_{asset_key}",
+            format_func=lambda name: name.removesuffix(" Index"),
         )
     if group != ALL:
         frame = frame[frame["group"] == group]

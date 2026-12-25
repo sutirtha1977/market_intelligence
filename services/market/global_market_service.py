@@ -1,8 +1,8 @@
-"""Latest figures for every symbol in one global market."""
+"""Latest figures for every symbol in one market or index universe."""
 
 import pandas as pd
 
-from config.db_config import COMMODITY, CRYPTO, FOREX, GLOBAL_INDEX, asset_tables
+from config.db_config import COMMODITY, CRYPTO, FOREX, GLOBAL_INDEX, NSE_INDEX, asset_tables
 from database.query import fetch_frame
 
 MARKETS = {
@@ -38,6 +38,8 @@ def group_of(asset_key: str, symbol: str, exchange: str | None) -> str:
         if "INR" in symbol:
             return "INR pairs"
         return "Majors" if symbol in _FOREX_MAJORS else "Other"
+    if asset_key == NSE_INDEX:
+        return exchange or "Other"  # broad market, sectoral or derivative
     return ""
 
 

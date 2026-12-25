@@ -7,6 +7,7 @@ from config.db_config import FOREX, stored_decimals
 from core import tokens
 from core.components import display_decimals, format_price
 from operations.common import price_chart
+from operations.ops_global import market_view
 from services.equity.yahoo import yahoo_service
 from services.indicator.indicator_engine import calculate_indicators, refresh_indicators
 from services.market import global_market_service as service
@@ -51,6 +52,26 @@ def test_chart_without_volume_studies(daily_bars):
     payload = price_chart.build_payload(bars, spec, tokens.LIGHT, tokens.SERIES_LIGHT)
     assert not payload["volume"]
     assert not any(line["key"] == "obv" for pane in payload["panes"] for line in pane["lines"])
+
+
+def test_chart_line_colors(daily_bars):
+    overlays = market_view.CHART_OVERLAYS
+    spec = price_chart.ChartSpec(
+        title="X", timeframe="1d", overlays=overlays, line_colors=market_view.CHART_COLORS
+    )
+    bars = daily_bars(40)
+    for column in price_chart.indicator_columns(overlays, False):
+        bars[column] = 1.0
+    payload = price_chart.build_payload(bars, spec, tokens.LIGHT, tokens.SERIES_LIGHT)
+    colors = {line["key"]: line["color"] for line in payload["panes"][0]["lines"]}
+    blue = tokens.SERIES_LIGHT[0]
+    assert colors == {
+        "sma_50": tokens.LIGHT["up"],
+        "sma_200": tokens.LIGHT["down"],
+        "bb_upper": blue,
+        "bb_lower": blue,
+        "bb_middle": tokens.LIGHT["text"],
+    }
 
 
 @pytest.mark.parametrize(
@@ -128,3 +149,28 @@ def test_every_view_renders_with_data(db, add_symbol):
         assert not page.exception, page.exception
         assert not page.error, [error.value for error in page.error]
         assert view == "Overview" or len(page.dataframe) == 1
+
+
+def test_nse_views_render_with_data(db, add_symbol):
+    from streamlit.testing.v1 import AppTest
+
+    add_symbol("nse_india_index", "Nifty 50", exchange="Derivative Index")
+    add_symbol("nse_india_index", "Nifty Auto", exchange="Sectoral Index", seed=2)
+    add_symbol("nse_india_index", "India VIX", exchange="Derivative Index", seed=3)
+
+    def page_script():
+        import streamlit as st
+
+        from operations.ops_nse.nse_ops import handle_index_overview_operations
+
+        st.cache_data.clear()
+        handle_index_overview_operations()
+
+    page = AppTest.from_function(page_script, default_timeout=30).run()
+    assert page.button_group(key="nse_view").value == "Overview"
+    names = [name for table in page.dataframe for name in table.value["name"]]
+    assert "India VIX" not in names
+    for view in ("NSE Data", "SRT", "Overview"):
+        page.button_group(key="nse_view").set_value(view).run()
+        assert not page.exception, page.exception
+        assert not page.error, [error.value for error in page.error]
