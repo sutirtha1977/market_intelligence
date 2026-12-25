@@ -68,7 +68,7 @@ PAGES = {
     ),
     "System": (
         AppPage(
-            "admin_operations", "System admin", "settings",
+            "admin_operations", "System Admin", "settings",
             "Refresh market data and maintain the database",
             _lazy("ops_admin.admin_ops", "handle_admin_operations"),
         ),
