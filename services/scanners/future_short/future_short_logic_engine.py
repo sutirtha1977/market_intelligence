@@ -22,7 +22,7 @@ def future_short_logic_engine(
         # Weekly close < SMA(50).
         (df["signal_close"] < df["signal_sma_50"]) &
         # Weekly close < SMA(200).
-        (df["signal_close"] > df["signal_sma_200"]) &
+        (df["signal_close"] < df["signal_sma_200"]) &
 
         # Previous week's RSI(9) is above WMA(RSI(9), 21).
         (df["prev_rsi_9"] > df["prev_wma_rsi_9_21"]) &
