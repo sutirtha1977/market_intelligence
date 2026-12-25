@@ -16,6 +16,9 @@
 # Scanner results
 /data/scanner_results/
 
+# Downloaded NSE bhavcopy files
+/data/nse_sec_bhavdata/
+
 # macOS
 .DS_Store
 

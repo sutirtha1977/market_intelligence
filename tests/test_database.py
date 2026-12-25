@@ -270,3 +270,19 @@ def test_monthly_returns_leave_missing_months_blank(db, add_symbol):
     table = get_index_monthly_returns("Nifty 50")
     assert table.loc[2026].notna().sum() == 1  # November is the base month
     assert pd.notna(table.loc[2026, "Dec"])
+
+
+def test_price_tables_have_bhavdata_columns_defaulting_to_zero(db, add_symbol):
+    from config.db_config import ASSET_KEYS, asset_tables
+
+    columns = ("ttl_trd_qnty", "turnover_lacs", "no_of_trades", "deliv_qty", "deliv_per")
+    for key in ASSET_KEYS:
+        found = db(
+            "SELECT column_name, column_default FROM information_schema.columns "
+            "WHERE table_name = %s AND column_name = ANY(%s)",
+            (asset_tables(key)["price"], list(columns)),
+        )
+        assert {name: float(default) for name, default in found} == dict.fromkeys(columns, 0), key
+    add_symbol(EQUITY, "AAA", bars=3)
+    rows = db(f"SELECT {', '.join(columns)} FROM {EQUITY}_price WHERE timeframe = '1d'")
+    assert rows == [(0, 0, 0, 0, 0)] * 3

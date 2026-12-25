@@ -12,6 +12,9 @@ DATA_DIR: Path = BASE_DIR / "data"
 NSE_HOLIDAYS: Path = DATA_DIR / "nse_holiday_lists.csv"
 SYMBOLS_MASTER: Path = DATA_DIR / "symbols_master.xlsx"
 
+# ---------------- NSE Security Bhavdata ----------------
+NSE_SEC_BHAVDATA_DIR: Path = DATA_DIR / "nse_sec_bhavdata"
+
 # ---------------- Scanner Directories ----------------
 SCANNER_DIR: Path = DATA_DIR / "scanner_results"
 
@@ -28,6 +31,9 @@ def ensure_folder(path: Path) -> None:
 FOLDERS_TO_ENSURE = [
     # Base
     DATA_DIR,
+
+    # NSE
+    NSE_SEC_BHAVDATA_DIR,
 
     # Scanner
     SCANNER_DIR,

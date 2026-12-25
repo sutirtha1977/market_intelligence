@@ -11,6 +11,7 @@ from operations.ops_admin.operation_panel import (
     render_status,
 )
 from services.common.holiday_service import upsert_nse_holidays
+from services.nse.nse_bhavcopy_service import update_nse_bhavcopy
 from services.nse.nse_future_service import refresh_india_equity_futures
 from services.symbol.symbol_service import refresh_symbols, refresh_yahoo_symbol_info
 
@@ -20,6 +21,13 @@ def _profiles_message(stats) -> str:
         f"Company information updated for {stats['success']:,} of {stats['total']:,} symbols. "
         f"{stats['failed']:,} had none available."
     )
+
+
+def _bhavcopy_message(result) -> str:
+    message = f"{result.downloaded:,} new files downloaded. {result.changed:,} price rows updated."
+    if result.missing:
+        message += f" NSE had no usable file for {len(result.missing):,} traded days; see the log."
+    return message
 
 
 SCHEMA = [
@@ -48,14 +56,21 @@ SCHEMA = [
 
 REFERENCE = [
     Operation(
-        "refresh_symbols", "Import symbol master",
-        "Loads data/symbols_master.xlsx. The import also clears stored prices, indicators "
-        "and company information for every market in the workbook.",
-        "Import symbols",
-        lambda _: refresh_symbols(),
-        lambda count: f"{count:,} symbols imported. Reload prices, then refresh indicators.",
-        confirm="Delete stored prices, indicators and company information",
-        icon="upload_file",
+        "bhavcopy", "NSE security bhavcopy",
+        "Downloads NSE's daily files since 30 September 2019 and adds traded quantity, turnover, "
+        "trades and delivery figures to India equity daily prices. Load Yahoo prices first. The "
+        "first run takes a long time; if it stops, run it again to continue.",
+        "Update bhavcopy",
+        update_nse_bhavcopy,
+        _bhavcopy_message,
+        icon="download",
+    ),
+    Operation(
+        "futures", "Futures list",
+        "Marks the India equity symbols that have listed futures, from NSE's published list.",
+        "Update futures",
+        lambda _: refresh_india_equity_futures(),
+        lambda count: f"{count:,} symbols are marked as having futures.",
     ),
     Operation(
         "symbol_info", "Company information",
@@ -67,11 +82,14 @@ REFERENCE = [
         icon="apartment",
     ),
     Operation(
-        "futures", "Futures list",
-        "Marks the India equity symbols that have listed futures, from NSE's published list.",
-        "Update futures",
-        lambda _: refresh_india_equity_futures(),
-        lambda count: f"{count:,} symbols are marked as having futures.",
+        "refresh_symbols", "Import symbol master",
+        "Loads data/symbols_master.xlsx. The import also clears stored prices, indicators "
+        "and company information for every market in the workbook.",
+        "Import symbols",
+        lambda _: refresh_symbols(),
+        lambda count: f"{count:,} symbols imported. Reload prices, then refresh indicators.",
+        confirm="Delete stored prices, indicators and company information",
+        icon="upload_file",
     ),
     Operation(
         "holidays", "NSE holiday calendar",

@@ -37,8 +37,14 @@ def create_price_table(cur, asset_key):
 
                 volume BIGINT DEFAULT 0,
 
-                delv_pct DOUBLE PRECISION DEFAULT 0,
                 pct_price_change DOUBLE PRECISION DEFAULT 0,
+
+                -- NSE bhavdata: filled only for yahoo_india_equity, 0 elsewhere
+                ttl_trd_qnty BIGINT DEFAULT 0,
+                turnover_lacs DOUBLE PRECISION DEFAULT 0,
+                no_of_trades BIGINT DEFAULT 0,
+                deliv_qty BIGINT DEFAULT 0,
+                deliv_per DOUBLE PRECISION DEFAULT 0,
 
                 PRIMARY KEY (symbol_id, timeframe, date),
 
@@ -78,10 +84,22 @@ def create_price_table(cur, asset_key):
                 ADD COLUMN IF NOT EXISTS volume
                     BIGINT DEFAULT 0,
 
-                ADD COLUMN IF NOT EXISTS delv_pct
+                ADD COLUMN IF NOT EXISTS pct_price_change
                     DOUBLE PRECISION DEFAULT 0,
 
-                ADD COLUMN IF NOT EXISTS pct_price_change
+                ADD COLUMN IF NOT EXISTS ttl_trd_qnty
+                    BIGINT DEFAULT 0,
+
+                ADD COLUMN IF NOT EXISTS turnover_lacs
+                    DOUBLE PRECISION DEFAULT 0,
+
+                ADD COLUMN IF NOT EXISTS no_of_trades
+                    BIGINT DEFAULT 0,
+
+                ADD COLUMN IF NOT EXISTS deliv_qty
+                    BIGINT DEFAULT 0,
+
+                ADD COLUMN IF NOT EXISTS deliv_per
                     DOUBLE PRECISION DEFAULT 0;
         """).format(table_id)
     )
@@ -99,8 +117,12 @@ def create_price_table(cur, asset_key):
                 ALTER COLUMN close SET DEFAULT 0,
                 ALTER COLUMN adj_close SET DEFAULT 0,
                 ALTER COLUMN volume SET DEFAULT 0,
-                ALTER COLUMN delv_pct SET DEFAULT 0,
-                ALTER COLUMN pct_price_change SET DEFAULT 0;
+                ALTER COLUMN pct_price_change SET DEFAULT 0,
+                ALTER COLUMN ttl_trd_qnty SET DEFAULT 0,
+                ALTER COLUMN turnover_lacs SET DEFAULT 0,
+                ALTER COLUMN no_of_trades SET DEFAULT 0,
+                ALTER COLUMN deliv_qty SET DEFAULT 0,
+                ALTER COLUMN deliv_per SET DEFAULT 0;
         """).format(table_id)
     )
 

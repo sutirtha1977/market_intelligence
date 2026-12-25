@@ -16,8 +16,13 @@ SCANNER_SIGNAL_COLUMNS_SQL = """
     p.adj_close AS signal_adj_close,
 
     p.volume AS signal_volume,
-    p.delv_pct AS signal_delv_pct,
     p.pct_price_change AS signal_pct_price_change,
+
+    p.ttl_trd_qnty AS signal_ttl_trd_qnty,
+    p.turnover_lacs AS signal_turnover_lacs,
+    p.no_of_trades AS signal_no_of_trades,
+    p.deliv_qty AS signal_deliv_qty,
+    p.deliv_per AS signal_deliv_per,
 
     i.sma_20 AS signal_sma_20,
     i.sma_50 AS signal_sma_50,

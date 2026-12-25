@@ -26,6 +26,7 @@ On an empty database, open **System admin** and run, in order:
 2. Database > Reference data > Import symbol master, then NSE holiday calendar
 3. NSE indices > One-time setup, then Daily update > Run all steps
 4. Yahoo Finance > Prices, then Indicators (technical indicators, then relative strength)
+5. Database > Reference data > NSE security bhavcopy (needs the Yahoo prices)
 
 ### Configuration
 
@@ -48,7 +49,7 @@ app.py            page registry and startup
     services/     data access, calculations and external providers (no Streamlit)
       database/   connection pools, query helpers, schema
         config/   settings, table mapping, constants, logging
-data/             symbol master and holiday calendar
+data/             symbol master, holiday calendar and downloaded bhavcopy files
 ```
 
 Each layer imports only from the layers below it.
@@ -63,7 +64,7 @@ Each layer imports only from the layers below it.
 | `database/query.py` | `fetch_rows`, `fetch_one`, `fetch_frame`, `upsert_frame`. |
 | `database/equity/` | Table definitions. |
 | `services/market/` | Home snapshot, global market tables, price history, NSE session status. |
-| `services/nse/` | Index prices, SRT, VIX, constituents, futures list, index read models. |
+| `services/nse/` | Index prices, SRT, VIX, constituents, futures list, security bhavcopy, index read models. |
 | `services/equity/yahoo/` | Yahoo Finance price downloads. |
 | `services/indicator/` | Technical indicators and relative strength. |
 | `services/symbol/` | Symbol import, company profiles, directory queries. |
@@ -107,6 +108,22 @@ the same colours; a test checks that they agree.
 2. Add a `ScanDefinition` to `services/scanners/registry.py`. List the rules
    exactly as the engines implement them.
 3. Add a passing row and one breaking value per rule to `tests/test_scanners.py`.
+
+### NSE security bhavcopy
+
+`services/nse/nse_bhavcopy_service.py` keeps NSE's daily files in
+`data/nse_sec_bhavdata/` (git-ignored) and copies five columns into
+`yahoo_india_equity_price`: `ttl_trd_qnty`, `turnover_lacs`, `no_of_trades`,
+`deliv_qty` and `deliv_per`.
+
+- Only existing daily (`1d`) rows are updated. Weekly and monthly rows, and all
+  other markets, keep 0.
+- Each symbol uses its ordinary share series: EQ, BE, BZ, SM, ST or SZ.
+- 0 can mean "not available", because NSE leaves some delivery figures blank.
+- Quantities are as traded. Yahoo's `volume` is adjusted for later splits, so the
+  two differ before a split.
+- Files use the NSE symbol in force on their date, so a company that changed its
+  symbol has no data from before the change.
 
 ## Tests
 
