@@ -7,7 +7,15 @@ import pandas as pd
 import streamlit as st
 
 from config.db_config import ASSET_CHOICE_MAP
-from core.components import Stat, empty_state, section_title, signed_tone, stat_strip
+from core.components import (
+    Stat,
+    display_decimals,
+    empty_state,
+    format_price,
+    section_title,
+    signed_tone,
+    stat_strip,
+)
 from operations.common.price_chart import (
     BOLLINGER,
     VOLUME,
@@ -154,12 +162,13 @@ def _price(asset_key: str, details: dict[str, Any]) -> None:
         return
     closes = history["close"]
     change = (closes.iloc[-1] / closes.iloc[-2] - 1) * 100 if len(closes) > 1 and closes.iloc[-2] else None
+    decimals = display_decimals(history[["high", "low", "close"]].to_numpy().ravel())
     stat_strip([
-        Stat("Last close", f"{closes.iloc[-1]:,.2f}", f"{history['date'].iloc[-1]:%d %b %Y}"),
+        Stat("Last close", format_price(closes.iloc[-1], decimals), f"{history['date'].iloc[-1]:%d %b %Y}"),
         Stat("Change on previous bar", f"{change:+.2f}%" if change is not None else "—",
              tone=signed_tone(change)),
-        Stat("High in view", f"{history['high'].max():,.2f}"),
-        Stat("Low in view", f"{history['low'].min():,.2f}"),
+        Stat("High in view", format_price(history["high"].max(), decimals)),
+        Stat("Low in view", format_price(history["low"].min(), decimals)),
     ])
     render_price_chart(history, ChartSpec(
         title=f"{details['symbol']}, {timeframe}", timeframe=timeframe, overlays=CHART_OVERLAYS,

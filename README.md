@@ -62,7 +62,7 @@ Each layer imports only from the layers below it.
 | `database/connection.py` | Read pool (SQLAlchemy) and write pool (psycopg2). |
 | `database/query.py` | `fetch_rows`, `fetch_one`, `fetch_frame`, `upsert_frame`. |
 | `database/equity/` | Table definitions. |
-| `services/market/` | Home snapshot, price history, NSE session status. |
+| `services/market/` | Home snapshot, global market tables, price history, NSE session status. |
 | `services/nse/` | Index prices, SRT, VIX, constituents, futures list, index read models. |
 | `services/equity/yahoo/` | Yahoo Finance price downloads. |
 | `services/indicator/` | Technical indicators and relative strength. |
@@ -74,6 +74,7 @@ Each layer imports only from the layers below it.
 | `core/tokens.py`, `core/theme.css` | Colours and styles. |
 | `core/components.py` | Page header, stat strip, empty state, view switch, run button. |
 | `operations/common/queries.py` | Cached reads and `clear_market_caches()`. |
+| `operations/ops_global/` | Global markets page: overview, one table per market, chart. |
 | `operations/common/price_chart.py`, `.html` | The one price chart used by every page. |
 | `operations/common/scan_page.py` | Run-and-review page for scanners and strategies. |
 | `operations/ops_admin/operation_panel.py` | Operation rows, progress, confirmation and run history. |
@@ -106,6 +107,13 @@ the same colours; a test checks that they agree.
 2. Add a `ScanDefinition` to `services/scanners/registry.py`. List the rules
    exactly as the engines implement them.
 3. Add a passing row and one breaking value per rule to `tests/test_scanners.py`.
+
+## Research
+
+`research/` holds studies that are independent of the app. They read prices
+through `database/query.py`, never write to the database, and save results in
+their own git-ignored `results/` folder. See
+[`research/volume_price_contraction/README.md`](research/volume_price_contraction/README.md).
 
 ## Tests
 

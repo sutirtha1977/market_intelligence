@@ -10,6 +10,7 @@ import streamlit as st
 
 from services.market import (
     dashboard_service,
+    global_market_service,
     price_history_service,
     session_service,
 )
@@ -22,6 +23,9 @@ HISTORY_ENTRIES = 200  # bounds memory for per-symbol history
 
 market_snapshot = st.cache_data(ttl=TTL, show_spinner=False)(
     dashboard_service.get_market_snapshot
+)
+global_market_table = st.cache_data(ttl=TTL, show_spinner=False)(
+    global_market_service.get_market_table
 )
 index_overview = st.cache_data(ttl=TTL, show_spinner=False)(
     nse_overview_service.get_index_overview

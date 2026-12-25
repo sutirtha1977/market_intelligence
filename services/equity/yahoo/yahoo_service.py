@@ -7,7 +7,7 @@ import pandas as pd
 import yfinance as yf
 
 from config.constants import FREQUENCIES
-from config.db_config import asset_tables
+from config.db_config import asset_tables, stored_decimals
 from config.logger import log
 from database.connection import get_db_connection_cm
 from database.query import fetch_rows, upsert_frame
@@ -301,7 +301,7 @@ def _download_symbols_data(
                     symbol_df[col] = pd.to_numeric(
                         symbol_df[col],
                         errors="coerce"
-                    ).round(2)
+                    ).round(stored_decimals(asset_type))
 
                 symbol_df["Volume"] = (
                     pd.to_numeric(

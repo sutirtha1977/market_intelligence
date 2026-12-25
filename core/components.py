@@ -4,7 +4,7 @@ Pages compose these instead of writing their own HTML or CSS.
 """
 
 import traceback
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
@@ -109,6 +109,22 @@ def stat_strip(stats: Sequence[Stat]) -> None:
             f'<div class="note{note_tone}">{escape(stat.note)}</div></div>'
         )
     st.html(f'<div class="mi-stats">{"".join(cells)}</div>')
+
+
+def display_decimals(prices: Iterable[float]) -> int:
+    """Decimals to show: 2, or more when the stored prices are finer than that."""
+    values = [abs(float(p)) for p in prices if p is not None and p == p]
+    if all(abs(v - round(v, 2)) < 1e-9 for v in values):
+        return 2
+    largest = max(values)
+    return 2 if largest >= 1000 else 4 if largest >= 1 else 6
+
+
+def format_price(value: float | None, decimals: int | None = None) -> str:
+    """A price with thousands separators, or a dash when missing."""
+    if value is None or value != value:
+        return "—"
+    return f"{value:,.{display_decimals([value]) if decimals is None else decimals}f}"
 
 
 def signed_tone(value: float | None) -> Tone:

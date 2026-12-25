@@ -12,6 +12,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from core.components import display_decimals
 from core.tokens import active_palette, active_series
 
 LIBRARY = (
@@ -73,6 +74,7 @@ class ChartSpec:
     line_style: bool = False
     relative_strength: bool = False
     signal: SignalMark | None = field(default=None)
+    volume_studies: bool = True  # False for markets without volume, such as forex
 
 
 def indicator_columns(overlays: tuple[str, ...], relative_strength: bool) -> tuple[str, ...]:
@@ -151,14 +153,15 @@ def build_payload(
             ],
             "levels": [{"price": 0, "color": muted, "solid": True}],
         })
-    panes.append({
-        "weight": 15,
-        "compact": True,
-        "lines": [
-            _line("obv", "OBV", series[0], 2, last=True),
-            _line("obv_sma_13", "OBV SMA 13", series[1]),
-        ],
-    })
+    if spec.volume_studies:
+        panes.append({
+            "weight": 15,
+            "compact": True,
+            "lines": [
+                _line("obv", "OBV", series[0], 2, last=True),
+                _line("obv_sma_13", "OBV SMA 13", series[1]),
+            ],
+        })
 
     used = ["open", "high", "low", "close", "volume"]
     used += [line["key"] for pane in panes for line in pane["lines"]]
@@ -168,7 +171,8 @@ def build_payload(
         "title": spec.title,
         "theme": palette,
         "style": "line" if spec.line_style else "candles",
-        "volume": VOLUME in spec.overlays,
+        "volume": spec.volume_studies and VOLUME in spec.overlays,
+        "decimals": display_decimals(rows[["open", "high", "low", "close"]].to_numpy().ravel()),
         "rows": json.loads(records.to_json(orient="records")),
         "panes": panes,
         "marker": marker,

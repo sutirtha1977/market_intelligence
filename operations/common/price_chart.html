@@ -45,6 +45,7 @@ if (!L) {
     rightPriceScale: { borderColor: T.border, minimumWidth: 72 },
     timeScale: { borderColor: T.border, rightOffset: 6 },
   });
+  const priceFormat = { type: 'price', precision: D.decimals, minMove: 10 ** -D.decimals };
   const up = row => row.close >= row.open;
   const point = key => row => row[key] == null ? { time: row.time } : { time: row.time, value: row[key] };
 
@@ -52,6 +53,7 @@ if (!L) {
   const main = D.style === 'line'
     ? chart.addSeries(L.LineSeries, { color: T.accent, lineWidth: 2, priceLineVisible: false })
     : chart.addSeries(L.CandlestickSeries, { upColor: T.up, downColor: T.down, wickUpColor: T.up, wickDownColor: T.down, borderVisible: false });
+  main.applyOptions({ priceFormat });
   main.setData(D.style === 'line' ? rows.map(point('close')) : rows);
   if (D.volume) {
     const volume = chart.addSeries(L.HistogramSeries, { priceScaleId: 'volume', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
@@ -66,6 +68,7 @@ if (!L) {
   D.panes.forEach((pane, index) => {
     const added = pane.lines.map(line => {
       const options = { color: line.color, lineWidth: line.width || 1, priceLineVisible: false, lastValueVisible: !!line.last, crosshairMarkerVisible: false };
+      if (!index) options.priceFormat = priceFormat;
       if (pane.compact) options.priceFormat = { type: 'volume' };
       if (pane.range) options.autoscaleInfoProvider = () => ({ priceRange: { minValue: pane.range[0], maxValue: pane.range[1] } });
       const series = chart.addSeries(L.LineSeries, options, index);
@@ -83,6 +86,7 @@ if (!L) {
   // Legends follow the crosshair and rest on the latest bar.
   const byTime = new Map(rows.map(row => [row.time, row]));
   const plain = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+  const price = new Intl.NumberFormat('en-IN', { minimumFractionDigits: D.decimals, maximumFractionDigits: D.decimals });
   const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 });
   const legends = D.panes.map(() => {
     const element = wrap.appendChild(document.createElement('div'));
@@ -101,8 +105,8 @@ if (!L) {
     let top = 6;
     chart.panes().forEach((pane, index) => {
       const { lines, compact: short } = D.panes[index];
-      const items = lines.map(line => entry(line.label, row[line.key], short ? compact : plain, line.color));
-      if (!index) items.unshift(...[['O', 'open'], ['H', 'high'], ['L', 'low'], ['C', 'close']].map(([label, key]) => entry(label, row[key], plain)));
+      const items = lines.map(line => entry(line.label, row[line.key], short ? compact : index ? plain : price, line.color));
+      if (!index) items.unshift(...[['O', 'open'], ['H', 'high'], ['L', 'low'], ['C', 'close']].map(([label, key]) => entry(label, row[key], price)));
       legends[index].style.top = top + 'px';
       legends[index].replaceChildren(...items);
       top += pane.getHeight() + 1;

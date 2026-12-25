@@ -5,7 +5,7 @@ from typing import Any
 
 import streamlit as st
 
-from core.components import Stat, signed_tone, stat_strip
+from core.components import Stat, format_price, signed_tone, stat_strip
 from operations.common.queries import market_snapshot, upcoming_holidays
 from services.market.session_service import IST
 
@@ -27,7 +27,7 @@ def _quote_stat(label: str, prefix: str, quote: dict[str, Any] | None) -> Stat:
     change = quote["pct_change"]
     return Stat(
         label,
-        f"{prefix}{quote['value']:,.2f}",
+        f"{prefix}{format_price(quote['value'])}",
         f"{change:+.2f}% on {quote['date']:%d %b}" if change is not None else "",
         note_tone=signed_tone(change),
     )

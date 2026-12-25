@@ -18,6 +18,13 @@ ASSET_CHOICE_MAP = {
 
 NSE_INDEX = "nse_india_index"
 INDIA_EQUITY = "yahoo_india_equity"
+GLOBAL_INDEX = "yahoo_global_index"
+COMMODITY = "yahoo_commodity"
+CRYPTO = "yahoo_crypto"
+FOREX = "yahoo_forex"
+
+# Markets whose prices need more than two decimals (EUR/USD, DOGE, natural gas).
+FINE_PRICE_ASSETS = frozenset({COMMODITY, CRYPTO, FOREX})
 
 # Asset keys that own symbol, info, price and indicator tables.
 ASSET_KEYS = (
@@ -54,6 +61,11 @@ ASSET_TABLE_CONFIG[NSE_INDEX].update(
     srt="nse_india_index_srt",
     vix="nse_vix_features",
 )
+
+
+def stored_decimals(asset_key: str) -> int:
+    """Decimal places kept for an asset's prices and indicators."""
+    return 8 if asset_key in FINE_PRICE_ASSETS else 2
 
 
 def asset_tables(asset_key: str) -> dict[str, str]:

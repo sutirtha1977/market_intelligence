@@ -7,7 +7,7 @@ import pandas as pd
 import talib
 
 from config.constants import FREQUENCIES
-from config.db_config import ASSET_KEYS, asset_tables
+from config.db_config import ASSET_KEYS, asset_tables, stored_decimals
 from config.logger import log
 from database.connection import get_db_connection_cm
 from database.query import fetch_frame, fetch_rows, upsert_frame
@@ -21,7 +21,7 @@ PRICE_INPUTS = ["date", "open", "high", "low", "close", "adj_close", "volume"]
 # CALCULATE INDICATORS
 # =========================================================
 
-def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
+def calculate_indicators(df: pd.DataFrame, decimals: int = 2) -> pd.DataFrame:
     """Compute every engine-owned indicator for one symbol and timeframe.
 
     Uses raw close. Warm-up bars are stored as 0, matching the column defaults.
@@ -144,7 +144,7 @@ def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
     # FINAL CLEANUP
     # =====================================================
 
-    out = out.replace([np.inf, -np.inf], np.nan).round(2).fillna(0)
+    out = out.replace([np.inf, -np.inf], np.nan).round(decimals).fillna(0)
     out.insert(0, "date", df["date"])
     return out
 
@@ -158,10 +158,10 @@ def _batches(items: list[int], size: int) -> Iterator[list[int]]:
         yield items[start:start + size]
 
 
-def _calculate_batch(prices: pd.DataFrame, timeframe: str) -> pd.DataFrame:
+def _calculate_batch(prices: pd.DataFrame, timeframe: str, decimals: int) -> pd.DataFrame:
     """Calculate indicators for a price frame holding several symbols."""
     results = [
-        calculate_indicators(rows.drop(columns="symbol_id")).assign(symbol_id=symbol_id)
+        calculate_indicators(rows.drop(columns="symbol_id"), decimals).assign(symbol_id=symbol_id)
         for symbol_id, rows in prices.groupby("symbol_id", sort=False)
     ]
     return pd.concat(results, ignore_index=True).assign(timeframe=timeframe)
@@ -203,7 +203,7 @@ def refresh_indicators(
                     {"ids": batch, "timeframe": timeframe},
                 )
                 if not prices.empty:
-                    indicators = _calculate_batch(prices, timeframe)
+                    indicators = _calculate_batch(prices, timeframe, stored_decimals(asset_key))
                     with get_db_connection_cm() as conn:
                         changed += upsert_frame(
                             conn,

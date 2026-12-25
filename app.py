@@ -39,6 +39,11 @@ PAGES = {
             _lazy("ops_nse.nse_ops", "handle_index_overview_operations"),
         ),
         AppPage(
+            "global_markets", "Global markets", "public",
+            "World indices, commodities, forex and crypto",
+            _lazy("ops_global.global_ops", "handle_global_market_operations"),
+        ),
+        AppPage(
             "chart_operations", "Charts", "show_chart",
             "Candles, moving averages, RSI and OBV for any stored symbol",
             _lazy("ops_charts.chart_ops", "render_chart_operations"),
