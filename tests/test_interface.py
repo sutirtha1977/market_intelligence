@@ -87,6 +87,15 @@ def test_signal_marks_the_bar_on_or_before_its_date(daily_bars):
     assert payload["marker"] == {"time": f"{bars['date'].iloc[-5]:%Y-%m-%d}", "short": True}
 
 
+def test_chart_studies_can_be_hidden(daily_bars):
+    spec = _spec(relative_strength=True, rsi=False, obv=False, overlays=(price_chart.VOLUME,))
+    payload = price_chart.build_payload(
+        _history(daily_bars, spec), spec, tokens.LIGHT, tokens.SERIES_LIGHT
+    )
+    assert [line["key"] for pane in payload["panes"] for line in pane["lines"]] == ["rs", "rs_ma"]
+    assert payload["volume"]  # volume bars stay when the OBV pane is hidden
+
+
 def test_profile_formatting():
     assert format_field("marketCap", 1_234_000_000) == "1.23 B"
     assert format_field("returnOnEquity", 0.1234) == "12.34%"

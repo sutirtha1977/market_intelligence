@@ -76,6 +76,9 @@ class ChartSpec:
     signal: SignalMark | None = field(default=None)
     volume_studies: bool = True  # False for markets without volume, such as forex
     delivery_labels: bool = False  # delivery % written above each candle (India equity daily)
+    rsi: bool = True  # False hides the RSI pane
+    obv: bool = True  # False hides the OBV pane; volume bars stay
+    page_scroll: bool = False  # the wheel scrolls the page; Ctrl or pinch zooms the chart
     # (column, colour) pairs that replace the default price line colours.
     # Colours are "green", "red", "blue" or "black", and follow the theme.
     line_colors: tuple[tuple[str, str], ...] = ()
@@ -139,9 +142,9 @@ def build_payload(
         bar = rows.iloc[signal_bar(rows, spec.signal.date)]
         marker = {"time": f"{bar['date']:%Y-%m-%d}", "short": spec.signal.short}
 
-    panes = [
-        {"weight": 52, "lines": price_lines, "levels": levels},
-        {
+    panes = [{"weight": 52, "lines": price_lines, "levels": levels}]
+    if spec.rsi:
+        panes.append({
             "weight": 18,
             "range": [0, 100],
             "lines": [
@@ -150,8 +153,7 @@ def build_payload(
                 _line("wma_rsi_9_21", "WMA 21", series[1]),
             ],
             "levels": [{"price": p, "color": muted} for p in (30, 50, 70)],
-        },
-    ]
+        })
     if spec.relative_strength:
         panes.append({
             "weight": 15,
@@ -161,7 +163,7 @@ def build_payload(
             ],
             "levels": [{"price": 0, "color": muted, "solid": True}],
         })
-    if spec.volume_studies:
+    if spec.volume_studies and spec.obv:
         panes.append({
             "weight": 15,
             "compact": True,
@@ -186,6 +188,7 @@ def build_payload(
         "style": "line" if spec.line_style else "candles",
         "volume": spec.volume_studies and VOLUME in spec.overlays,
         "delivery": delivery,
+        "pageScroll": spec.page_scroll,
         "decimals": display_decimals(rows[["open", "high", "low", "close"]].to_numpy().ravel()),
         "rows": json.loads(records.to_json(orient="records")),
         "panes": panes,

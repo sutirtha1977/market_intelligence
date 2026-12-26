@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from operations.common.price_chart import RANGES
-from operations.common.scan_page import last_day_of_signal
+from operations.common.scan_workstation import last_day_of_signal
 from operations.ops_nse.index_view import add_distances
 from operations.ops_nse.yearly_view import annual_returns
 from services.indicator.indicator_engine import calculate_indicators

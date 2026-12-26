@@ -80,7 +80,8 @@ Each layer imports only from the layers below it.
 | `operations/common/queries.py` | Cached reads and `clear_market_caches()`. |
 | `operations/ops_global/` | Global markets page: overview, one table per market, chart. |
 | `operations/common/price_chart.py`, `.html` | The one price chart used by every page. |
-| `operations/common/scan_page.py` | Run-and-review page for scanners and strategies. |
+| `operations/common/scan_page.py` | Run settings and results list for scanners and strategies. |
+| `operations/common/scan_workstation.py` | Large chart view of scan results: symbol list, studies, signal data. |
 | `operations/ops_admin/operation_panel.py` | Operation rows, progress, confirmation and run history. |
 
 ## Conventions

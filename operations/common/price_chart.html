@@ -46,6 +46,10 @@ if (!L) {
     rightPriceScale: { borderColor: T.border, minimumWidth: 72 },
     timeScale: { borderColor: T.border, rightOffset: 6 },
   });
+  // On a chart taller than the window, leave the wheel to the page. Ctrl, Cmd or pinch still zooms.
+  if (D.pageScroll) wrap.addEventListener('wheel', event => {
+    if (!event.ctrlKey && !event.metaKey && !document.fullscreenElement) event.stopPropagation();
+  }, { capture: true });
   const priceFormat = { type: 'price', precision: D.decimals, minMove: 10 ** -D.decimals };
   const up = row => row.close >= row.open;
   const point = key => row => row[key] == null ? { time: row.time } : { time: row.time, value: row[key] };
@@ -198,6 +202,12 @@ if (!L) {
       toggle.setAttribute('aria-pressed', showDelivery);
       redraw();
     };
+  }
+  if (document.fullscreenEnabled) {
+    const full = bar.appendChild(document.createElement('button'));
+    full.textContent = 'Full screen';
+    full.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    document.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
   }
   const log = bar.appendChild(document.createElement('button'));
   log.textContent = 'Log scale';

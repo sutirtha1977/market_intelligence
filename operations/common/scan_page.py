@@ -13,19 +13,15 @@ from core.components import (
     section_title,
     stat_strip,
 )
-from operations.common.price_chart import (
-    BOLLINGER,
-    VOLUME,
-    ChartSpec,
-    SignalMark,
-    indicator_columns,
-    render_price_chart,
+from operations.common.queries import clear_market_caches, to_csv
+from operations.common.scan_workstation import (
+    open_chart,
+    render_workstation,
+    reset_view,
+    state_key,
+    year_filter,
 )
-from operations.common.queries import clear_market_caches, price_history_around, to_csv
 from services.scanners.registry import ScanDefinition
-
-CHART_OVERLAYS = ("SMA 20", "SMA 50", BOLLINGER, VOLUME)
-CHART_TIMEFRAME = "1d"  # daily bars, whatever timeframe the signal was found on
 
 _NUMBER = st.column_config.NumberColumn
 _COLUMNS = {
@@ -43,12 +39,21 @@ _ORDER = ("Symbol", "Signal Date", "Close", "Sector", "Market Cap (Cr)",
           "Signal Timeframe", "Open", "High", "Low")
 
 
-def _state_key(scan: ScanDefinition) -> str:
-    return f"scan_{scan.name}"
-
-
 def render_scan(scan: ScanDefinition, *, default_lookback: int = 1) -> None:
-    """Description, run settings, rules and the latest results."""
+    """Run settings and results, or the chart workstation once a signal is opened."""
+    result = st.session_state.get(state_key(scan))
+    if st.session_state.get(f"{scan.name}_chart") and result and not result["signals"].empty:
+        render_workstation(scan, result)
+        return
+
+    # Widgets that are not drawn lose their value, so keep the run settings here.
+    st.session_state.setdefault(f"{scan.name}_year", datetime.now().year)
+    st.session_state.setdefault(f"{scan.name}_lookback", default_lookback)
+    for name in ("asset", "year", "lookback"):
+        key = f"{scan.name}_{name}"
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+
     with st.container(key="panel_scan"):
         section_title(scan.title, scan.description)
         blocked = scan.unavailable_reason
@@ -64,11 +69,11 @@ def render_scan(scan: ScanDefinition, *, default_lookback: int = 1) -> None:
         )]
         this_year = datetime.now().year
         start_year = year_col.number_input(
-            "Latest year", 2000, this_year, this_year, key=f"{scan.name}_year",
+            "Latest year", 2000, this_year, key=f"{scan.name}_year",
             help="The scan starts here and works backwards.", disabled=bool(blocked),
         )
         lookback = lookback_col.number_input(
-            "Years to scan", 1, 20, default_lookback, key=f"{scan.name}_lookback",
+            "Years to scan", 1, 20, key=f"{scan.name}_lookback",
             disabled=bool(blocked),
         )
 
@@ -77,7 +82,8 @@ def render_scan(scan: ScanDefinition, *, default_lookback: int = 1) -> None:
                 asset_type=asset_key, start_year=int(start_year), lookback_years=int(lookback)
             )
             clear_market_caches()
-            st.session_state[_state_key(scan)] = {
+            reset_view(scan)
+            st.session_state[state_key(scan)] = {
                 "signals": signals,
                 "asset_key": asset_key,
                 "ran_at": datetime.now(),
@@ -95,7 +101,7 @@ def render_scan(scan: ScanDefinition, *, default_lookback: int = 1) -> None:
 
 
 def _render_results(scan: ScanDefinition) -> None:
-    result = st.session_state.get(_state_key(scan))
+    result = st.session_state.get(state_key(scan))
     if result is None:
         empty_state(
             "No scan run yet in this session",
@@ -116,82 +122,43 @@ def _render_results(scan: ScanDefinition) -> None:
         empty_state("No signals found", "Scan more years, or choose another market.")
         return
 
-    years = sorted(signals["Signal Date"].dt.year.unique(), reverse=True)
-    if len(years) > 1:
-        year = st.segmented_control(
-            "Year", ["All", *years], default="All", required=True, key=f"{scan.name}_filter",
-        )
-        if year != "All":
-            signals = signals[signals["Signal Date"].dt.year == year].reset_index(drop=True)
+    signals = signals.reset_index(drop=True)
+    shown = year_filter(scan, signals, "results")
+    signals_shown = signals.iloc[shown].reset_index(drop=True)
 
-    dates = signals["Signal Date"]
+    dates = signals_shown["Signal Date"]
     stat_strip([
-        Stat("Signals", f"{len(signals):,}", f"{scan.side.lower()} side"),
-        Stat("Unique symbols", f"{signals['Symbol'].nunique():,}"),
+        Stat("Signals", f"{len(signals_shown):,}", f"{scan.side.lower()} side"),
+        Stat("Unique symbols", f"{signals_shown['Symbol'].nunique():,}"),
         Stat("Newest", f"{dates.max():%d %b %Y}", f"{int((dates == dates.max()).sum())} on that date"),
         Stat("Oldest", f"{dates.min():%d %b %Y}", f"Scan finished {result['ran_at']:%d %b, %H:%M}"),
     ])
 
-    table_col, chart_col = st.columns([1.15, 2.6], gap="medium")
-    with table_col, st.container(key="panel_scan_signals"):
-        section_title("Signals", "Select a row to chart it")
+    with st.container(key="panel_scan_signals"):
+        section_title("Signals", "Select a row to open its chart")
+        opened = st.session_state.get(f"{scan.name}_opened", 0)
         selection = st.dataframe(
-            signals,
+            signals_shown,
             hide_index=True,
-            height=650,
+            height=520,
             column_order=_ORDER,
             column_config=_COLUMNS,
             on_select="rerun",
             selection_mode="single-row",
-            # A new run gets a new widget, so an old selection cannot point at it.
-            key=f"{scan.name}_table_{result['ran_at']:%H%M%S}_{len(signals)}",
+            # A new key after each visit to the chart, so the old selection cannot reopen it.
+            key=f"{scan.name}_table_{result['ran_at']:%H%M%S}_{len(signals_shown)}_{opened}",
             alt=f"{scan.title} signals",
         )
-        st.download_button(
-            "Download CSV", lambda: to_csv(signals), f"{scan.name}_signals.csv", "text/csv",
+        open_col, csv_col = st.columns(2)
+        open_col.button(
+            "Open charts", key=f"{scan.name}_open", type="primary", width="stretch",
+            icon=":material/candlestick_chart:", on_click=open_chart, args=(scan, shown[0]),
+        )
+        csv_col.download_button(
+            "Download CSV", lambda: to_csv(signals_shown), f"{scan.name}_signals.csv", "text/csv",
             icon=":material/download:", on_click="ignore", width="stretch",
         )
     rows = selection.selection.rows
-    with chart_col:
-        if rows and rows[0] < len(signals):
-            _render_signal(scan, signals.iloc[rows[0]], result["asset_key"])
-        else:
-            empty_state(
-                "No signal selected",
-                "Select a row to see its price history, levels and performance.",
-                "candlestick_chart",
-            )
-
-
-def last_day_of_signal(date: pd.Timestamp, timeframe: str) -> pd.Timestamp:
-    """Last calendar day the signal bar covers. Weekly and monthly bars are dated at their start."""
-    if timeframe == "1wk":
-        return date + pd.Timedelta(days=6)
-    if timeframe == "1mo":
-        return date + pd.offsets.MonthEnd(0)
-    return date
-
-
-def _render_signal(scan: ScanDefinition, signal: pd.Series, asset_key: str) -> None:
-    short = scan.side == "Short"
-    signal_end = last_day_of_signal(signal["Signal Date"], signal["Signal Timeframe"])
-    try:
-        history = price_history_around(
-            asset_key, int(signal["ID"]), CHART_TIMEFRAME, signal["Signal Date"],
-            indicators=indicator_columns(CHART_OVERLAYS, relative_strength=True),
-        )
-    except Exception as exc:
-        st.error(f"Price history could not be read. {exc}")
-        return
-    if history.empty:
-        empty_state("No price history", "No daily bars are stored near this signal.")
-        return
-
-    render_price_chart(history, ChartSpec(
-        title=f"{signal['Symbol']}, {CHART_TIMEFRAME}",
-        timeframe=CHART_TIMEFRAME,
-        overlays=CHART_OVERLAYS,
-        relative_strength=True,
-        delivery_labels=True,
-        signal=SignalMark(signal_end, float(signal["High"]), float(signal["Low"]), short),
-    ), height=920)
+    if rows and rows[0] < len(shown):
+        open_chart(scan, shown[rows[0]])
+        st.rerun()

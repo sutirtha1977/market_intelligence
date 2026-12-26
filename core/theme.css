@@ -333,6 +333,17 @@
 .mi-busy-card small { color: var(--mi-text-2); font-size: .86rem; }
 @keyframes mi-spin { to { transform: rotate(360deg); } }
 
+/* ---------- scan chart workstation: the chart takes the window ---------- */
+[data-testid="stMain"]:has(.st-key-scan_workstation) [data-testid="stMainBlockContainer"] { max-width: none; padding: 3rem 1rem 1rem; }
+[data-testid="stMain"]:has(.st-key-scan_workstation) :is(.mi-header, .st-key-scanner_choice, .st-key-strategy_choice) { display: none; }
+.mi-symbol { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; color: var(--mi-text); font-variant-numeric: tabular-nums; }
+.mi-symbol b { font-size: 1.25rem; font-weight: 700; }
+.mi-symbol span { font-size: 1.1rem; }
+.mi-symbol small { color: var(--mi-text-2); font-size: .86rem; }
+.st-key-scan_toolbar [data-testid="stElementContainer"]:has(.mi-symbol) { flex: 1 1 260px; }
+.st-key-scan_list { height: calc(100vh - 210px) !important; min-height: 320px; }
+.st-key-scan_chart :is([data-testid="stElementContainer"], iframe) { flex: none !important; height: max(1100px, calc(100vh - 125px)) !important; }
+
 /* ---------- narrower screens ---------- */
 @media (max-width: 1100px) {
   /* Side-by-side panels stack; form fields wrap instead of being squeezed. */
@@ -351,3 +362,9 @@
   .mi-stat .value { font-size: 1.2rem; }
 }
 @media (prefers-reduced-motion: reduce) { .mi-busy-card span { animation-duration: 3s; } }
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* The symbol list stays beside the chart. */
+  [data-testid="stMain"] .st-key-scan_workstation [data-testid="stHorizontalBlock"]:has(.st-key-scan_list) { flex-wrap: nowrap; }
+  [data-testid="stMain"] .st-key-scan_workstation [data-testid="stHorizontalBlock"]:has(.st-key-scan_list) > [data-testid="stColumn"]:nth-child(n) { min-width: 0; }
+  [data-testid="stMain"] .st-key-scan_workstation [data-testid="stHorizontalBlock"]:has(.st-key-scan_list) > [data-testid="stColumn"]:first-child { min-width: 180px; }
+}
