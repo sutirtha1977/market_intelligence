@@ -11,6 +11,8 @@ click==8.5.1
 colorama==0.4.6
 curl_cffi==0.17.0
 et_xmlfile==2.0.0
+# Not on PyPI at this version: local wheel, for Apple Silicon Macs only.
+./vendor/financeindia-0.5.0-cp38-abi3-macosx_11_0_arm64.whl
 feedparser==6.0.14
 feedparser-sgmllib==2.1.0
 h11==0.16.0
@@ -53,4 +55,5 @@ urllib3==2.8.0
 uvicorn==0.54.0
 watchdog==7.1.1
 websockets==17.4
+xlrd==2.0.2
 yfinance==1.8.0

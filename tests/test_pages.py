@@ -22,11 +22,13 @@ def _offline(monkeypatch):
     import streamlit as st
 
     from operations.market_today import news_ops
+    from services.market import nse_status_service
 
     def unavailable(*_, **__):
         raise ConnectionError("offline")
 
     monkeypatch.setattr(news_ops, "fetch_news", unavailable)
+    monkeypatch.setattr(nse_status_service, "_client", unavailable)
     st.cache_data.clear()
 
 

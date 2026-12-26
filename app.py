@@ -30,6 +30,11 @@ PAGES = {
             _lazy("market_today.today_view", "handle_today_operations"),
         ),
         AppPage(
+            "market_status", "Market Status", "schedule",
+            "NSE market status and FII and DII activity",
+            _lazy("market_status.status_view", "handle_status_operations"),
+        ),
+        AppPage(
             "global_markets", "Global Markets", "public",
             "World indices, commodities, forex and crypto",
             _lazy("ops_global.global_ops", "handle_global_market_operations"),
@@ -43,6 +48,11 @@ PAGES = {
             "symbol_operations", "Equity Data", "candlestick_chart",
             "Company profiles and price history across every market universe",
             _lazy("ops_symbols.symbols_ops", "handle_symbols_operations"),
+        ),
+        AppPage(
+            "surveillance", "Surveillance & Monitoring", "visibility",
+            "Stocks NSE has placed under watch or restriction",
+            _lazy("surveillance.surveillance_view", "handle_surveillance_operations"),
         ),
         AppPage(
             "chart_operations", "Charts Preview", "show_chart",

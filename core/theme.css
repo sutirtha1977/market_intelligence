@@ -153,6 +153,116 @@
   .mi-movers { grid-template-columns: 1fr; }
 }
 
+/* ---------- market status ---------- */
+.mi-segments { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.mi-segments .card {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 12px;
+  border: 1px solid var(--mi-border); background: var(--mi-surface);
+}
+.mi-segments .name { color: var(--mi-text-2); font-size: .84rem; }
+.mi-segments .state { display: flex; align-items: center; gap: 8px; color: var(--mi-text); font-size: 1.35rem; font-weight: 650; }
+.mi-segments .state i { width: 10px; height: 10px; border-radius: 50%; background: var(--mi-muted); }
+.mi-segments small { min-height: 1.2em; color: var(--mi-text-2); font-size: .78rem; }
+.mi-segments .open { background: var(--mi-up-soft); border-color: var(--mi-up); }
+.mi-segments .open .state { color: var(--mi-up); }
+.mi-segments .open .state i { background: var(--mi-up); }
+.mi-flows { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.mi-flows .card {
+  padding: 16px 20px; border: 1px solid var(--mi-border); border-top: 3px solid var(--mi-muted);
+  border-radius: 12px; background: var(--mi-surface); font-variant-numeric: tabular-nums;
+}
+.mi-flows .card.up { border-top-color: var(--mi-up); }
+.mi-flows .card.down { border-top-color: var(--mi-down); }
+.mi-flows .who { display: flex; justify-content: space-between; color: var(--mi-text); font-weight: 650; }
+.mi-flows .tag { padding: 2px 10px; border-radius: 99px; background: var(--mi-surface-alt); color: var(--mi-text-2); font-size: .78rem; }
+.mi-flows .up .tag { background: var(--mi-up-soft); color: var(--mi-up); }
+.mi-flows .down .tag { background: var(--mi-down-soft); color: var(--mi-down); }
+.mi-flows .net { margin: 6px 0 12px; color: var(--mi-text); font-size: 2rem; font-weight: 650; line-height: 1.2; }
+.mi-flows .up .net { color: var(--mi-up); }
+.mi-flows .down .net { color: var(--mi-down); }
+.mi-flows .net small { color: var(--mi-text-2); font-size: .84rem; font-weight: 400; }
+.mi-flows .bar { display: grid; grid-template-columns: 52px 1fr 84px; align-items: center; gap: 10px; padding: 3px 0; font-size: .84rem; }
+.mi-flows .bar span { color: var(--mi-text-2); }
+.mi-flows .bar b { color: var(--mi-text); font-weight: 600; text-align: right; }
+.mi-flows .bar em { height: 8px; overflow: hidden; border-radius: 99px; background: var(--mi-surface-alt); }
+.mi-flows .bar em i { display: block; height: 100%; border-radius: 99px; background: var(--mi-accent); }
+.mi-flows .bar.sell em i { background: var(--mi-muted); }
+.mi-tiles-net { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.mi-tiles-net .tile {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 12px;
+  background: var(--mi-surface-alt); font-variant-numeric: tabular-nums;
+}
+.mi-tiles-net span, .mi-tiles-net small { color: var(--mi-text-2); font-size: .8rem; }
+.mi-tiles-net b { color: var(--mi-text); font-size: 1.45rem; font-weight: 650; }
+.mi-tiles-net .up b { color: var(--mi-up); }
+.mi-tiles-net .down b { color: var(--mi-down); }
+.mi-ledger { overflow-x: auto; }
+.mi-ledger table { width: 100%; border-collapse: collapse; color: var(--mi-text); font-size: .86rem; font-variant-numeric: tabular-nums; }
+.mi-ledger th, .mi-ledger td { padding: 8px 10px !important; border: 0 !important; border-bottom: 1px solid var(--mi-border) !important; text-align: right; white-space: nowrap; }
+.mi-ledger th:first-child { text-align: left; }
+.mi-ledger thead th { color: var(--mi-text-2); font-size: .78rem; font-weight: 600; }
+.mi-ledger tr.total { background: var(--mi-surface-alt); }
+.mi-ledger tr.total th, .mi-ledger tr.total td { font-weight: 650; }
+.mi-ledger tr.part th { padding-left: 26px !important; color: var(--mi-text-2); font-weight: 400; }
+.mi-ledger td.up { color: var(--mi-up); }
+.mi-ledger td.down { color: var(--mi-down); }
+
+/* A long page name wraps in the sidebar instead of being cut off. */
+[data-testid="stSidebarNavLink"] [data-testid="stMarkdownContainer"],
+[data-testid="stSidebarNavLink"] p { min-width: 0; white-space: normal !important; line-height: 1.3; }
+
+/* ---------- surveillance ---------- */
+.mi-watch { display: grid; grid-template-columns: repeat(auto-fit, minmax(216px, 1fr)); gap: 12px; }
+.mi-watch .card {
+  display: flex; flex-direction: column; padding: 16px 18px; border: 1px solid var(--mi-border);
+  border-radius: 14px; background: var(--mi-surface); font-variant-numeric: tabular-nums;
+}
+.mi-watch .head { display: flex; flex-direction: column; }
+.mi-watch .head b { color: var(--mi-text); font-size: 1rem; font-weight: 650; }
+.mi-watch .head span, .mi-watch .quiet, .mi-watch .chips span { color: var(--mi-text-2); font-size: .8rem; }
+.mi-watch .count { margin: 8px 0 10px; color: var(--mi-text); font-size: 2.5rem; font-weight: 650; line-height: 1.1; }
+.mi-watch .bar { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 99px; }
+.mi-watch .bar i { min-width: 4px; }
+.mi-watch .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; }
+.mi-watch .legend span { display: flex; align-items: center; gap: 6px; color: var(--mi-text-2); font-size: .8rem; }
+.mi-watch .legend i { width: 8px; height: 8px; border-radius: 2px; }
+.mi-watch .legend b { color: var(--mi-text); font-weight: 600; }
+.mi-watch .s0 { background: color-mix(in srgb, var(--mi-section) 45%, var(--mi-surface)); }
+.mi-watch .s1 { background: color-mix(in srgb, var(--mi-section) 62%, var(--mi-surface)); }
+.mi-watch .s2 { background: color-mix(in srgb, var(--mi-section) 80%, var(--mi-surface)); }
+.mi-watch .s3 { background: var(--mi-section); }
+.mi-watch .s4 { background: color-mix(in srgb, var(--mi-section) 70%, var(--mi-text)); }
+.mi-watch .s5 { background: color-mix(in srgb, var(--mi-section) 45%, var(--mi-text)); }
+.mi-watch .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mi-watch em, .mi-overlap em {
+  padding: 2px 9px; border-radius: 6px; background: var(--mi-surface-alt); color: var(--mi-text);
+  font-size: .76rem; font-style: normal; font-weight: 600;
+}
+.mi-overlap { display: flex; flex-wrap: wrap; gap: 8px; }
+.mi-overlap .item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
+  border: 1px solid var(--mi-border); border-radius: 10px;
+}
+.mi-overlap b { color: var(--mi-text); font-size: .86rem; }
+.mi-overlap em { color: var(--mi-text-2); font-weight: 500; white-space: nowrap; }
+.mi-watch-table { max-height: 520px; overflow: auto; border: 1px solid var(--mi-border); border-radius: 12px; }
+.mi-watch-table table { width: 100%; margin: 0 !important; border-collapse: collapse; color: var(--mi-text); font-size: .86rem; font-variant-numeric: tabular-nums; }
+.mi-watch-table th, .mi-watch-table td { padding: 10px 14px !important; border: 0 !important; border-bottom: 1px solid var(--mi-border) !important; text-align: left; vertical-align: middle; }
+.mi-watch-table thead th { position: sticky; top: 0; background: var(--mi-surface-alt); color: var(--mi-text-2); font-size: .78rem; font-weight: 600; }
+.mi-watch-table tbody tr:hover { background: var(--mi-surface-alt); }
+.mi-watch-table tbody th { font-weight: 400; }
+.mi-watch-table tbody td { white-space: nowrap; }
+.st-key-surveillance_list div { flex-wrap: wrap; row-gap: 4px; }
+.mi-watch-table tbody th b { display: block; font-weight: 650; }
+.mi-watch-table tbody th small { color: var(--mi-text-2); font-size: .78rem; }
+.mi-watch-table .num { text-align: right; white-space: nowrap; }
+.mi-watch-table td.up { color: var(--mi-up); }
+.mi-watch-table td.down { color: var(--mi-down); }
+.mi-watch-table .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.mi-watch-table .low { background: var(--mi-surface-alt); color: var(--mi-text-2); }
+.mi-watch-table .mid { background: color-mix(in srgb, var(--mi-section) 18%, var(--mi-surface)); color: color-mix(in srgb, var(--mi-section) 60%, var(--mi-text)); }
+.mi-watch-table .high { background: var(--mi-down-soft); color: var(--mi-down); }
+
 /* ---------- blocking overlay while an operation runs ---------- */
 .mi-busy { position: fixed; inset: 0; z-index: 999990; background: rgba(11, 15, 23, .28); cursor: wait; }
 .mi-busy-card {

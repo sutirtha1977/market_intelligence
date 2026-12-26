@@ -64,6 +64,8 @@ Each layer imports only from the layers below it.
 | `database/query.py` | `fetch_rows`, `fetch_one`, `fetch_frame`, `upsert_frame`. |
 | `database/equity/` | Table definitions. |
 | `services/market/` | Market View figures, global market tables, price history, NSE session status. |
+| `services/market/nse_status_service.py` | Live NSE status and FII/DII figures for Market Status, via `financeindia`. Not stored. |
+| `services/market/nse_surveillance_service.py` | ASM (long and short term), GSM and F&O ban lists for Surveillance & Monitoring, via `financeindia`. Not stored. |
 | `services/nse/` | Index prices, SRT, VIX, constituents, futures list, security bhavcopy, index read models. |
 | `services/equity/yahoo/` | Yahoo Finance price downloads. |
 | `services/indicator/` | Technical indicators and relative strength. |

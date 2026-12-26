@@ -58,8 +58,10 @@ DARK = {
 # avoided because they mean up and down everywhere else.
 SECTION_COLORS = {
     "market_today": "#3454D1",
+    "market_status": "#0E7C86",
     "symbol_operations": "#0E7C86",
     "nse_index_overview": "#0B72B0",
+    "surveillance": "#5A55B0",
     "chart_operations": "#6D4AC7",
     "signal_operations": "#B0357F",
     "scanner_operations": "#B4650A",
