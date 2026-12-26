@@ -7,7 +7,6 @@ from services.scanners.common import scanner_runner
 from services.scanners.common.scanner_display_engine import display_engine
 from services.scanners.common.scanner_signal_store import normalize_bias, prepare_signals
 from services.scanners.future_short.future_short_logic_engine import future_short_logic_engine
-from services.scanners.momentum_long.momentum_long_logic_engine import logic_engine as momentum
 from services.scanners.registry import SCANNERS, STRATEGIES, scanner_title
 from services.strategy.scanner_strategyI.strategy_logic_engine import logic_engine as strategy
 
@@ -15,12 +14,6 @@ STRATEGY = {
     "signal_volume": 101, "volume_1d_ago": 100, "signal_deliv_per": 51, "deliv_per_1d_ago": 50,
     "signal_deliv_qty": 61, "deliv_qty_1d_ago": 60, "signal_close": 121, "close_1d_ago": 120,
 }
-MOMENTUM = {
-    "previous_rsi_9": 40, "previous_wma_rsi_9_21": 41, "signal_rsi_9": 45,
-    "signal_wma_rsi_9_21": 50, "signal_obv": 10, "signal_obv_sma_13": 9,
-    "signal_pct_price_change": 9.99,
-}
-MOMENTUM_PASS = MOMENTUM | {"signal_rsi_9": 51}
 SHORT = {
     "signal_close": 100, "signal_sma_20": 101, "signal_sma_50": 102, "signal_sma_200": 99,
     "prev_rsi_9": 55, "prev_wma_rsi_9_21": 50, "signal_rsi_9": 45,
@@ -32,10 +25,6 @@ SHORT = {
     (strategy, STRATEGY, {
         "signal_volume": 100, "signal_deliv_per": 50, "deliv_per_1d_ago": 0,
         "signal_deliv_qty": 60, "deliv_qty_1d_ago": 0, "signal_close": 120,
-    }),
-    (momentum, MOMENTUM_PASS, {
-        "previous_rsi_9": 41, "signal_rsi_9": 50, "signal_wma_rsi_9_21": 29,
-        "signal_obv": 9, "signal_pct_price_change": 10,
     }),
     (future_short_logic_engine, SHORT, {
         "signal_close": 99, "prev_rsi_9": 50, "signal_rsi_9": 49,

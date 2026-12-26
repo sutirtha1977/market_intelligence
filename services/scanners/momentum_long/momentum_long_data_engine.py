@@ -1,4 +1,8 @@
-"""Momentum Long candidates with the immediately previous weekly bar."""
+"""Momentum Long signals. All the scan rules are applied here, in SQL.
+
+The rules on the current week are filtered first, so the previous-week lookup
+runs only for rows that pass them and only signals are returned.
+"""
 
 import pandas as pd
 
@@ -11,7 +15,7 @@ from services.scanners.common.scanner_query import (
 
 
 def data_engine(asset_type: str, start_date: str, end_date: str) -> pd.DataFrame:
-    """Weekly bars above all moving averages that have a previous bar."""
+    """Weekly signals dated between `start_date` and `end_date`."""
     tables = asset_tables(asset_type)
     price_filter = "AND p.close >= 100" if asset_type == INDIA_EQUITY else ""
     return read_signals(
@@ -44,12 +48,28 @@ def data_engine(asset_type: str, start_date: str, end_date: str) -> pd.DataFrame
         WHERE p.timeframe = '1wk'
           AND p.date BETWEEN %(start)s AND %(end)s
           {price_filter}
+          -- Trend: close against the moving averages.
           AND p.close >= i.sma_20
           AND p.close > i.sma_50
           AND p.close > i.sma_100
           AND p.close > i.sma_200
+          -- This week RSI(9) > WMA(RSI 9, 21); last week it was below.
+          AND i.rsi_9 > i.wma_rsi_9_21
+          AND prev.previous_rsi_9 < prev.previous_wma_rsi_9_21
+          -- WMA(RSI 9, 21) between 30 and 50.
+          AND i.wma_rsi_9_21 BETWEEN 30 AND 50
+          -- OBV above its 13-week average.
+          AND i.obv > i.obv_sma_13
+          -- Weekly price change below 10%%.
+          AND p.pct_price_change < 10
           AND prev.previous_close IS NOT NULL
           AND prev.previous_sma_20 IS NOT NULL
+          -- Rules switched off. Remove the leading "--" to use one.
+          -- AND prev.previous_rsi_3 < prev.previous_rsi_9
+          -- AND i.rsi_3 > i.rsi_9
+          -- AND prev.previous_ema_rsi_9_3 < prev.previous_wma_rsi_9_21
+          -- AND i.ema_rsi_9_3 > i.wma_rsi_9_21
+          -- AND i.sma_20 > prev.previous_sma_20
         ORDER BY p.date DESC, s.symbol
         """,
         start_date,

@@ -337,3 +337,51 @@ def test_weekly_long_rules_and_year_boundary(db, add_symbol):
         db(update, (value, symbol_id, signal_date))
         assert scan().empty, column
         db(update, (_SIGNAL_WEEK[column], symbol_id, signal_date))
+
+
+def test_momentum_long_rules(db, add_symbol):
+    from services.scanners.momentum_long.momentum_long_data_engine import data_engine
+
+    symbol_id = add_symbol(EQUITY, "AAA", bars=0)
+    price_columns = ("close", "pct_price_change")
+    averages = dict.fromkeys(("sma_20", "sma_50", "sma_100", "sma_200"), 90.0)
+    # The previous bar is in 2025, the signal in 2026.
+    previous = averages | {
+        "close": 100.0, "pct_price_change": 0.0, "rsi_9": 40.0, "wma_rsi_9_21": 41.0,
+        "obv": 1.0, "obv_sma_13": 5.0,
+    }
+    signal = averages | {
+        "close": 100.0, "pct_price_change": 9.99, "rsi_9": 51.0, "wma_rsi_9_21": 50.0,
+        "obv": 10.0, "obv_sma_13": 9.0,
+    }
+    weeks = {"2025-12-29": previous, "2026-01-05": signal}
+    for day, row in weeks.items():
+        for table, columns in (
+            (f"{EQUITY}_price", price_columns),
+            (f"{EQUITY}_indicators", tuple(c for c in row if c not in price_columns)),
+        ):
+            db(
+                f"INSERT INTO {table} (symbol_id, timeframe, date, {', '.join(columns)}) "
+                f"VALUES (%s, '1wk', %s, {', '.join(['%s'] * len(columns))})",
+                (symbol_id, day, *(row[c] for c in columns)),
+            )
+
+    def scan():
+        return data_engine(EQUITY, "2026-01-01", "2026-12-31")
+
+    found = scan()
+    assert len(found) == 1
+    assert found["previous_rsi_9"].iloc[0] == 40
+
+    for day, column, value in (
+        ("2025-12-29", "rsi_9", 41), ("2026-01-05", "rsi_9", 50),
+        ("2026-01-05", "wma_rsi_9_21", 29), ("2026-01-05", "obv", 9),
+        ("2026-01-05", "pct_price_change", 10), ("2026-01-05", "close", 89),
+        ("2026-01-05", "sma_50", 100), ("2026-01-05", "sma_100", 100),
+        ("2026-01-05", "sma_200", 100),
+    ):
+        table = f"{EQUITY}_price" if column in price_columns else f"{EQUITY}_indicators"
+        update = f"UPDATE {table} SET {column} = %s WHERE symbol_id = %s AND date = %s"
+        db(update, (value, symbol_id, day))
+        assert scan().empty, column
+        db(update, (weeks[day][column], symbol_id, day))
