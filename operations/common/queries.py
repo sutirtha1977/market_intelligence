@@ -9,10 +9,10 @@ import pandas as pd
 import streamlit as st
 
 from services.market import (
-    dashboard_service,
     global_market_service,
     price_history_service,
     session_service,
+    today_service,
 )
 from services.nse import nse_overview_service
 from services.signals import signals_data_service
@@ -21,8 +21,8 @@ from services.symbol import symbol_query_service
 TTL = "15m"
 HISTORY_ENTRIES = 200  # bounds memory for per-symbol history
 
-market_snapshot = st.cache_data(ttl=TTL, show_spinner=False)(
-    dashboard_service.get_market_snapshot
+today_snapshot = st.cache_data(ttl=TTL, show_spinner=False)(
+    today_service.get_today_snapshot
 )
 global_market_table = st.cache_data(ttl=TTL, show_spinner=False)(
     global_market_service.get_market_table

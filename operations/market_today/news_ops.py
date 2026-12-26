@@ -53,10 +53,10 @@ def _news_html(news: pd.DataFrame) -> str:
 
 
 @st.fragment(run_every="300s")
-def render_news() -> None:
+def render_news(limit: int = NEWS_LIMIT) -> None:
     """Headline list that refreshes itself every five minutes."""
     try:
-        news, fetched_at = _load_news()
+        news, fetched_at = _load_news(limit)
     except Exception as exc:
         log(f"News feed unavailable: {exc}", "warning")
         section_title("Market news", NEWS_SOURCE)

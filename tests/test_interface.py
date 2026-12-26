@@ -3,7 +3,6 @@
 import json
 import re
 import tomllib
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -12,7 +11,6 @@ from config import settings
 from config.db_config import asset_tables
 from core import tokens
 from operations.common import price_chart
-from operations.home_dashboard.home_ops.srt_ops import _tile_html, clean_rows
 from operations.ops_symbols.profile_format import format_field, profile_sections
 from services.common import news_service
 from services.common.holiday_service import read_holiday_file
@@ -87,16 +85,6 @@ def test_signal_marks_the_bar_on_or_before_its_date(daily_bars):
         _history(daily_bars, spec), spec, tokens.LIGHT, tokens.SERIES_LIGHT
     )
     assert payload["marker"] == {"time": f"{bars['date'].iloc[-5]:%Y-%m-%d}", "short": True}
-
-
-def test_breadth_rows_flag_stale_and_escape_names():
-    rows = clean_rows([
-        {"index_name": "<img>", "index_segment": None, "date": date(2026, 12, 24), "srt": 1.1},
-        {"index_name": "Old", "index_segment": "Sectoral Index", "date": date(2026, 12, 1), "srt": 0.9},
-        {"index_name": "No value", "index_segment": "", "date": date(2026, 12, 24), "srt": None},
-    ])
-    assert [row["stale"] for row in rows] == [False, True]
-    assert "<img>" not in _tile_html(rows[0])
 
 
 def test_profile_formatting():

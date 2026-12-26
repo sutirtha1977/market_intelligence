@@ -3,8 +3,8 @@
 toolbarMode = "viewer"
 
 [theme]
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+headingFont = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
 baseFontSize = 14
 baseFontWeight = 400
 baseRadius = "8px"
@@ -28,14 +28,14 @@ redColor = "#C92A2A"
 dataframeHeaderBackgroundColor = "#F1F4F9"
 dataframeBorderColor = "#DFE4EE"
 
-# The sidebar stays indigo in both themes.
+# The sidebar is white in the light theme.
 [theme.light.sidebar]
-backgroundColor = "#2A1F4F"
-secondaryBackgroundColor = "#45347A"
-textColor = "#E1DBF5"
-linkColor = "#C3B5FF"
-borderColor = "#45347A"
-primaryColor = "#B7A5FF"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#E8F1FC"
+textColor = "#141A23"
+linkColor = "#0B5CAD"
+borderColor = "#DDE2EA"
+primaryColor = "#0B5CAD"
 
 [theme.dark]
 primaryColor = "#8EA2FF"
@@ -52,9 +52,9 @@ chartSequentialColors = ["#171F30", "#202B42", "#2C3A59", "#3A4B70", "#4A5D88", 
 chartDivergingColors = ["#5A1717", "#842018", "#A6312A", "#D26B67", "#43292B", "#263044", "#1C4935", "#21724A", "#2AA568", "#3DD68C"]
 
 [theme.dark.sidebar]
-backgroundColor = "#1D1638"
-secondaryBackgroundColor = "#32265E"
-textColor = "#E1DBF5"
-linkColor = "#C3B5FF"
-borderColor = "#3A2E66"
-primaryColor = "#B7A5FF"
+backgroundColor = "#121826"
+secondaryBackgroundColor = "#1E2847"
+textColor = "#E8ECF5"
+linkColor = "#8EA2FF"
+borderColor = "#29344B"
+primaryColor = "#8EA2FF"

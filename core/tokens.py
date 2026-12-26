@@ -8,7 +8,7 @@ these values.
 
 import streamlit as st
 
-FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif"
+FONT = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif"
 
 LIGHT = {
     "bg": "#F5F7FB",
@@ -18,6 +18,10 @@ LIGHT = {
     "text": "#14213D",
     "text-2": "#4A5878",
     "muted": "#5D6A88",
+    "nav-text": "#141A23",
+    "nav-muted": "#55606E",
+    "nav-active": "#0B5CAD",
+    "nav-active-bg": "#E8F1FC",
     "accent": "#3454D1",
     "accent-soft": "#E8ECFB",
     "up": "#087F5B",
@@ -36,6 +40,10 @@ DARK = {
     "text": "#E8ECF5",
     "text-2": "#B4BED2",
     "muted": "#8D99B2",
+    "nav-text": "#E8ECF5",
+    "nav-muted": "#B4BED2",
+    "nav-active": "#8EA2FF",
+    "nav-active-bg": "#1E2847",
     "accent": "#8EA2FF",
     "accent-soft": "#1E2847",
     "up": "#3DD68C",
@@ -49,7 +57,7 @@ DARK = {
 # One hue per page, used only on that page's header mark. Greens and reds are
 # avoided because they mean up and down everywhere else.
 SECTION_COLORS = {
-    "home": "#3454D1",
+    "market_today": "#3454D1",
     "symbol_operations": "#0E7C86",
     "nse_index_overview": "#0B72B0",
     "chart_operations": "#6D4AC7",
@@ -96,7 +104,7 @@ def css_variables(section: str) -> str:
     """Root custom properties for the active theme and page section."""
     values = {
         **active_palette(),
-        "section": SECTION_COLORS.get(section, SECTION_COLORS["home"]),
+        "section": SECTION_COLORS.get(section, SECTION_COLORS["market_today"]),
     }
     body = "".join(f"--mi-{name}:{value};" for name, value in values.items())
     return f"<style>:root{{{body}}}</style>"

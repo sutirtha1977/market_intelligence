@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { background: var(--surface); color: var(--text); font: 13px Inter, -apple-system, "Segoe UI", Arial, sans-serif; }
+  body { background: var(--surface); color: var(--text); font: 13px "IBM Plex Sans", -apple-system, "Segoe UI", Arial, sans-serif; }
   #box { display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; }
   #bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
   #name { margin-right: auto; font-size: 14px; font-weight: 650; }
@@ -39,7 +40,7 @@ if (!L) {
   const rows = D.rows, last = rows.length - 1;
   const chart = L.createChart(document.getElementById('chart'), {
     autoSize: true,
-    layout: { background: { color: T.surface }, textColor: T['text-2'], fontSize: 11, panes: { separatorColor: T.border } },
+    layout: { background: { color: T.surface }, textColor: T['text-2'], fontSize: 11, fontFamily: '"IBM Plex Sans", sans-serif', panes: { separatorColor: T.border } },
     grid: { vertLines: { color: T['surface-alt'] }, horzLines: { color: T['surface-alt'] } },
     crosshair: { mode: L.CrosshairMode.Normal },
     rightPriceScale: { borderColor: T.border, minimumWidth: 72 },

@@ -21,7 +21,7 @@ def _render(key):
 def _offline(monkeypatch):
     import streamlit as st
 
-    from operations.home_dashboard.home_ops import news_ops
+    from operations.market_today import news_ops
 
     def unavailable(*_, **__):
         raise ConnectionError("offline")

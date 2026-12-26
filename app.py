@@ -7,6 +7,7 @@ from pathlib import Path
 import streamlit as st
 
 from core.navigation import AppPage, run_navigation
+from core.tokens import is_dark
 from operations.common.queries import market_session
 
 ASSETS = Path(__file__).parent / "core" / "assets"
@@ -24,9 +25,9 @@ def _lazy(module: str, function: str) -> Callable[[], None]:
 PAGES = {
     "Markets": (
         AppPage(
-            "home", "Home", "dashboard",
-            "Index breadth, key rates and the latest headlines",
-            _lazy("home_dashboard.home_view", "handle_home_operations"),
+            "market_today", "Market View", "wb_sunny",
+            "India and global markets at a glance",
+            _lazy("market_today.today_view", "handle_today_operations"),
         ),
         AppPage(
             "global_markets", "Global Markets", "public",
@@ -81,9 +82,10 @@ def main() -> None:
         page_title="Analytics Platform",
         page_icon=":material/monitoring:",
         layout="wide",
-        initial_sidebar_state="auto",
+        initial_sidebar_state=216,
     )
-    st.logo(ASSETS / "logo.svg", icon_image=ASSETS / "mark.svg", size="large")
+    logo = "logo-dark.svg" if is_dark() else "logo.svg"
+    st.logo(ASSETS / logo, icon_image=ASSETS / "mark.svg", size="large")
     run_navigation(PAGES, market_session)
 
 

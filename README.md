@@ -63,7 +63,7 @@ Each layer imports only from the layers below it.
 | `database/connection.py` | Read pool (SQLAlchemy) and write pool (psycopg2). |
 | `database/query.py` | `fetch_rows`, `fetch_one`, `fetch_frame`, `upsert_frame`. |
 | `database/equity/` | Table definitions. |
-| `services/market/` | Home snapshot, global market tables, price history, NSE session status. |
+| `services/market/` | Market View figures, global market tables, price history, NSE session status. |
 | `services/nse/` | Index prices, SRT, VIX, constituents, futures list, security bhavcopy, index read models. |
 | `services/equity/yahoo/` | Yahoo Finance price downloads. |
 | `services/indicator/` | Technical indicators and relative strength. |
