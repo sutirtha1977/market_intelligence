@@ -14,7 +14,7 @@ from config.db_config import asset_tables
 from database.equity.indicators import INDICATOR_COLUMNS
 from database.query import fetch_frame
 
-PRICE_COLUMNS = ("open", "high", "low", "close", "volume")
+PRICE_COLUMNS = ("open", "high", "low", "close", "volume", "deliv_per")
 
 
 def fetch_price_history(
@@ -27,7 +27,7 @@ def fetch_price_history(
     end: date | None = None,
     indicators: tuple[str, ...] = (),
 ) -> pd.DataFrame:
-    """Return ascending OHLCV rows joined with the requested indicators.
+    """Return ascending OHLCV and delivery % rows joined with the requested indicators.
 
     Args:
         bars: Keep only the most recent N bars.

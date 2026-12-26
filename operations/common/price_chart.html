@@ -78,11 +78,62 @@ if (!L) {
     });
     (pane.levels || []).forEach(item => level(index ? added[0] : main, item));
   });
-  if (D.marker) L.createSeriesMarkers(main, [{
-    time: D.marker.time, text: 'Signal', color: D.marker.short ? T.down : T.accent,
-    position: D.marker.short ? 'aboveBar' : 'belowBar', shape: D.marker.short ? 'arrowDown' : 'arrowUp',
-  }]);
+  // The signal: a red arrow pointing up at the candle, with a bold label under it.
+  if (D.marker) {
+    const row = rows.find(item => item.time === D.marker.time);
+    const draw = target => target.useMediaCoordinateSpace(({ context: ctx }) => {
+      const x = chart.timeScale().timeToCoordinate(D.marker.time);
+      const y = row && main.priceToCoordinate(D.style === 'line' ? row.close : row.low);
+      if (x == null || y == null) return;
+      ctx.save();
+      ctx.fillStyle = T.down;
+      ctx.beginPath();
+      [[0, 4], [6.5, 13], [2.5, 13], [2.5, 21], [-2.5, 21], [-2.5, 13], [-6.5, 13]]
+        .forEach(([dx, dy], i) => ctx[i ? 'lineTo' : 'moveTo'](x + dx, y + dy));
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = '700 13px "IBM Plex Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('Signal', x, y + 23);
+      ctx.restore();
+    });
+    const view = { zOrder: () => 'top', renderer: () => ({ draw }) };
+    main.attachPrimitive({ paneViews: () => [view] });
+    main.priceScale().applyOptions({ scaleMargins: { top: .2, bottom: .24 } });
+  }
   chart.panes().forEach((pane, index) => pane.setStretchFactor(D.panes[index].weight));
+
+  // Delivery %, written bottom-to-top above each candle. Hidden when bars are too close to read.
+  let showDelivery = D.delivery, redraw = () => {};
+  if (D.delivery) {
+    main.priceScale().applyOptions({ scaleMargins: { top: .24, bottom: D.marker ? .24 : D.volume ? .16 : .08 } });
+    const draw = target => target.useMediaCoordinateSpace(({ context: ctx }) => {
+      const scale = chart.timeScale();
+      const spacing = scale.logicalToCoordinate(1) - scale.logicalToCoordinate(0);
+      if (!showDelivery || !(spacing >= 8)) return;
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      rows.forEach(row => {
+        if (row.deliv_per == null) return;
+        const x = scale.timeToCoordinate(row.time);
+        const y = main.priceToCoordinate(D.style === 'line' ? row.close : row.high);
+        if (x == null || y == null) return;
+        const signal = D.marker && row.time === D.marker.time;
+        ctx.save();
+        ctx.translate(x, y - 5);
+        ctx.rotate(-Math.PI / 2);
+        ctx.font = `${signal ? 700 : 400} ${Math.min(11, Math.max(9, spacing - 1))}px "IBM Plex Sans", sans-serif`;
+        ctx.fillStyle = signal ? T.accent : T['text-2'];
+        ctx.fillText(row.deliv_per.toFixed(1), 0, 0);
+        ctx.restore();
+      });
+      ctx.restore();
+    });
+    const view = { zOrder: () => 'top', renderer: () => ({ draw }) };
+    main.attachPrimitive({ attached: ({ requestUpdate }) => { redraw = requestUpdate; }, paneViews: () => [view] });
+  }
 
   // Legends follow the crosshair and rest on the latest bar.
   const byTime = new Map(rows.map(row => [row.time, row]));
@@ -108,6 +159,7 @@ if (!L) {
       const { lines, compact: short } = D.panes[index];
       const items = lines.map(line => entry(line.label, row[line.key], short ? compact : index ? plain : price, line.color));
       if (!index) items.unshift(...[['O', 'open'], ['H', 'high'], ['L', 'low'], ['C', 'close']].map(([label, key]) => entry(label, row[key], price)));
+      if (!index && D.delivery) items.push(entry('Delivery %', row.deliv_per, plain));
       legends[index].style.top = top + 'px';
       legends[index].replaceChildren(...items);
       top += pane.getHeight() + 1;
@@ -125,11 +177,28 @@ if (!L) {
     button.onclick = () => {
       buttons.forEach(other => other.setAttribute('aria-pressed', other === button));
       if (!bars) return chart.timeScale().fitContent();
-      chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, Math.min(last - bars + 1, at - 6)), to: last + 6 });
+      let from = Math.max(0, Math.min(last - bars + 1, at - 6)), to = last + 6;
+      // With delivery numbers, keep the span to the chosen range so they stay readable.
+      if (D.delivery) {
+        from = Math.max(0, Math.min(last - bars + 1, at - Math.round(bars * .7)));
+        to = Math.min(last, from + bars - 1) + 6;
+      }
+      chart.timeScale().setVisibleLogicalRange({ from, to });
     };
     return button;
   });
-  buttons[D.range].click();
+  buttons[D.delivery ? 0 : D.range].click();
+  if (D.delivery) {
+    const toggle = bar.appendChild(document.createElement('button'));
+    toggle.textContent = 'Delivery %';
+    toggle.title = 'Numbers appear when candles are wide enough; zoom in or choose 3M';
+    toggle.setAttribute('aria-pressed', true);
+    toggle.onclick = () => {
+      showDelivery = !showDelivery;
+      toggle.setAttribute('aria-pressed', showDelivery);
+      redraw();
+    };
+  }
   const log = bar.appendChild(document.createElement('button'));
   log.textContent = 'Log scale';
   log.setAttribute('aria-pressed', false);

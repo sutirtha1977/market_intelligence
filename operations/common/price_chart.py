@@ -75,6 +75,7 @@ class ChartSpec:
     relative_strength: bool = False
     signal: SignalMark | None = field(default=None)
     volume_studies: bool = True  # False for markets without volume, such as forex
+    delivery_labels: bool = False  # delivery % written above each candle (India equity daily)
     # (column, colour) pairs that replace the default price line colours.
     # Colours are "green", "red", "blue" or "black", and follow the theme.
     line_colors: tuple[tuple[str, str], ...] = ()
@@ -170,7 +171,12 @@ def build_payload(
             ],
         })
 
+    # 0 means NSE published no figure, so it is left blank rather than shown as 0.
+    delivery = spec.delivery_labels and "deliv_per" in rows and bool((rows["deliv_per"] > 0).any())
     used = ["open", "high", "low", "close", "volume"]
+    if delivery:
+        used.append("deliv_per")
+        rows = rows.assign(deliv_per=rows["deliv_per"].where(rows["deliv_per"] > 0))
     used += [line["key"] for pane in panes for line in pane["lines"]]
     records = rows[list(dict.fromkeys(used))].copy()
     records.insert(0, "time", rows["date"].dt.strftime("%Y-%m-%d"))
@@ -179,6 +185,7 @@ def build_payload(
         "theme": palette,
         "style": "line" if spec.line_style else "candles",
         "volume": spec.volume_studies and VOLUME in spec.overlays,
+        "delivery": delivery,
         "decimals": display_decimals(rows[["open", "high", "low", "close"]].to_numpy().ravel()),
         "rows": json.loads(records.to_json(orient="records")),
         "panes": panes,

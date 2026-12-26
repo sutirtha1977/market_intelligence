@@ -11,7 +11,6 @@ from core.components import (
     empty_state,
     run_button,
     section_title,
-    signed_tone,
     stat_strip,
 )
 from operations.common.price_chart import (
@@ -21,12 +20,12 @@ from operations.common.price_chart import (
     SignalMark,
     indicator_columns,
     render_price_chart,
-    signal_bar,
 )
 from operations.common.queries import clear_market_caches, price_history_around, to_csv
 from services.scanners.registry import ScanDefinition
 
 CHART_OVERLAYS = ("SMA 20", "SMA 50", BOLLINGER, VOLUME)
+CHART_TIMEFRAME = "1d"  # daily bars, whatever timeframe the signal was found on
 
 _NUMBER = st.column_config.NumberColumn
 _COLUMNS = {
@@ -164,41 +163,35 @@ def _render_results(scan: ScanDefinition) -> None:
             )
 
 
-def move_since(entry: float, latest: float, short: bool) -> float:
-    """Percent move in the signal's favour."""
-    if not entry:
-        return 0.0
-    move = (latest / entry - 1) * 100
-    return -move if short else move
+def last_day_of_signal(date: pd.Timestamp, timeframe: str) -> pd.Timestamp:
+    """Last calendar day the signal bar covers. Weekly and monthly bars are dated at their start."""
+    if timeframe == "1wk":
+        return date + pd.Timedelta(days=6)
+    if timeframe == "1mo":
+        return date + pd.offsets.MonthEnd(0)
+    return date
 
 
 def _render_signal(scan: ScanDefinition, signal: pd.Series, asset_key: str) -> None:
-    timeframe, short = signal["Signal Timeframe"], scan.side == "Short"
+    short = scan.side == "Short"
+    signal_end = last_day_of_signal(signal["Signal Date"], signal["Signal Timeframe"])
     try:
         history = price_history_around(
-            asset_key, int(signal["ID"]), timeframe, signal["Signal Date"],
+            asset_key, int(signal["ID"]), CHART_TIMEFRAME, signal["Signal Date"],
             indicators=indicator_columns(CHART_OVERLAYS, relative_strength=True),
         )
     except Exception as exc:
         st.error(f"Price history could not be read. {exc}")
         return
     if history.empty:
-        empty_state("No price history", f"No {timeframe} bars are stored near this signal.")
+        empty_state("No price history", "No daily bars are stored near this signal.")
         return
 
-    entry = float(history["close"].iloc[signal_bar(history, signal["Signal Date"])])
-    latest = history.iloc[-1]
-    move = move_since(entry, float(latest["close"]), short)
-    stat_strip([
-        Stat(f"Move for the {scan.side.lower()} side", f"{move:+.2f}%",
-             f"to {latest['date']:%d %b %Y}", signed_tone(move)),
-        Stat("Close on signal bar", f"{entry:,.2f}", f"{signal['Signal Date']:%d %b %Y}"),
-        Stat("Last close shown", f"{latest['close']:,.2f}"),
-    ])
     render_price_chart(history, ChartSpec(
-        title=f"{signal['Symbol']}, {timeframe}",
-        timeframe=timeframe,
+        title=f"{signal['Symbol']}, {CHART_TIMEFRAME}",
+        timeframe=CHART_TIMEFRAME,
         overlays=CHART_OVERLAYS,
         relative_strength=True,
-        signal=SignalMark(signal["Signal Date"], float(signal["High"]), float(signal["Low"]), short),
-    ), height=620)
+        delivery_labels=True,
+        signal=SignalMark(signal_end, float(signal["High"]), float(signal["Low"]), short),
+    ), height=920)

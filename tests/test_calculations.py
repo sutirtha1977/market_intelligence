@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from operations.common.price_chart import RANGES
-from operations.common.scan_page import move_since
+from operations.common.scan_page import last_day_of_signal
 from operations.ops_nse.index_view import add_distances
 from operations.ops_nse.yearly_view import annual_returns
 from services.indicator.indicator_engine import calculate_indicators
@@ -81,12 +81,6 @@ def test_index_distances_handle_missing_reference():
     assert out["SRT range"].iloc[0] == 50
 
 
-def test_move_since_flips_for_shorts():
-    assert move_since(100, 90, short=False) == pytest.approx(-10)
-    assert move_since(100, 90, short=True) == pytest.approx(10)
-    assert move_since(0, 90, short=True) == 0
-
-
 @pytest.mark.parametrize(("moment", "holiday", "state"), [
     ("2026-12-23 09:15", False, "open"),
     ("2026-12-23 09:05", False, "pre"),
@@ -126,3 +120,10 @@ def test_one_year_range_matches_each_timeframe():
     assert dict(RANGES["1d"])["1Y"] == 252
     assert dict(RANGES["1wk"])["1Y"] == 52
     assert dict(RANGES["1mo"])["1Y"] == 12
+
+
+def test_weekly_signal_is_marked_at_the_end_of_its_week():
+    monday = pd.Timestamp("2026-12-14")
+    assert last_day_of_signal(monday, "1wk") == pd.Timestamp("2026-12-20")
+    assert last_day_of_signal(monday, "1d") == monday
+    assert last_day_of_signal(pd.Timestamp("2026-12-01"), "1mo") == pd.Timestamp("2026-12-31")
