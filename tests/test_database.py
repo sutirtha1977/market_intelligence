@@ -210,7 +210,7 @@ def test_price_history_window_and_columns(db, add_symbol):
 
     symbol_id = add_symbol(EQUITY, "AAA")
     history = fetch_price_history(EQUITY, symbol_id, bars=10, indicators=("rsi_9",))
-    assert list(history.columns) == ["date", "open", "high", "low", "close", "volume", "rsi_9"]
+    assert list(history.columns) == ["date", "open", "high", "low", "close", "volume", "deliv_per", "rsi_9"]
     assert len(history) == 10
     assert history["date"].is_monotonic_increasing
     window = fetch_price_history_around(EQUITY, symbol_id, "1d", "2026-06-01", days=7)
@@ -286,3 +286,54 @@ def test_price_tables_have_bhavdata_columns_defaulting_to_zero(db, add_symbol):
     add_symbol(EQUITY, "AAA", bars=3)
     rows = db(f"SELECT {', '.join(columns)} FROM {EQUITY}_price WHERE timeframe = '1d'")
     assert rows == [(0, 0, 0, 0, 0)] * 3
+
+
+# Eight flat weeks, then a signal week in the first week of 2026.
+_WEEK = {
+    "close": 100.0, "low": 95.0, "pct_price_change": 0.0, "sma_20": 90.0, "sma_50": 80.0,
+    "sma_100": 80.0, "sma_200": 80.0, "rsi_3": 40.0, "rsi_9": 40.0, "ema_rsi_9_3": 40.0,
+    "wma_rsi_9_21": 40.0, "obv": 1.0, "obv_sma_13": 5.0, "obv_sma_21": 99.0,
+}
+_SIGNAL_WEEK = _WEEK | {
+    "close": 101.0, "low": 95.0, "pct_price_change": 9.99, "sma_20": 91.0, "rsi_3": 70.0,
+    "rsi_9": 60.0, "ema_rsi_9_3": 55.0, "wma_rsi_9_21": 50.0, "obv": 10.0, "obv_sma_13": 9.0,
+}
+
+
+def test_weekly_long_rules_and_year_boundary(db, add_symbol):
+    from services.scanners.weekly_long.weekly_long_data_engine import weekly_long_data_engine
+
+    symbol_id = add_symbol(EQUITY, "AAA", bars=0)
+    price_columns = ("close", "low", "pct_price_change")
+    weeks = pd.date_range("2025-11-10", periods=9, freq="W-MON")
+    for number, day in enumerate(weeks):
+        row = _SIGNAL_WEEK if number == 8 else _WEEK
+        for table, columns in (
+            (f"{EQUITY}_price", price_columns),
+            (f"{EQUITY}_indicators", tuple(c for c in row if c not in price_columns)),
+        ):
+            db(
+                f"INSERT INTO {table} (symbol_id, timeframe, date, {', '.join(columns)}) "
+                f"VALUES (%s, '1wk', %s, {', '.join(['%s'] * len(columns))})",
+                (symbol_id, day.date(), *(row[c] for c in columns)),
+            )
+
+    def scan():
+        return weekly_long_data_engine(EQUITY, "2026-01-01", "2026-12-31")
+
+    found = scan()
+    assert len(found) == 1
+    assert (found["close_1w_ago"].iloc[0], found["min_low_4w_ago"].iloc[0]) == (100, 95)
+    assert found["signal_obv_sma_13"].iloc[0] == 9
+
+    breaking = {
+        "low": 96, "close": 99.5, "sma_20": 90, "rsi_3": 60, "rsi_9": 55, "ema_rsi_9_3": 50,
+        "obv": 9, "pct_price_change": 10, "sma_50": 101, "sma_100": 101, "sma_200": 101,
+    }
+    signal_date = weeks[8].date()
+    for column, value in breaking.items():
+        table = f"{EQUITY}_price" if column in price_columns else f"{EQUITY}_indicators"
+        update = f"UPDATE {table} SET {column} = %s WHERE symbol_id = %s AND date = %s"
+        db(update, (value, symbol_id, signal_date))
+        assert scan().empty, column
+        db(update, (_SIGNAL_WEEK[column], symbol_id, signal_date))

@@ -46,6 +46,6 @@ SCANNER_SIGNAL_COLUMNS_SQL = """
     i.rs_ma_falling AS signal_rs_ma_falling,
 
     i.obv AS signal_obv,
-    i.obv_sma_21 AS signal_obv_sma_13,
+    i.obv_sma_13 AS signal_obv_sma_13,
     i.obv_sma_21 AS signal_obv_sma_21
 """

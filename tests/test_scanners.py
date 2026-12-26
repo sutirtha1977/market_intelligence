@@ -9,13 +9,11 @@ from services.scanners.common.scanner_signal_store import normalize_bias, prepar
 from services.scanners.future_short.future_short_logic_engine import future_short_logic_engine
 from services.scanners.momentum_long.momentum_long_logic_engine import logic_engine as momentum
 from services.scanners.registry import SCANNERS, STRATEGIES, scanner_title
-from services.scanners.weekly_long.weekly_long_logic_engine import weekly_long_logic_engine
+from services.strategy.scanner_strategyI.strategy_logic_engine import logic_engine as strategy
 
-WEEKLY = {
-    "signal_low": 90, "min_low_4w_ago": 91, "sma_20_2w_ago": 95, "signal_sma_20": 96,
-    "signal_close": 100, "close_1w_ago": 100, "signal_rsi_3": 70, "signal_rsi_9": 60,
-    "signal_ema_rsi_9_3": 55, "signal_wma_rsi_9_21": 50, "signal_obv": 10,
-    "signal_obv_sma_13": 9, "signal_pct_price_change": 9.99,
+STRATEGY = {
+    "signal_volume": 101, "volume_1d_ago": 100, "signal_deliv_per": 51, "deliv_per_1d_ago": 50,
+    "signal_deliv_qty": 61, "deliv_qty_1d_ago": 60, "signal_close": 121, "close_1d_ago": 120,
 }
 MOMENTUM = {
     "previous_rsi_9": 40, "previous_wma_rsi_9_21": 41, "signal_rsi_9": 45,
@@ -31,9 +29,9 @@ SHORT = {
 
 
 @pytest.mark.parametrize(("logic", "row", "breaking"), [
-    (weekly_long_logic_engine, WEEKLY, {
-        "signal_low": 92, "sma_20_2w_ago": 96, "close_1w_ago": 101, "signal_rsi_3": 60,
-        "signal_obv": 9, "signal_pct_price_change": 10,
+    (strategy, STRATEGY, {
+        "signal_volume": 100, "signal_deliv_per": 50, "deliv_per_1d_ago": 0,
+        "signal_deliv_qty": 60, "deliv_qty_1d_ago": 0, "signal_close": 120,
     }),
     (momentum, MOMENTUM_PASS, {
         "previous_rsi_9": 41, "signal_rsi_9": 50, "signal_wma_rsi_9_21": 29,
@@ -153,6 +151,6 @@ def test_display_engine_shape():
 
 def test_catalogue():
     assert all(not scan.unavailable_reason and scan.rules for scan in SCANNERS)
-    assert "ce_direction" in STRATEGIES[0].unavailable_reason
+    assert all(not scan.unavailable_reason and scan.rules for scan in STRATEGIES)
     assert scanner_title("future_short") == "Futures short"
     assert scanner_title("retired_scan") == "Retired scan"  # still in stored signals

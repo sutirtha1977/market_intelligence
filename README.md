@@ -147,8 +147,8 @@ name contains `test`.
 
 See `docs/AUDIT_REPORT.md` for details and recommendations.
 
-- Strategy I needs Chandelier Exit indicators that the schema no longer stores,
-  so it is shown as unavailable.
+- Strategy I compares delivery figures, which exist for India equity only, from
+  October 2019.
 - `signal_obv_sma_13` currently carries the 21-period average.
 - Scans read one calendar year at a time, so Weekly long and Futures short
   cannot compare the first week of a year with the week before it.
