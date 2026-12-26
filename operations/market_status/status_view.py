@@ -8,6 +8,7 @@ import streamlit as st
 from config.logger import log
 from core.components import empty_state, title_html
 from operations.common.queries import upcoming_holidays
+from operations.market_status.movers_view import CACHED, show_movers
 from services.market import nse_status_service as nse
 from services.market.session_service import IST
 
@@ -167,10 +168,11 @@ def _fii_statistics() -> None:
 def handle_status_operations() -> None:
     with st.container(horizontal=True, horizontal_alignment="right"):
         if st.button("Refresh", icon=":material/refresh:"):
-            for cached in (_status, _activity, _stats):
+            for cached in (_status, _activity, _stats, *CACHED):
                 cached.clear()
     with st.container(key="panel_status_market"):
         _market_status()
+    show_movers()
     with st.container(key="panel_status_activity"):
         _fii_dii()
     with st.container(key="panel_status_stats"):

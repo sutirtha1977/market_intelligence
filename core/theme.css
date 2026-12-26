@@ -294,6 +294,32 @@
 .mi-stock .returns span, .mi-stock .figures span { display: block; color: var(--mi-text-2); font-size: .8rem; }
 .mi-stock .returns b, .mi-stock .figures b { font-size: 1.15rem; font-weight: 650; }
 
+/* ---------- breadth and movers ---------- */
+.mi-breadth { display: flex; flex-direction: column; gap: 10px; font-variant-numeric: tabular-nums; }
+.mi-breadth .line { display: grid; grid-template-columns: minmax(96px, 180px) 48px 1fr 48px; align-items: center; gap: 12px; font-size: .86rem; }
+.mi-breadth span { color: var(--mi-text); font-weight: 600; }
+.mi-breadth b { font-weight: 650; }
+.mi-breadth b.up { color: var(--mi-up); text-align: right; }
+.mi-breadth b.down { color: var(--mi-down); }
+.mi-breadth .bar { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: 99px; }
+.mi-breadth .a { background: var(--mi-up); }
+.mi-breadth .u { background: var(--mi-border); }
+.mi-breadth .d { background: var(--mi-down); }
+@media (max-width: 640px) {
+  .mi-breadth .line { grid-template-columns: 1fr auto auto; row-gap: 6px; }
+  .mi-breadth .bar { grid-column: 1 / -1; grid-row: 2; }
+}
+.mi-ranked { overflow-x: auto; }
+.mi-ranked table { width: 100%; margin: 0 !important; border-collapse: collapse; color: var(--mi-text); font-size: .86rem; font-variant-numeric: tabular-nums; }
+.mi-ranked th, .mi-ranked td { padding: 8px 8px !important; border: 0 !important; border-bottom: 1px solid var(--mi-border) !important; text-align: right; white-space: nowrap; }
+.mi-ranked th:first-child { text-align: left; }
+.mi-ranked thead th { color: var(--mi-text-2); font-size: .78rem; font-weight: 600; }
+.mi-ranked tbody th { font-weight: 650; }
+.mi-ranked tbody th span { display: inline-block; width: 24px; color: var(--mi-muted); font-weight: 400; }
+.mi-ranked em { display: inline-block; min-width: 68px; padding: 2px 8px; border-radius: 6px; background: var(--mi-surface-alt); font-style: normal; font-weight: 650; }
+.mi-ranked em.up { background: var(--mi-up-soft); color: var(--mi-up); }
+.mi-ranked em.down { background: var(--mi-down-soft); color: var(--mi-down); }
+
 /* ---------- blocking overlay while an operation runs ---------- */
 .mi-busy { position: fixed; inset: 0; z-index: 999990; background: rgba(11, 15, 23, .28); cursor: wait; }
 .mi-busy-card {
