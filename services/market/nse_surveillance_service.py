@@ -3,17 +3,17 @@
 In financeindia 0.5.0 `get_asm_stocks` returns only the long-term ASM list, and
 `get_short_ban_stocks` is the same request as `get_fo_sec_ban`. Short-term ASM is
 therefore read from NSE's daily indicator file, `get_surveillance_indicators`.
+The F&O ban list comes from NSE's daily ban file, `get_fo_ban_list_raw`, because
+the live `get_fo_sec_ban` answer came back with no stocks while the file had five.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from config.logger import log
 
 # The client is shared with Market Status, so NSE's cookies are reused.
 from services.market import nse_status_service as nse
-
-BAN_INDEX = "SECURITIES IN F&O BAN PERIOD"
 
 
 def get_asm_stocks() -> list[dict[str, Any]]:
@@ -33,30 +33,45 @@ def get_gsm_stocks() -> list[dict[str, Any]]:
     ]
 
 
-def ban_rows(answer: Any) -> list[dict[str, Any]]:
-    """Securities from NSE's ban list answer. An unfamiliar answer raises."""
-    items = answer.get("data") if isinstance(answer, dict) else answer
-    if not isinstance(items, list):
-        raise ValueError("The F&O ban list has an unfamiliar layout")
+def ban_rows(content: bytes) -> list[dict[str, Any]]:
+    """Securities in NSE's ban file: a title naming the trade date, then `1,SYMBOL` lines."""
+    lines = [line.strip() for line in content.decode("utf-8-sig").splitlines() if line.strip()]
+    if not lines or not lines[0].lower().startswith("securities in ban for trade date"):
+        raise ValueError("The F&O ban file has an unfamiliar layout")
+    traded = lines[0].rstrip(":").split()[-1].title()
     rows = []
-    for item in items:
-        if not isinstance(item, dict):
-            raise ValueError("The F&O ban list has an unfamiliar layout")
-        symbol = item.get("symbol")
-        if not symbol or symbol == BAN_INDEX:  # NSE can lead with an index summary row
-            continue
-        rows.append({
-            "Symbol": symbol,
-            "Company": (item.get("meta") or {}).get("companyName"),
-            "Last price": nse._number(item.get("lastPrice")),
-            "Change %": nse._number(item.get("pChange")),
-        })
+    for line in lines[1:]:
+        number, _, symbol = line.partition(",")
+        if not number.strip().isdigit() or not symbol.strip():
+            raise ValueError("The F&O ban file has an unfamiliar layout")
+        rows.append({"Symbol": symbol.strip(), "Trade date": traded})
     return rows
 
 
-def get_fo_sec_ban() -> list[dict[str, Any]]:
-    """Securities currently in the F&O ban period."""
-    return ban_rows(nse._client().get_fo_sec_ban())
+def ban_days(today: date, holidays: set[date]) -> list[date]:
+    """Trade dates to try, newest first: NSE publishes the next day's file in the evening."""
+    ahead, day = [], today
+    while len(ahead) < 2:
+        day += timedelta(days=1)
+        if day.weekday() < 5 and day not in holidays:
+            ahead.append(day)
+    return ahead[::-1] + nse.candidate_days(today, holidays)
+
+
+def get_fo_ban_stocks(today: date, holidays: set[date]) -> list[dict[str, Any]]:
+    """The newest published F&O ban list."""
+    client = nse._client()
+    failure: Exception | None = None
+    for day in ban_days(today, holidays):
+        try:
+            content = client.get_fo_ban_list_raw(f"{day:%d-%m-%Y}")
+        except Exception as exc:
+            if not nse._no_file(exc):
+                raise  # NSE is refusing or unreachable; earlier days would fail too
+            failure = exc
+            continue
+        return ban_rows(content)
+    raise LookupError("No F&O ban file found for recent trading days") from failure
 
 
 def short_term_rows(columns: dict[str, list[str]], day: date) -> list[dict[str, Any]]:

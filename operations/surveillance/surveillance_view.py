@@ -17,7 +17,6 @@ from services.market.session_service import IST
 # Short caches keep the number of requests to NSE low.
 _asm = st.cache_data(ttl="15m", show_spinner="Asking NSE...")(nse.get_asm_stocks)
 _gsm = st.cache_data(ttl="15m", show_spinner="Asking NSE...")(nse.get_gsm_stocks)
-_ban = st.cache_data(ttl="5m", show_spinner="Asking NSE...")(nse.get_fo_sec_ban)
 
 
 @st.cache_data(ttl="15m", show_spinner="Looking for the latest surveillance file...")
@@ -25,15 +24,26 @@ def _short_file(today, holidays):
     return nse.get_short_term_stocks(today, set(holidays))
 
 
-def _short():
-    try:
-        holidays = tuple(row["holiday_date"] for row in upcoming_holidays())
-    except Exception:
-        holidays = ()  # a missing file still moves on to the day before
-    return _short_file(datetime.now(IST).date(), holidays)
+@st.cache_data(ttl="5m", show_spinner="Looking for the latest F&O ban list...")
+def _ban_file(today, holidays):
+    return nse.get_fo_ban_stocks(today, set(holidays))
 
 
-_short.clear = _short_file.clear
+def _dated(cached):
+    """A reader that asks `cached` for today's list."""
+    def read():
+        try:
+            holidays = tuple(row["holiday_date"] for row in upcoming_holidays())
+        except Exception:
+            holidays = ()  # a missing file still moves on to another day
+        return cached(datetime.now(IST).date(), holidays)
+
+    read.clear = cached.clear
+    return read
+
+
+_short = _dated(_short_file)
+_ban = _dated(_ban_file)
 
 # name, what it means, reader, column holding the stage
 LISTS = (

@@ -99,7 +99,8 @@
 .mi-news a:hover { color: var(--mi-accent) !important; text-decoration: underline; }
 
 /* ---------- profile facts ---------- */
-.mi-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px 28px; }
+.mi-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.mi-facts section { padding: 12px 16px; border: 1px solid var(--mi-border); border-radius: 12px; }
 .mi-facts h3 { margin: 0; padding-bottom: 6px !important; border-bottom: 2px solid var(--mi-border); color: var(--mi-text); font-size: .93rem; font-weight: 650; }
 .mi-facts dl { margin: 0; padding: 0; }
 .mi-facts dt, .mi-facts dd { padding: 0 !important; margin: 0 !important; }
@@ -262,6 +263,36 @@
 .mi-watch-table .low { background: var(--mi-surface-alt); color: var(--mi-text-2); }
 .mi-watch-table .mid { background: color-mix(in srgb, var(--mi-section) 18%, var(--mi-surface)); color: color-mix(in srgb, var(--mi-section) 60%, var(--mi-text)); }
 .mi-watch-table .high { background: var(--mi-down-soft); color: var(--mi-down); }
+
+/* ---------- equity data ---------- */
+.mi-counts { display: flex; flex-wrap: wrap; gap: 4px 22px; padding-top: 10px; border-top: 1px solid var(--mi-border); color: var(--mi-text-2); font-size: .86rem; }
+.mi-counts b { color: var(--mi-text); font-weight: 650; font-variant-numeric: tabular-nums; }
+.mi-stock { display: flex; flex-direction: column; gap: 18px; color: var(--mi-text); font-variant-numeric: tabular-nums; }
+.mi-stock .top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.mi-stock .mark { display: grid; flex: none; width: 48px; height: 48px; place-items: center; border-radius: 12px; background: var(--mi-section); color: var(--mi-surface); font-weight: 650; }
+.mi-stock .who { flex: 1 1 220px; min-width: 0; }
+.mi-stock h2 { margin: 0; padding: 0 !important; color: var(--mi-text); font-size: 1.5rem; font-weight: 650; line-height: 1.2; }
+.mi-stock p { margin: 0 0 8px; color: var(--mi-text-2); font-size: .93rem; }
+.mi-stock .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.mi-stock em { padding: 2px 9px; border-radius: 6px; background: var(--mi-surface-alt); color: var(--mi-text-2); font-size: .76rem; font-style: normal; font-weight: 600; }
+.mi-stock em.on { background: var(--mi-up-soft); color: var(--mi-up); }
+.mi-stock em.fut { background: var(--mi-warn-soft); color: var(--mi-warn); }
+.mi-stock .price { display: grid; grid-template-columns: auto auto; justify-content: end; align-items: center; gap: 2px 10px; text-align: right; }
+.mi-stock .price b { font-size: 2rem; font-weight: 650; line-height: 1.1; }
+.mi-stock .price .move { padding: 3px 10px; border-radius: 99px; background: var(--mi-surface-alt); font-size: .86rem; font-weight: 650; }
+.mi-stock .price .move.mi-up { background: var(--mi-up-soft); }
+.mi-stock .price .move.mi-down { background: var(--mi-down-soft); }
+.mi-stock .price small { grid-column: 1 / -1; color: var(--mi-text-2); font-size: .8rem; }
+.mi-stock .ends { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; color: var(--mi-text-2); font-size: .8rem; }
+.mi-stock .ends b { display: block; color: var(--mi-text); font-size: .93rem; font-weight: 650; }
+.mi-stock .ends span:last-child { text-align: right; }
+.mi-stock .track { position: relative; height: 8px; margin-top: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--mi-down-soft), var(--mi-surface-alt), var(--mi-up-soft)); }
+.mi-stock .track i { position: absolute; top: -3px; width: 14px; height: 14px; margin-left: -7px; border: 3px solid var(--mi-surface); border-radius: 50%; background: var(--mi-accent); box-shadow: 0 0 0 1px var(--mi-accent); }
+.mi-stock .returns, .mi-stock .figures { display: flex; flex-wrap: wrap; gap: 1px; overflow: hidden; border: 1px solid var(--mi-border); border-radius: 12px; background: var(--mi-border); }
+.mi-stock .returns div { flex: 1 1 96px; padding: 10px 14px; background: var(--mi-surface); }
+.mi-stock .figures div { flex: 1 1 150px; padding: 10px 14px; background: var(--mi-surface); }
+.mi-stock .returns span, .mi-stock .figures span { display: block; color: var(--mi-text-2); font-size: .8rem; }
+.mi-stock .returns b, .mi-stock .figures b { font-size: 1.15rem; font-weight: 650; }
 
 /* ---------- blocking overlay while an operation runs ---------- */
 .mi-busy { position: fixed; inset: 0; z-index: 999990; background: rgba(11, 15, 23, .28); cursor: wait; }

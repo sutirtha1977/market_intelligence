@@ -9,22 +9,27 @@ from operations.surveillance.surveillance_view import distribution, level, match
 from services.market import nse_status_service
 from services.market import nse_surveillance_service as service
 
+BAN_FILE = b"Securities in Ban For Trade Date 28-DEC-2026:\n1,AAA\n2,BBB\n"
 
-def test_ban_rows_skips_the_index_summary():
-    answer = {"data": [
-        {"symbol": "SECURITIES IN F&O BAN PERIOD"},
-        {"symbol": "AAA", "lastPrice": "1,200.5", "pChange": -1.2,
-         "meta": {"companyName": "Aaa Ltd"}},
-    ]}
-    assert service.ban_rows(answer) == [
-        {"Symbol": "AAA", "Company": "Aaa Ltd", "Last price": 1200.5, "Change %": -1.2}
+
+def test_ban_file_is_read_with_its_trade_date():
+    assert service.ban_rows(BAN_FILE) == [
+        {"Symbol": "AAA", "Trade date": "28-Dec-2026"},
+        {"Symbol": "BBB", "Trade date": "28-Dec-2026"},
     ]
+    assert service.ban_rows(BAN_FILE.splitlines()[0]) == []
 
 
-@pytest.mark.parametrize("answer", [{"message": "blocked"}, {"data": ["AAA"]}, None])
-def test_ban_rows_rejects_an_unfamiliar_answer(answer):
+@pytest.mark.parametrize("content", [b"", b"<html>blocked</html>", BAN_FILE + b"oops\n"])
+def test_ban_rows_rejects_an_unfamiliar_file(content):
     with pytest.raises(ValueError):
-        service.ban_rows(answer)
+        service.ban_rows(content)
+
+
+def test_ban_list_looks_at_the_next_trading_day_first():
+    # Friday 25 December 2026 is a holiday, so after Thursday comes Monday.
+    days = service.ban_days(date(2026, 12, 24), {date(2026, 12, 25)})
+    assert days[:3] == [date(2026, 12, 29), date(2026, 12, 28), date(2026, 12, 24)]
 
 
 def test_lists_are_read_from_the_client(monkeypatch):

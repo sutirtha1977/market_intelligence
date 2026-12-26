@@ -8,13 +8,11 @@ import streamlit as st
 
 from config.db_config import ASSET_CHOICE_MAP
 from core.components import (
-    Stat,
     display_decimals,
     empty_state,
     format_price,
     section_title,
     signed_tone,
-    stat_strip,
 )
 from operations.common.price_chart import (
     BOLLINGER,
@@ -72,8 +70,8 @@ def _turn_page(step: int) -> None:
     st.session_state.symbols_page += step
 
 
-def _directory(asset_key: str, filters: dict[str, Any]) -> int | None:
-    """Directory table and pager. Returns the selected symbol_id."""
+def _directory(asset_key: str, filters: dict[str, Any]) -> tuple[int | None, int | None]:
+    """Directory table and pager. Returns (selected symbol_id, first symbol_id shown)."""
     signature = (asset_key, *filters.values())
     if st.session_state.get("symbols_signature") != signature:
         st.session_state.symbols_signature = signature
@@ -83,42 +81,141 @@ def _directory(asset_key: str, filters: dict[str, Any]) -> int | None:
     section_title("Directory", f"{result['total_records']:,} symbols")
     if not result["records"]:
         empty_state("No symbols match", "Clear a filter or try a shorter search.")
-        return None
+        return None, None
     page, pages = result["page"], result["total_pages"]
     selection = st.dataframe(
         pd.DataFrame(result["records"]),
         hide_index=True,
-        height=560,
-        column_order=["symbol", "name", "sector", "marketCap", "exchange", "is_active", "is_future"],
+        height=min(720, 40 * len(result["records"]) + 43),
+        row_height=40,
+        column_order=["symbol", "name", "marketCap"],
         column_config={
-            "symbol": st.column_config.TextColumn("Symbol", pinned=True, width=120),
-            "name": st.column_config.TextColumn("Name", width="medium"),
-            "sector": st.column_config.TextColumn("Sector"),
-            "marketCap": st.column_config.NumberColumn("Market cap", format="compact", width="small"),
-            "exchange": st.column_config.TextColumn("Exchange", width="small"),
-            "is_active": st.column_config.CheckboxColumn("Active", width="small"),
-            "is_future": st.column_config.CheckboxColumn("Futures", width="small"),
+            "symbol": st.column_config.TextColumn("Symbol", pinned=True, width=100),
+            "name": st.column_config.TextColumn("Company", width=170),
+            "marketCap": st.column_config.NumberColumn("Market cap", format="compact", width=80),
         },
         on_select="rerun",
         selection_mode="single-row",
         key=f"symbols_table_{hash(signature)}_{page}",
         alt="Symbol directory",
     )
-    previous_col, label_col, next_col = st.columns(3, vertical_alignment="center")
-    previous_col.button(
-        "Previous", icon=":material/chevron_left:", disabled=page <= 1,
-        on_click=_turn_page, args=(-1,), width="stretch", key="symbols_previous",
-    )
-    label_col.markdown(f"Page {page} of {pages}", text_alignment="center")
-    next_col.button(
-        "Next", icon=":material/chevron_right:", icon_position="right", disabled=page >= pages,
-        on_click=_turn_page, args=(1,), width="stretch", key="symbols_next",
-    )
+    with st.container(horizontal=True, horizontal_alignment="distribute",
+                      vertical_alignment="center"):
+        st.button(
+            "Previous", icon=":material/chevron_left:", disabled=page <= 1,
+            on_click=_turn_page, args=(-1,), key="symbols_previous",
+        )
+        st.caption(f"Page {page} of {pages}", width="content")
+        st.button(
+            "Next", icon=":material/chevron_right:", icon_position="right",
+            disabled=page >= pages, on_click=_turn_page, args=(1,), key="symbols_next",
+        )
     rows = selection.selection.rows
-    return result["records"][rows[0]]["symbol_id"] if rows else None
+    first = result["records"][0]["symbol_id"]
+    return (result["records"][rows[0]]["symbol_id"] if rows else None), first
 
 
 # ---------------------------------------------------------------- detail
+
+# label, trading days back
+PERIODS = (("1 week", 5), ("1 month", 21), ("3 months", 63), ("6 months", 126), ("1 year", 252))
+KEY_FIGURES = (
+    ("Market cap", "marketCap"), ("Trailing P/E", "trailingPE"), ("Price / book", "priceToBook"),
+    ("Return on equity", "returnOnEquity"), ("Debt / equity", "debtToEquity"), ("Beta", "beta"),
+)
+
+
+def period_returns(closes: pd.Series) -> list[tuple[str, float | None]]:
+    """Percentage change over each period, or None where history is too short."""
+    returns = []
+    for label, back in PERIODS:
+        then = closes.iloc[-1 - back] if len(closes) > back else None
+        change = (closes.iloc[-1] / then - 1) * 100 if then and pd.notna(then) else None
+        returns.append((label, None if change is None or pd.isna(change) else float(change)))
+    return returns
+
+
+def year_range(details: dict[str, Any], history: pd.DataFrame) -> tuple[float, float] | None:
+    """52-week low and high: from the company profile, else from a year of stored bars."""
+    low, high = details.get("fiftyTwoWeekLow"), details.get("fiftyTwoWeekHigh")
+    if is_missing(low) or is_missing(high):
+        if len(history) < 240:
+            return None
+        year = history.tail(252)
+        low, high = year["low"].min(), year["high"].max()
+    low, high = float(low), float(high)
+    if history.empty:
+        return low, high
+    # A stored profile can be older than the prices, so today's close may lie outside it.
+    last = float(history["close"].iloc[-1])
+    return min(low, last), max(high, last)
+
+
+def _tone_class(value: float | None) -> str:
+    tone = signed_tone(value)
+    return f" mi-{tone}" if tone else ""
+
+
+def _hero(details: dict[str, Any], history: pd.DataFrame) -> str:
+    symbol = str(details["symbol"] or "?")
+    chips = [details.get("exchange"), details.get("sector"), details.get("industry")]
+    tags = "".join(f"<em>{escape(str(c))}</em>" for c in chips if not is_missing(c))
+    tags += f'<em class="{"on" if details["is_active"] else ""}">' \
+            f'{"Active" if details["is_active"] else "Inactive"}</em>'
+    if details["is_future"]:
+        tags += '<em class="fut">Futures</em>'
+
+    price = ""
+    if not history.empty:
+        closes = history["close"]
+        decimals = display_decimals(history[["high", "low", "close"]].tail(60).to_numpy().ravel())
+        change = None
+        if len(closes) > 1 and closes.iloc[-2]:
+            change = float((closes.iloc[-1] / closes.iloc[-2] - 1) * 100)
+        moved = "" if change is None else (
+            f'<span class="move{_tone_class(change)}">{change:+.2f}%</span>'
+        )
+        price = (
+            f'<div class="price"><b>{escape(format_price(closes.iloc[-1], decimals))}</b>{moved}'
+            f'<small>Close on {history["date"].iloc[-1]:%d %b %Y}</small></div>'
+        )
+
+    span = year_range(details, history)
+    ranged = ""
+    if span and not history.empty and span[1] > span[0]:
+        low, high = span
+        last = float(history["close"].iloc[-1])
+        at = (last - low) / (high - low) * 100
+        decimals = display_decimals([low, high, last])
+        ranged = (
+            f'<div class="range"><div class="ends"><span>52-week low<b>'
+            f"{escape(format_price(low, decimals))}</b></span><span>{(last / high - 1) * 100:+.1f}% "
+            f"from high</span><span>52-week high<b>{escape(format_price(high, decimals))}</b></span>"
+            f'</div><div class="track"><i style="left:{at:.1f}%"></i></div></div>'
+        )
+
+    returns = ""
+    if not history.empty:
+        cells = "".join(
+            f'<div><span>{label}</span><b class="{_tone_class(value).strip()}">'
+            f'{"—" if value is None else f"{value:+.1f}%"}</b></div>'
+            for label, value in period_returns(history["close"])
+        )
+        returns = f'<div class="returns">{cells}</div>'
+
+    figures = [(label, column) for label, column in KEY_FIGURES if not is_missing(details.get(column))]
+    facts = "".join(
+        f"<div><span>{label}</span><b>{escape(format_field(column, details[column]))}</b></div>"
+        for label, column in figures
+    )
+    facts = f'<div class="figures">{facts}</div>' if facts else ""
+
+    return (
+        f'<div class="mi-stock"><div class="top"><span class="mark">{escape(symbol[:2])}</span>'
+        f'<div class="who"><h2>{escape(symbol)}</h2><p>{escape(str(details["name"] or ""))}</p>'
+        f'<div class="tags">{tags}</div></div>{price}</div>{ranged}{returns}{facts}</div>'
+    )
+
 
 def _profile(details: dict[str, Any]) -> None:
     def cell(label: str, column: str, text: str) -> str:
@@ -160,16 +257,6 @@ def _price(asset_key: str, details: dict[str, Any]) -> None:
             "candlestick_chart",
         )
         return
-    closes = history["close"]
-    change = (closes.iloc[-1] / closes.iloc[-2] - 1) * 100 if len(closes) > 1 and closes.iloc[-2] else None
-    decimals = display_decimals(history[["high", "low", "close"]].to_numpy().ravel())
-    stat_strip([
-        Stat("Last close", format_price(closes.iloc[-1], decimals), f"{history['date'].iloc[-1]:%d %b %Y}"),
-        Stat("Change on previous bar", f"{change:+.2f}%" if change is not None else "—",
-             tone=signed_tone(change)),
-        Stat("High in view", format_price(history["high"].max(), decimals)),
-        Stat("Low in view", format_price(history["low"].min(), decimals)),
-    ])
     render_price_chart(history, ChartSpec(
         title=f"{details['symbol']}, {timeframe}", timeframe=timeframe, overlays=CHART_OVERLAYS,
     ), height=600)
@@ -180,32 +267,29 @@ def _detail(asset_key: str, symbol_id: int) -> None:
     if not details:
         empty_state("Symbol not found", "It may have been removed. Select another row.")
         return
-    title_col, badge_col = st.columns([3, 1.2], vertical_alignment="center")
-    with title_col:
-        section_title(details["symbol"] or "Unnamed symbol", details["name"] or "")
-    with badge_col, st.container(horizontal=True, horizontal_alignment="right"):
-        active = details["is_active"]
-        st.badge("Active" if active else "Inactive", color="green" if active else "gray")
-        if details["is_future"]:
-            st.badge("Futures", color="orange")
-    stat_strip([
-        Stat("Market cap", format_field("marketCap", details["marketCap"])),
-        Stat("Trailing P/E", format_field("trailingPE", details["trailingPE"])),
-        Stat("Beta", format_field("beta", details["beta"])),
-        Stat("52-week range", " – ".join(
-            format_field(c, details[c]) for c in ("fiftyTwoWeekLow", "fiftyTwoWeekHigh")
-        ) if not is_missing(details["fiftyTwoWeekLow"]) else "—"),
-    ])
-    profile, price = st.tabs(["Profile", "Price and indicators"], key="symbols_view", on_change="rerun")
-    if profile.open:
-        with profile:
-            _profile(details)
-    if price.open:
-        with price:
-            _price(asset_key, details)
+    history = price_history(asset_key, symbol_id, "1d", bars=260)
+    with st.container(key="panel_symbol_hero"):
+        st.html(_hero(details, history))
+    with st.container(key="panel_symbol_detail"):
+        price, profile = st.tabs(
+            ["Price and indicators", "Company profile"], key="symbols_view", on_change="rerun"
+        )
+        if price.open:
+            with price:
+                _price(asset_key, details)
+        if profile.open:
+            with profile:
+                _profile(details)
 
 
 # ---------------------------------------------------------------- page
+
+def _counts(overview: dict[str, Any]) -> str:
+    """The size of the chosen market in one line."""
+    parts = (("symbols", "total"), ("active", "active"), ("inactive", "inactive"),
+             ("with company profile", "with_info"))
+    spans = "".join(f"<span><b>{overview[key]:,}</b> {label}</span>" for label, key in parts)
+    return f'<div class="mi-counts">{spans}</div>'
 
 def handle_symbols_operations() -> None:
     with st.container(key="panel_symbol_filters"):
@@ -220,23 +304,12 @@ def handle_symbols_operations() -> None:
             st.error(f"Symbols could not be read. {exc}")
             return
         filters = _filters(asset_key, overview)
+        st.html(_counts(overview))
 
-    total = overview["total"]
-
-    def share(count: int) -> str:
-        return f"{count / total * 100:.0f}% of the market" if total else ""
-
-    stat_strip([
-        Stat("Symbols", f"{total:,}", f"in {label}"),
-        Stat("Active", f"{overview['active']:,}", share(overview["active"])),
-        Stat("Inactive", f"{overview['inactive']:,}", share(overview["inactive"])),
-        Stat("With company profile", f"{overview['with_info']:,}", share(overview["with_info"])),
-    ])
-
-    directory_col, detail_col = st.columns([5, 6], gap="medium")
+    directory_col, detail_col = st.columns([4, 7], gap="medium")
     with directory_col, st.container(key="panel_directory"):
         try:
-            picked = _directory(asset_key, filters)
+            picked, first = _directory(asset_key, filters)
         except Exception as exc:
             st.error(f"The directory could not be read. {exc}")
             return
@@ -244,16 +317,14 @@ def handle_symbols_operations() -> None:
     if picked is not None:
         st.session_state.symbols_selected = (asset_key, picked)
     selected = st.session_state.get("symbols_selected")
+    # Until a row is picked, the first one is open.
+    shown = selected[1] if selected and selected[0] == asset_key else first
     with detail_col:
-        if not selected or selected[0] != asset_key:
-            empty_state(
-                "No symbol selected",
-                "Select a row to see its profile, valuation and price chart.",
-                "candlestick_chart",
-            )
+        if shown is None:
+            empty_state("No symbol to show", "Clear a filter or try a shorter search.",
+                        "candlestick_chart")
             return
-        with st.container(key="panel_symbol_detail"):
-            try:
-                _detail(asset_key, selected[1])
-            except Exception as exc:
-                st.error(f"This symbol could not be read. {exc}")
+        try:
+            _detail(asset_key, shown)
+        except Exception as exc:
+            st.error(f"This symbol could not be read. {exc}")
