@@ -1,10 +1,10 @@
-"""Headline indices and the biggest movers in each NSE index group."""
+"""NSE overview: headline indices, then every index ranked by colour."""
 
 import streamlit as st
 
 from config.db_config import NSE_INDEX
-from core.components import empty_state, stat_strip
-from operations.common.market_summary import headline, mover_panels, period_switch
+from core.components import empty_state
+from operations.common.market_summary import card_row, headline_card, market_panel, pulse_heading
 from operations.common.queries import global_market_table
 
 VIX = "India VIX"
@@ -18,7 +18,9 @@ HEADLINES = (
     (VIX, VIX),
 )
 # Panel order. Groups not listed here follow alphabetically.
-GROUPS = ("Broad Market Index", "Sectoral Index", "Derivative Index")
+SECTORS = "Sectoral Index"
+GROUPS = (SECTORS, "Broad Market Index", "Derivative Index")
+TITLES = {SECTORS: "Sectors", "Broad Market Index": "Broad market", "Derivative Index": "Derivative indices"}
 
 
 def display_nse_overview() -> None:
@@ -34,13 +36,14 @@ def display_nse_overview() -> None:
             "monitoring",
         )
         return
-    stat_strip([headline(label, frame, symbol, toned=symbol != VIX) for label, symbol in HEADLINES])
-
     ranked = frame[frame["symbol"] != VIX]  # a volatility gauge, not an index to rank
+    sectors = ranked[ranked["group"] == SECTORS]
+    period = pulse_heading(sectors if len(sectors) > 1 else ranked, "nse_period")
+    card_row([headline_card(label, NSE_INDEX, frame, symbol, toned=symbol != VIX)
+              for label, symbol in HEADLINES])
+
     present = set(ranked["group"])
     groups = [g for g in GROUPS if g in present] + sorted(present - set(GROUPS))
-    mover_panels(
-        {g.removesuffix(" Index"): ranked[ranked["group"] == g] for g in groups},
-        period_switch("nse_period"),
-        "nse",
-    )
+    for number, group in enumerate(groups):
+        with st.container(key=f"panel_nse_{number}"):
+            market_panel(TITLES.get(group, group), ranked[ranked["group"] == group], period)

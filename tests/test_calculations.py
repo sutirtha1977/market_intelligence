@@ -8,7 +8,7 @@ import pytest
 
 from operations.common.price_chart import RANGES
 from operations.common.scan_workstation import last_day_of_signal
-from operations.ops_nse.index_view import add_distances
+from operations.ops_nse.index_view import add_distances, srt_tone
 from operations.ops_nse.yearly_view import annual_returns
 from services.indicator.indicator_engine import calculate_indicators
 from services.indicator.rs_engine import LOOKBACK, calculate_all_symbols
@@ -127,3 +127,9 @@ def test_weekly_signal_is_marked_at_the_end_of_its_week():
     assert last_day_of_signal(monday, "1wk") == pd.Timestamp("2026-12-20")
     assert last_day_of_signal(monday, "1d") == monday
     assert last_day_of_signal(pd.Timestamp("2026-12-01"), "1mo") == pd.Timestamp("2026-12-31")
+
+
+def test_srt_tone_follows_the_bands():
+    assert [srt_tone(v) for v in (0.89, 0.9, 1.19, 1.2, float("nan"))] == [
+        "up", "warn", "warn", "down", "",
+    ]

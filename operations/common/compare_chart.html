@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--surface); color: var(--text); font: 13px "IBM Plex Sans", -apple-system, "Segoe UI", Arial, sans-serif; }
+  #wrap { position: relative; height: 100%; }
+  #chart { position: absolute; inset: 0; }
+  .legend { position: absolute; left: 8px; z-index: 3; color: var(--text-2); pointer-events: none; }
+  .legend b { margin-left: 6px; color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .legend span { margin-left: 10px; font-size: 12px; }
+  #error { padding: 40px 20px; text-align: center; color: var(--text-2); }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="chart"></div></div>
+<script src="__LIBRARY__" integrity="__INTEGRITY__" crossorigin="anonymous"></script>
+<script>
+const D = __DATA__, T = D.theme, L = window.LightweightCharts;
+for (const [name, value] of Object.entries(T)) document.documentElement.style.setProperty('--' + name, value);
+const wrap = document.getElementById('wrap');
+if (!L) {
+  wrap.innerHTML = '<div id="error">The chart library could not load. Check your internet connection, then reload the page.</div>';
+} else {
+  const rows = D.rows, last = rows.length - 1;
+  const chart = L.createChart(document.getElementById('chart'), {
+    autoSize: true,
+    layout: { background: { color: T.surface }, textColor: T['text-2'], fontSize: 11, fontFamily: '"IBM Plex Sans", sans-serif', panes: { separatorColor: T.border } },
+    grid: { vertLines: { color: T['surface-alt'] }, horzLines: { color: T['surface-alt'] } },
+    crosshair: { mode: L.CrosshairMode.Magnet, vertLine: { color: T['text-2'], width: 1, style: L.LineStyle.Solid } },
+    rightPriceScale: { borderColor: T.border, minimumWidth: 72 },
+    timeScale: { borderColor: T.border, minBarSpacing: 0.01 },
+  });
+  // Leave the wheel to the page. Ctrl, Cmd or pinch still zooms.
+  wrap.addEventListener('wheel', event => {
+    if (!event.ctrlKey && !event.metaKey) event.stopPropagation();
+  }, { capture: true });
+
+  const decimals = [2, D.decimals];
+  const series = ['srt', 'close'].map((key, index) => {
+    const line = chart.addSeries(L.LineSeries, {
+      color: T.text, lineWidth: 2, priceLineVisible: false, crosshairMarkerRadius: 5,
+      priceFormat: { type: 'price', precision: decimals[index], minMove: 10 ** -decimals[index] },
+    }, index);
+    line.setData(rows.map(row => row[key] == null ? { time: row.time } : { time: row.time, value: row[key] }));
+    return line;
+  });
+  // Keep the historical high and low in view, whatever span is shown.
+  const values = D.levels.map(level => level.value);
+  if (values.length) series[0].applyOptions({ autoscaleInfoProvider: original => {
+    const shown = original()?.priceRange;
+    return { priceRange: {
+      minValue: Math.min(...values, shown ? shown.minValue : Infinity),
+      maxValue: Math.max(...values, shown ? shown.maxValue : -Infinity),
+    } };
+  } });
+  D.levels.forEach(level => series[0].createPriceLine({
+    price: level.value, color: level.color, title: level.title, lineWidth: 1,
+    lineStyle: L.LineStyle.Dashed, axisLabelVisible: true,
+  }));
+  chart.panes().forEach(pane => pane.setStretchFactor(1));
+  chart.timeScale().fitContent();
+
+  // One legend per pane: both show the values on the date under the cursor.
+  const byTime = new Map(rows.map(row => [row.time, row]));
+  const formats = decimals.map(n => new Intl.NumberFormat('en-IN', { minimumFractionDigits: n, maximumFractionDigits: n }));
+  const day = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const legends = series.map(() => {
+    const element = wrap.appendChild(document.createElement('div'));
+    element.className = 'legend';
+    return element;
+  });
+  const show = time => {
+    const row = byTime.get(time) || rows[last];
+    let top = 6;
+    [['SRT', 'srt'], [D.name, 'close']].forEach(([label, key], index) => {
+      const value = document.createElement('b');
+      value.textContent = row[key] == null ? 'n/a' : formats[index].format(row[key]);
+      const date = document.createElement('span');
+      date.textContent = day.format(new Date(row.time));
+      legends[index].replaceChildren(label, value, date);
+      legends[index].style.top = top + 'px';
+      top += chart.panes()[index].getHeight() + 1;
+    });
+  };
+  chart.subscribeCrosshairMove(event => show(event.time));
+  new ResizeObserver(() => requestAnimationFrame(() => { chart.timeScale().fitContent(); show(); })).observe(wrap);
+}
+</script>
+</body>
+</html>

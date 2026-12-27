@@ -24,6 +24,17 @@ INTEGRITY = "sha384-q1KYLSKHgBnW5tWYGGR8+6YV4/iPy31dILoF2I1OD7XiVUvHEp/TaxIQVmB0
 
 HEIGHT = 760
 
+# Optional lines a page can add: label -> (column, pane, categorical slot).
+EXTRA_LINES = {
+    "RSI 3": ("rsi_3", "rsi", 2),
+    "RSI 14": ("rsi_14", "rsi", 3),
+    "RSI 10 of EMA 21": ("rsi_10_ema_21", "rsi", 4),
+    "EMA 5 of RSI 9": ("ema_rsi_9_5", "rsi", 6),
+    "OBV SMA 21": ("obv_sma_21", "obv", 6),
+    "Volume SMA 10": ("sma_10_vol", "volume", 0),
+    "Volume SMA 20": ("sma_20_vol", "volume", 6),
+}
+
 # Bars per calendar span, so "1Y" means one year on every timeframe.
 RANGES = {
     "1d": (("3M", 63), ("6M", 126), ("1Y", 252), ("All", 0)),
@@ -79,6 +90,9 @@ class ChartSpec:
     rsi: bool = True  # False hides the RSI pane
     obv: bool = True  # False hides the OBV pane; volume bars stay
     page_scroll: bool = False  # the wheel scrolls the page; Ctrl or pinch zooms the chart
+    extra_lines: tuple[str, ...] = ()  # names from EXTRA_LINES
+    ranges: tuple[tuple[str, int], ...] = ()  # replaces the timeframe's range buttons
+    zoom_controls: bool = False  # zoom, scroll and reset buttons over the chart
     # (column, colour) pairs that replace the default price line colours.
     # Colours are "green", "red", "blue" or "black", and follow the theme.
     line_colors: tuple[tuple[str, str], ...] = ()
@@ -173,6 +187,20 @@ def build_payload(
             ],
         })
 
+    volume_lines = []
+    by_pane = {"rsi": "RSI 9", "obv": "OBV"}
+    for label, (column, pane_name, slot) in EXTRA_LINES.items():
+        if label not in spec.extra_lines:
+            continue
+        line = _line(column, label, series[slot])
+        if pane_name == "volume":
+            if spec.volume_studies and VOLUME in spec.overlays:
+                volume_lines.append(line)
+            continue
+        for pane in panes:
+            if pane["lines"] and pane["lines"][0]["label"] == by_pane[pane_name]:
+                pane["lines"].append(line)
+
     # 0 means NSE published no figure, so it is left blank rather than shown as 0.
     delivery = spec.delivery_labels and "deliv_per" in rows and bool((rows["deliv_per"] > 0).any())
     used = ["open", "high", "low", "close", "volume"]
@@ -180,6 +208,7 @@ def build_payload(
         used.append("deliv_per")
         rows = rows.assign(deliv_per=rows["deliv_per"].where(rows["deliv_per"] > 0))
     used += [line["key"] for pane in panes for line in pane["lines"]]
+    used += [line["key"] for line in volume_lines]
     records = rows[list(dict.fromkeys(used))].copy()
     records.insert(0, "time", rows["date"].dt.strftime("%Y-%m-%d"))
     return {
@@ -189,11 +218,13 @@ def build_payload(
         "volume": spec.volume_studies and VOLUME in spec.overlays,
         "delivery": delivery,
         "pageScroll": spec.page_scroll,
+        "zoomControls": spec.zoom_controls,
+        "volumeLines": volume_lines,
         "decimals": display_decimals(rows[["open", "high", "low", "close"]].to_numpy().ravel()),
         "rows": json.loads(records.to_json(orient="records")),
         "panes": panes,
         "marker": marker,
-        "ranges": RANGES[spec.timeframe],
+        "ranges": spec.ranges or RANGES[spec.timeframe],
         "range": DEFAULT_RANGE[spec.timeframe],
     }
 

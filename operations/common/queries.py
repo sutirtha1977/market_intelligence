@@ -30,6 +30,9 @@ global_market_table = st.cache_data(ttl=TTL, show_spinner=False)(
 index_overview = st.cache_data(ttl=TTL, show_spinner=False)(
     nse_overview_service.get_index_overview
 )
+index_srt_history = st.cache_data(ttl=TTL, show_spinner=False, max_entries=HISTORY_ENTRIES)(
+    nse_overview_service.get_index_srt_history
+)
 index_crossovers = st.cache_data(ttl=TTL, show_spinner=False)(
     nse_overview_service.fetch_index_rsi_crossovers
 )

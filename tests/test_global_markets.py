@@ -148,7 +148,8 @@ def test_every_view_renders_with_data(db, add_symbol):
         page.button_group(key="global_view").set_value(view).run()
         assert not page.exception, page.exception
         assert not page.error, [error.value for error in page.error]
-        assert view == "Overview" or len(page.dataframe) == 1
+        # the ranked list, and the table of all columns
+        assert view == "Overview" or len(page.dataframe) == 2
 
 
 def test_nse_views_render_with_data(db, add_symbol):

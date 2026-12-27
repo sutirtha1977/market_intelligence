@@ -23,7 +23,7 @@ def _lazy(module: str, function: str) -> Callable[[], None]:
 
 
 PAGES = {
-    "Markets": (
+    "Today": (
         AppPage(
             "market_today", "Market View", "wb_sunny",
             "India and global markets at a glance",
@@ -33,31 +33,6 @@ PAGES = {
             "market_status", "Market Status", "schedule",
             "NSE market status and FII and DII activity",
             _lazy("market_status.status_view", "handle_status_operations"),
-        ),
-        AppPage(
-            "global_markets", "Global Markets", "public",
-            "World indices, commodities, forex and crypto",
-            _lazy("ops_global.global_ops", "handle_global_market_operations"),
-        ),
-        AppPage(
-            "nse_index_overview", "NSE Indices", "monitoring",
-            "Trend, seasonality and momentum for India's exchange indices",
-            _lazy("ops_nse.nse_ops", "handle_index_overview_operations"),
-        ),
-        AppPage(
-            "symbol_operations", "Equity Data", "candlestick_chart",
-            "Company profiles and price history across every market universe",
-            _lazy("ops_symbols.symbols_ops", "handle_symbols_operations"),
-        ),
-        AppPage(
-            "surveillance", "Surveillance & Monitoring", "visibility",
-            "Stocks NSE has placed under watch or restriction",
-            _lazy("surveillance.surveillance_view", "handle_surveillance_operations"),
-        ),
-        AppPage(
-            "chart_operations", "Charts Preview", "show_chart",
-            "Candles, moving averages, RSI and OBV for any stored symbol",
-            _lazy("ops_charts.chart_ops", "render_chart_operations"),
         ),
     ),
     "Research": (
@@ -75,6 +50,37 @@ PAGES = {
             "strategy_operations", "Strategy Engine", "science",
             "Backtest strategy rules against stored history",
             _lazy("ops_strategy.strategy_ops", "handle_strategy_operations"),
+        ),
+    ),
+    "Charts": (
+        AppPage(
+            "chart_operations", "Charts Preview", "show_chart",
+            "Candles, moving averages, RSI and OBV for any stored symbol",
+            _lazy("ops_charts.chart_ops", "render_chart_operations"),
+        ),
+    ),
+    "Markets": (
+        AppPage(
+            "global_markets", "Global Markets", "public",
+            "World indices, commodities, forex and crypto",
+            _lazy("ops_global.global_ops", "handle_global_market_operations"),
+        ),
+        AppPage(
+            "nse_index_overview", "NSE Indices", "monitoring",
+            "Trend, seasonality and momentum for India's exchange indices",
+            _lazy("ops_nse.nse_ops", "handle_index_overview_operations"),
+        ),
+        AppPage(
+            "surveillance", "Surveillance & Monitoring", "visibility",
+            "Stocks NSE has placed under watch or restriction",
+            _lazy("surveillance.surveillance_view", "handle_surveillance_operations"),
+        ),
+    ),
+    "Stocks": (
+        AppPage(
+            "symbol_operations", "Equity Data", "candlestick_chart",
+            "Company profiles and price history across every market universe",
+            _lazy("ops_symbols.symbols_ops", "handle_symbols_operations"),
         ),
     ),
     "System": (

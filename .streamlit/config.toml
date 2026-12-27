@@ -31,11 +31,11 @@ dataframeBorderColor = "#DFE4EE"
 # The sidebar is white in the light theme.
 [theme.light.sidebar]
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#E8F1FC"
+secondaryBackgroundColor = "#E8ECFB"
 textColor = "#141A23"
-linkColor = "#0B5CAD"
+linkColor = "#2A43A8"
 borderColor = "#DDE2EA"
-primaryColor = "#0B5CAD"
+primaryColor = "#2A43A8"
 
 [theme.dark]
 primaryColor = "#8EA2FF"

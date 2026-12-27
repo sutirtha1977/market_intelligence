@@ -5,12 +5,21 @@ import re
 import tomllib
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from config import settings
 from config.db_config import asset_tables
 from core import tokens
-from operations.common import price_chart
+from core.tokens import active_palette
+from operations.common import compare_chart, market_summary, price_chart
+from operations.ops_charts.chart_ops import (
+    period_return,
+    trend_reading,
+    versus_average,
+)
+from operations.ops_global import market_view
+from operations.ops_nse import index_view
 from operations.ops_symbols.profile_format import format_field, profile_sections
 from services.common import news_service
 from services.common.holiday_service import read_holiday_file
@@ -94,6 +103,81 @@ def test_chart_studies_can_be_hidden(daily_bars):
     )
     assert [line["key"] for pane in payload["panes"] for line in pane["lines"]] == ["rs", "rs_ma"]
     assert payload["volume"]  # volume bars stay when the OBV pane is hidden
+
+
+def test_chart_extra_lines_join_their_panel(daily_bars):
+    spec = _spec(
+        overlays=(price_chart.VOLUME,), extra_lines=("RSI 14", "OBV SMA 21", "Volume SMA 20"),
+        zoom_controls=True,
+    )
+    bars = _history(daily_bars, spec)
+    bars[["rsi_14", "obv_sma_21", "sma_20_vol"]] = 1.0
+    payload = price_chart.build_payload(bars, spec, tokens.LIGHT, tokens.SERIES_LIGHT)
+    keys = [[line["key"] for line in pane["lines"]] for pane in payload["panes"]]
+    assert "rsi_14" in keys[1] and "obv_sma_21" in keys[2]
+    assert [line["key"] for line in payload["volumeLines"]] == ["sma_20_vol"]
+    assert payload["zoomControls"]
+
+
+def test_period_return_needs_enough_history(daily_bars):
+    bars = daily_bars(40)
+    month_ago = bars.loc[bars["date"] <= bars["date"].iat[-1] - pd.DateOffset(months=1), "close"]
+    expected = (bars["close"].iat[-1] / month_ago.iat[-1] - 1) * 100
+    assert period_return(bars, pd.DateOffset(months=1)) == pytest.approx(expected)
+    assert period_return(bars, pd.DateOffset(years=1)) is None
+
+
+def test_versus_average_excludes_the_latest_bar():
+    assert versus_average(pd.Series([100.0] * 20 + [250.0])) == 2.5
+    assert versus_average(pd.Series([250.0])) is None
+
+
+def test_trend_reading_names_the_averages_on_each_side():
+    last = pd.Series({"close": 100.0, "sma_20": 90.0, "sma_50": 110.0, "sma_100": float("nan")})
+    assert trend_reading(last) == "Above SMA 20; below SMA 50"
+    assert trend_reading(pd.Series({"close": 100.0})) == ""
+
+
+def test_market_tiles_rank_and_escape():
+    frame = pd.DataFrame({
+        "symbol": ["A", "B", "C"], "name": ["Alpha", "<b>Beta</b>", None],
+        "close": [10.0, 20.0, 30.0], "chg_1d": [-1.0, 2.0, float("nan")],
+        "date": pd.to_datetime(["2026-12-24"] * 3),
+    })
+    rows = market_summary.ranked(frame, "chg_1d")
+    assert rows["symbol"].tolist() == ["B", "A"]
+    assert market_summary.lead_sentence(rows, "chg_1d") == "<b>Beta</b> led; Alpha lagged on the day"
+    html = market_summary.tiles_html(rows, "chg_1d")
+    assert "<b>Beta</b>" not in html and "&lt;b&gt;Beta" in html
+
+
+def test_market_summary_and_side_panel():
+    frame = pd.DataFrame({
+        "symbol": ["A", "B"], "name": ["<i>Alpha</i>", "Beta"], "close": [110.0, 90.0],
+        "chg_1d": [1.0, -1.0], "chg_1w": [None, 2.0], "chg_1m": [1.0, 1.0], "chg_ytd": [1.0, 1.0],
+        "from_high": [-1.0, -9.0], "rsi_14": [75.0, None], "sma_50": [100.0, 100.0],
+        "sma_200": [None, 100.0], "date": pd.to_datetime(["2026-12-24"] * 2),
+    })
+    values = [stat.value for stat in market_view.summary_stats(frame, "chg_1d")]
+    assert values == ["1 of 2", "1 of 2", "0 of 1", "1", "1"]
+    html = market_view.header_html(frame.iloc[0])
+    assert "&lt;i&gt;Alpha" in html and "+1.00%" in html
+    facts = {stat.label: stat.value for stat in market_view.fact_stats(frame.iloc[0])}
+    assert facts["1 week"] == "—" and facts["50 and 200 day"] == "Above 50"
+
+
+def test_srt_comparison_lines_up_dates_and_marks_the_levels():
+    dates = pd.to_datetime(["2026-12-22", "2026-12-23", "2026-12-24"])
+    srt = pd.DataFrame({"date": dates, "srt": [1.0, 1.1, 1.2]})
+    prices = pd.DataFrame({"date": dates[1:], "close": [100.0, 101.0], "open": [99.0, 100.0]})
+    data = index_view.comparison_data(srt, prices)
+    assert data.columns.tolist() == ["date", "srt", "close"] and len(data) == 2
+
+    payload = compare_chart.build_payload(data, "Nifty Auto", 0.74, 1.42, active_palette())
+    assert [row["time"] for row in payload["rows"]] == ["2026-12-23", "2026-12-24"]
+    assert [(line["title"], line["value"]) for line in payload["levels"]] == [
+        ("Historical high", 1.42), ("Historical low", 0.74)]
+    assert "__DATA__" not in compare_chart.render_page(payload)
 
 
 def test_profile_formatting():

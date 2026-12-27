@@ -3,11 +3,11 @@
 from datetime import datetime
 from html import escape
 from typing import Any
-from urllib.parse import quote
 
 import streamlit as st
 
 from core.components import format_price, section_title, signed_tone
+from operations.common.market_summary import sparkline, tone_class
 from operations.common.queries import today_snapshot, upcoming_holidays
 from operations.market_today.news_ops import render_news
 from services.market.session_service import IST
@@ -24,11 +24,6 @@ def _change(pct: float | None) -> str:
     return f"{arrow}{pct:+.2f}%"
 
 
-def _tone_class(value: float | None) -> str:
-    tone = signed_tone(value)
-    return f" mi-{tone}" if tone else ""
-
-
 def _latest(quotes: list[dict[str, Any]]):
     return max((q["date"] for q in quotes if q["date"]), default=None)
 
@@ -41,28 +36,6 @@ def _blank(group: str) -> list[dict[str, Any]]:
     """Placeholders for a group that could not be read."""
     empty = {"date": None, "close": None, "change": None, "pct": None, "history": []}
     return [{"label": label, **empty} for label, _ in INSTRUMENTS[group][1]]
-
-
-def _spark(history: list[float]) -> str:
-    """Trend line as a CSS mask, because st.html strips inline SVG."""
-    if len(history) < 2:
-        return ""
-    low, high = min(history), max(history)
-    step = 72 / (len(history) - 1)
-    points = " ".join(
-        f"{i * step:.1f},{28 - (value - low) / ((high - low) or 1) * 26:.1f}"
-        for i, value in enumerate(history)
-    )
-    image = quote(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 30'>"
-        f"<polyline points='{points}' fill='none' stroke='black' stroke-width='1.5'/></svg>"
-    )
-    return (
-        f'<span class="spark{_tone_class(history[-1] - history[0])}" role="img" '
-        f'aria-label="Last {len(history)} daily closes" '
-        f'style="-webkit-mask-image:url(data:image/svg+xml,{image});'
-        f'mask-image:url(data:image/svg+xml,{image})"></span>'
-    )
 
 
 def _holiday_band() -> None:
@@ -116,8 +89,8 @@ def _india(
         cells.append(
             f'<div class="cell"><div class="label"><span>{escape(q["label"])}</span>{badge}</div>'
             f'<div class="value">{format_price(q["close"])}</div>'
-            f'<div class="foot"><div><div class="move{_tone_class(q["change"])}">{arrow}{move}</div>'
-            f'<div class="date">{q["date"]:%d %b %Y}</div></div>{_spark(q["history"])}</div></div>'
+            f'<div class="foot"><div><div class="move{tone_class(q["change"])}">{arrow}{move}</div>'
+            f'<div class="date">{q["date"]:%d %b %Y}</div></div>{sparkline(q["history"])}</div></div>'
             if q["date"] else
             f'<div class="cell"><div class="label"><span>{escape(q["label"])}</span>{badge}</div>'
             '<div class="value">—</div><div class="date">No prices stored</div></div>'

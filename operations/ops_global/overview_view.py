@@ -1,10 +1,10 @@
-"""Headline prices and the biggest movers in each global market."""
+"""Global overview: headline prices, then every market ranked by colour."""
 
 import streamlit as st
 
 from config.db_config import COMMODITY, CRYPTO, FOREX, GLOBAL_INDEX
-from core.components import empty_state, stat_strip
-from operations.common.market_summary import headline, mover_panels, period_switch
+from core.components import empty_state
+from operations.common.market_summary import card_row, headline_card, market_panel, pulse_heading
 from operations.common.queries import global_market_table
 from services.market.global_market_service import MARKETS
 
@@ -17,8 +17,6 @@ HEADLINES = (
     ("USD/INR", FOREX, "USDINR=X"),
     ("Bitcoin", CRYPTO, "BTC-USD"),
 )
-
-
 def display_global_overview() -> None:
     try:
         frames = {key: global_market_table(key) for key in MARKETS.values()}
@@ -32,9 +30,12 @@ def display_global_overview() -> None:
             "public",
         )
         return
-    stat_strip([headline(label, frames[key], symbol) for label, key, symbol in HEADLINES])
-    mover_panels(
-        {label: frames[key] for label, key in MARKETS.items()},
-        period_switch("global_period"),
-        "global",
-    )
+
+    period = pulse_heading(frames[GLOBAL_INDEX], "global_period")
+    card_row([headline_card(label, key, frames[key], symbol) for label, key, symbol in HEADLINES])
+
+    columns = st.columns([1.6, 1], gap="medium")
+    sides = {GLOBAL_INDEX: 0, COMMODITY: 1, FOREX: 1, CRYPTO: 0}
+    for label, key in MARKETS.items():
+        with columns[sides[key]], st.container(key=f"panel_global_{key}"):
+            market_panel(label, frames[key], period)

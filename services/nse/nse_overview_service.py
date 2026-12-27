@@ -67,6 +67,22 @@ def get_index_overview() -> pd.DataFrame:
     return frame
 
 
+def get_index_srt_history(symbol_id: int) -> pd.DataFrame:
+    """Daily SRT of one index, oldest first."""
+    frame = fetch_frame(
+        f"""
+        SELECT date, srt
+        FROM {ASSET_TABLE_CONFIG[NSE_INDEX]["srt"]}
+        WHERE index_id = %s AND timeframe = '1d' AND srt IS NOT NULL
+        ORDER BY date
+        """,
+        (int(symbol_id),),
+    )
+    frame["date"] = pd.to_datetime(frame["date"])
+    frame["srt"] = pd.to_numeric(frame["srt"]).astype(float)
+    return frame
+
+
 def fetch_index_rsi_crossovers(
     range_min: float,
     range_max: float,
