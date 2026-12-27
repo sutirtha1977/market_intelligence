@@ -6,8 +6,9 @@
 .agents/
 .claude/
 
-# Streamlit configuration
-.streamlit/
+# Streamlit configuration: keep the theme file, which the app and tests use
+.streamlit/*
+!.streamlit/config.toml
 
 # Logs
 /logs/
@@ -33,3 +34,6 @@ __pycache__/
 # Tooling caches
 .pytest_cache/
 .ruff_cache/
+
+# Screenshots and other files produced with Claude
+Claude outputs/
