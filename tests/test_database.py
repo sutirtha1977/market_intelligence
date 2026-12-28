@@ -174,10 +174,17 @@ def test_signals_join_latest_bars_and_do_not_leak_connections(db, add_symbol):
         "signal_timeframe, signal_close, signal_date) VALUES (%s,%s,%s,%s,%s,%s,%s, CURRENT_DATE - 30)",
         _signal(symbol_id),
     )
+    # An old signal is returned too: the page's "All" period needs it.
+    db(
+        "INSERT INTO scanner_signals (asset_type, scanner_name, scanner_bias, symbol_id, symbol, "
+        "signal_timeframe, signal_close, signal_date) VALUES (%s,%s,%s,%s,%s,%s,%s, CURRENT_DATE - 400)",
+        _signal(symbol_id),
+    )
     # More calls than either pool holds: a leaked connection would exhaust it.
     for _ in range(25):
         signals = fetch_scanner_signals_with_latest_data(EQUITY)
-    assert len(signals) == 1
+    assert len(signals) == 2
+    assert {"daily_sma_20", "daily_sma_50"} <= set(signals.columns)
     [(latest,)] = db(
         f"SELECT close FROM {EQUITY}_price WHERE symbol_id = %s AND timeframe = '1d' "
         "ORDER BY date DESC LIMIT 1", (symbol_id,),

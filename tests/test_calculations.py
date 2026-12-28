@@ -15,6 +15,7 @@ from services.indicator.rs_engine import LOOKBACK, calculate_all_symbols
 from services.market.session_service import IST, get_market_session
 from services.nse.nse_data_service import _daily_frame, _parse_history_payload, calculate_srt
 from services.nse.nse_vix_service import calculate_vix_features
+from services.signals.signal_metrics import add_signal_metrics
 
 
 def test_indicators_match_plain_formulas(daily_bars):
@@ -133,3 +134,26 @@ def test_srt_tone_follows_the_bands():
     assert [srt_tone(v) for v in (0.89, 0.9, 1.19, 1.2, float("nan"))] == [
         "up", "warn", "warn", "down", "",
     ]
+
+
+def test_signal_metrics_place_the_close_against_the_signal_range():
+    signals = pd.DataFrame({
+        "scanner_bias": ["Buy", "Buy", "Sell", "Sell", "Buy"],
+        "signal_high": [100.0] * 5,
+        "signal_low": [80.0] * 5,
+        "signal_close": [90.0] * 5,
+        "daily_close": [111.0, 90.0, 75.0, 105.0, None],
+        "daily_sma_20": [100.0, 95.0, 0.0, 100.0, 1.0],
+        "daily_sma_50": [120.0, 90.0, 80.0, None, 1.0],
+    })
+    out = add_signal_metrics(signals)
+    assert out["range_status"].tolist() == ["Above", "Within", "Below", "Above", "No data"]
+    assert out["zone"].tolist() == [
+        "10%+ above", "Within range", "5–10% below", "5–10% above", "No data"]
+    assert out["outcome"].tolist() == [
+        "With signal", "In range", "With signal", "Against signal", "No data"]
+    assert out["distance_pct"].round(2).tolist()[:4] == [11.0, 0.0, -6.25, 5.0]
+    assert out[["high_5", "high_10", "low_5", "low_10"]].iloc[0].round(2).tolist() == [
+        105.0, 110.0, 76.0, 72.0]
+    assert out["sma20_side"].tolist() == ["Above", "Below", "No data", "Above", "No data"]
+    assert out["sma50_side"].tolist() == ["Below", "Above", "Below", "No data", "No data"]

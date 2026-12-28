@@ -417,3 +417,29 @@
   [data-testid="stMain"] .st-key-scan_workstation [data-testid="stHorizontalBlock"]:has(.st-key-scan_list) > [data-testid="stColumn"]:nth-child(n) { min-width: 0; }
   [data-testid="stMain"] .st-key-scan_workstation [data-testid="stHorizontalBlock"]:has(.st-key-scan_list) > [data-testid="stColumn"]:first-child { min-width: 180px; }
 }
+
+/* Daily Signals: scanner cards and the selected signal */
+.mi-scans { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.mi-scan { padding: 14px 16px; border: 1px solid var(--mi-border); border-radius: 12px; background: var(--mi-surface); color: var(--mi-text); }
+.mi-scan .head, .mi-signal .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mi-scan .sub, .mi-scan .legend, .mi-signal .sub { color: var(--mi-text-2); font-size: .8rem; }
+.mi-scan .count { margin: 4px 0 8px; font-size: 1.5rem; font-weight: 650; }
+.mi-scan .count small { color: var(--mi-text-2); font-size: .8rem; font-weight: 400; }
+.mi-scan .bar { display: flex; gap: 2px; height: 8px; margin-bottom: 6px; overflow: hidden; border-radius: 4px; }
+.mi-scan .bar i { display: block; }
+.mi-scan .badge, .mi-signal .badge { padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+.badge.buy, .mi-signal .chip.up { background: var(--mi-up-soft); color: var(--mi-up); }
+.badge.sell, .mi-signal .chip.down { background: var(--mi-down-soft); color: var(--mi-down); }
+.mi-signal { color: var(--mi-text); }
+.mi-signal .head b { font-size: 1.15rem; }
+.mi-signal .verdict { margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: var(--mi-surface-alt); font-weight: 650; }
+.mi-signal .verdict small { display: block; font-size: .8rem; font-weight: 400; }
+.mi-signal .verdict.up { background: var(--mi-up-soft); color: var(--mi-up); }
+.mi-signal .verdict.down { background: var(--mi-down-soft); color: var(--mi-down); }
+.mi-signal .rung { display: grid; grid-template-columns: 1fr auto 58px; gap: 10px; padding: 7px 8px; border-bottom: 1px solid var(--mi-border); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.mi-signal .rung span { color: var(--mi-text-2); }
+.mi-signal .rung em { color: var(--mi-muted); font-style: normal; text-align: right; }
+.mi-signal .rung.now { border: 2px solid var(--mi-accent); border-radius: 8px; background: var(--mi-accent-soft); font-weight: 700; }
+.mi-signal .rung.now span { color: var(--mi-text); }
+.mi-signal .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; }
+.mi-signal .chip { padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; }

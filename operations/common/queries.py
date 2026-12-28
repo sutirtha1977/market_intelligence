@@ -8,6 +8,7 @@ refresh made here; the TTLs only bound staleness from outside writers.
 import pandas as pd
 import streamlit as st
 
+from config.db_config import stored_decimals
 from services.market import (
     global_market_service,
     price_history_service,
@@ -15,7 +16,7 @@ from services.market import (
     today_service,
 )
 from services.nse import nse_overview_service
-from services.signals import signals_data_service
+from services.signals import signal_metrics, signals_data_service
 from services.symbol import symbol_query_service
 
 TTL = "15m"
@@ -39,9 +40,6 @@ index_crossovers = st.cache_data(ttl=TTL, show_spinner=False)(
 index_monthly_returns = st.cache_data(ttl=TTL, show_spinner=False)(
     nse_overview_service.get_index_monthly_returns
 )
-scanner_signals = st.cache_data(ttl=TTL, show_spinner="Loading signals...")(
-    signals_data_service.fetch_scanner_signals_with_latest_data
-)
 directory_overview = st.cache_data(ttl=TTL, show_spinner=False)(
     symbol_query_service.get_directory_overview
 )
@@ -60,6 +58,15 @@ price_history = st.cache_data(
 price_history_around = st.cache_data(
     ttl=TTL, show_spinner="Loading price history...", max_entries=HISTORY_ENTRIES
 )(price_history_service.fetch_price_history_around)
+
+
+@st.cache_data(ttl=TTL, show_spinner="Loading signals...")
+def scanner_signals(asset_type: str) -> pd.DataFrame:
+    """One market's signals with their derived metrics, computed once per load."""
+    return signal_metrics.add_signal_metrics(
+        signals_data_service.fetch_scanner_signals_with_latest_data(asset_type),
+        stored_decimals(asset_type),
+    )
 
 
 @st.cache_data(ttl="1h", show_spinner=False)
