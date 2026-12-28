@@ -7,14 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from config.db_config import ASSET_CHOICE_MAP
-from core.components import (
-    Stat,
-    empty_state,
-    format_price,
-    section_title,
-    signed_tone,
-    stat_strip,
-)
+from core.components import empty_state, format_price, section_title
 from core.tokens import active_palette, mix
 from operations.common.queries import scanner_signals, to_csv
 from services.scanners.registry import scanner_title
@@ -98,10 +91,24 @@ def position_image(row: pd.Series, palette: dict[str, str]) -> str:
     return "data:image/svg+xml;utf8," + quote(svg)
 
 
+def summary_card(signals: pd.DataFrame) -> str:
+    """Buy and sell totals with the newest signal date, as the first card."""
+    buys, sells = ((signals["scanner_bias"] == side).sum() for side in SIDES)
+    newest = signals["signal_date"].max()
+    on_newest = (signals["signal_date"] == newest).sum()
+    return (
+        f'<div class="mi-scan"><div class="totals"><span class="mi-up"><b>{buys:,}</b> buy</span>'
+        f'<span class="mi-down"><b>{sells:,}</b> sell</span></div>'
+        f'<div class="legend">{signals["symbol"].nunique():,} symbols</div>'
+        f'<div class="legend">Newest {newest:%d %b %Y}, {on_newest:,} on that date</div></div>'
+    )
+
+
 def scanner_cards(signals: pd.DataFrame) -> str:
-    """One card per market, scanner and bias, with the spread of positions."""
+    """A slim row: the totals, then one card per market, scanner and bias."""
     palette = active_palette()
-    cards = []
+    cards = [summary_card(signals)]
+    several = signals["market"].nunique() > 1
     groups = signals.groupby(["market", "scanner_name", "scanner_bias"], sort=True)
     for (market, scanner, side), rows in groups:
         above, below = (palette[tone] for tone in _tones(side))
@@ -118,13 +125,13 @@ def scanner_cards(signals: pd.DataFrame) -> str:
             f"{counts.get(name, 0) / total:.0%} {name.lower()}" for name in (ABOVE, WITHIN, BELOW)
         )
         trend = (rows["sma20_side"] == ABOVE).mean()
+        where = f" · {market}" if several else ""
         cards.append(
-            f'<div class="mi-scan"><div class="head"><b>{escape(scanner_title(scanner))}</b>'
+            f'<div class="mi-scan" title="{trend:.0%} above SMA 20">'
+            f'<div class="head"><b>{escape(scanner_title(scanner) + where)}</b>'
+            f'<span class="count">{total:,}</span>'
             f'<span class="badge {side.lower()}">{side.upper()}</span></div>'
-            f'<div class="sub">{escape(market)}</div>'
-            f'<div class="count">{total:,}<small> signals</small></div>'
-            f'<div class="bar">{bar}</div><div class="legend">{legend}</div>'
-            f'<div class="legend">{trend:.0%} above SMA 20</div></div>'
+            f'<div class="bar">{bar}</div><div class="legend">{legend}</div></div>'
         )
     return f'<div class="mi-scans">{"".join(cards)}</div>'
 
@@ -283,25 +290,6 @@ def filter_signals(
     return signals[keep]
 
 
-def _overview(view: pd.DataFrame) -> None:
-    buys, sells = view[view["scanner_bias"] == "Buy"], view[view["scanner_bias"] == "Sell"]
-    total = len(buys) + len(sells)
-    net = (len(buys) - len(sells)) / total * 100 if total else 0.0
-    priced = view[view["outcome"] != NO_DATA]
-    share = (priced["outcome"] == "With signal").mean() * 100 if len(priced) else None
-    newest = view["signal_date"].max() if len(view) else None
-    stat_strip([
-        Stat("Buy signals", f"{len(buys):,}", f"{buys['symbol'].nunique()} symbols", tone="up"),
-        Stat("Sell signals", f"{len(sells):,}", f"{sells['symbol'].nunique()} symbols", tone="down"),
-        Stat("Net bias", "—" if not total else f"{net:+.0f}%" if net else "0%",
-             "buys minus sells, as a share of all", tone=signed_tone(net)),
-        Stat("Moved with the signal", "—" if share is None else f"{share:.0f}%",
-             "buys above high, sells below low"),
-        Stat("Newest signal", f"{newest:%d %b %Y}" if newest else "—",
-             f"{int((view['signal_date'] == newest).sum())} on that date" if newest else ""),
-    ])
-
-
 def handle_signals_operations() -> None:
     with st.container(key="panel_signal_filters"):
         market_col, period_col = st.columns([1, 2.4], gap="medium")
@@ -340,7 +328,6 @@ def handle_signals_operations() -> None:
         empty_state("No signals match these filters", "Choose a longer period or clear a filter.")
         return
 
-    _overview(view)
     st.html(scanner_cards(view))
 
     counts = view["scanner_bias"].value_counts()

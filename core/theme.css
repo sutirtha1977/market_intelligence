@@ -419,13 +419,16 @@
 }
 
 /* Daily Signals: scanner cards and the selected signal */
-.mi-scans { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
-.mi-scan { padding: 14px 16px; border: 1px solid var(--mi-border); border-radius: 12px; background: var(--mi-surface); color: var(--mi-text); }
-.mi-scan .head, .mi-signal .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.mi-scan .sub, .mi-scan .legend, .mi-signal .sub { color: var(--mi-text-2); font-size: .8rem; }
-.mi-scan .count { margin: 4px 0 8px; font-size: 1.5rem; font-weight: 650; }
-.mi-scan .count small { color: var(--mi-text-2); font-size: .8rem; font-weight: 400; }
-.mi-scan .bar { display: flex; gap: 2px; height: 8px; margin-bottom: 6px; overflow: hidden; border-radius: 4px; }
+.mi-scans { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.mi-scan { padding: 9px 12px; border: 1px solid var(--mi-border); border-radius: 10px; background: var(--mi-surface); color: var(--mi-text); }
+.mi-scan .head { display: flex; align-items: center; gap: 8px; }
+.mi-scan .head b { overflow: hidden; margin-right: auto; font-size: .9rem; text-overflow: ellipsis; white-space: nowrap; }
+.mi-scan .count { font-size: 1.05rem; font-weight: 650; }
+.mi-scan .totals { display: flex; gap: 16px; font-size: .85rem; }
+.mi-scan .totals b { font-size: 1.15rem; }
+.mi-signal .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mi-scan .legend, .mi-signal .sub { color: var(--mi-text-2); font-size: .78rem; }
+.mi-scan .bar { display: flex; gap: 2px; height: 5px; margin: 5px 0 3px; overflow: hidden; border-radius: 3px; }
 .mi-scan .bar i { display: block; }
 .mi-scan .badge, .mi-signal .badge { padding: 1px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; }
 .badge.buy, .mi-signal .chip.up { background: var(--mi-up-soft); color: var(--mi-up); }
