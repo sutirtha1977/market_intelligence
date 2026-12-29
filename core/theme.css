@@ -343,13 +343,17 @@
 .mi-ranked em.down { background: var(--mi-down-soft); color: var(--mi-down); }
 
 /* ---------- blocking overlay while an operation runs ---------- */
-.mi-busy { position: fixed; inset: 0; z-index: 999990; background: rgba(11, 15, 23, .28); cursor: wait; }
+/* Streamlit puts the sidebar at 999991, so the overlay has to sit higher. */
+.mi-busy { position: fixed; inset: 0; z-index: 1000100; background: rgba(11, 15, 23, .28); cursor: wait; }
 .mi-busy-card {
-  position: fixed; top: 24px; left: 50%; z-index: 999991; transform: translateX(-50%);
+  position: fixed; top: 24px; left: 50%; z-index: 1000101; transform: translateX(-50%);
   display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 14px 20px;
   border: 1px solid var(--mi-border); border-radius: 12px; background: var(--mi-surface);
   color: var(--mi-text); box-shadow: 0 12px 32px rgba(11, 15, 23, .22);
 }
+/* Nothing under the overlay responds; `interactivity` also stops the keyboard in Chrome and Edge. */
+.stApp:has(.mi-busy) :is([data-testid="stSidebar"], [data-testid="stHeader"], [data-testid="stMainBlockContainer"] button, [data-testid="stMainBlockContainer"] input) { pointer-events: none; }
+.stApp:has(.mi-busy) :is([data-testid="stSidebar"], [data-testid="stHeader"], [data-testid="stMainBlockContainer"] button, [data-testid="stMainBlockContainer"] input) { interactivity: inert; }
 .mi-busy-card span { flex: none; width: 22px; height: 22px; border: 3px solid var(--mi-accent-soft); border-top-color: var(--mi-accent); border-radius: 50%; animation: mi-spin .8s linear infinite; }
 .mi-busy-card b { display: block; font-weight: 600; }
 .mi-busy-card small { color: var(--mi-text-2); font-size: .86rem; }
