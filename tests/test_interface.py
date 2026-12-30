@@ -3,6 +3,7 @@
 import json
 import re
 import tomllib
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -11,8 +12,9 @@ import pytest
 from config import settings
 from config.db_config import asset_tables
 from core import tokens
+from core.components import Tick, tape_html
 from core.tokens import active_palette
-from operations.common import compare_chart, market_summary, price_chart
+from operations.common import compare_chart, market_summary, price_chart, tape
 from operations.ops_charts.chart_ops import (
     period_return,
     trend_reading,
@@ -59,6 +61,14 @@ def _luminance(color: str) -> float:
 @pytest.mark.parametrize("ink", ["text", "text-2", "muted", "accent", "up", "down", "warn"])
 @pytest.mark.parametrize("ground", ["surface", "bg"])
 def test_text_contrast_meets_wcag_aa(palette, ink, ground):
+    light, dark = sorted((_luminance(palette[ink]), _luminance(palette[ground])), reverse=True)
+    assert (light + 0.05) / (dark + 0.05) >= 4.5
+
+
+@pytest.mark.parametrize("palette", [tokens.LIGHT, tokens.DARK])
+@pytest.mark.parametrize("ink", ["band-ink", "band-muted", "band-up", "band-down"])
+@pytest.mark.parametrize("ground", ["band-from", "band-to"])
+def test_header_band_text_meets_wcag_aa(palette, ink, ground):
     light, dark = sorted((_luminance(palette[ink]), _luminance(palette[ground])), reverse=True)
     assert (light + 0.05) / (dark + 0.05) >= 4.5
 
@@ -231,3 +241,18 @@ def test_holiday_file_is_valid():
     holidays = read_holiday_file()
     assert holidays["holiday_date"].is_unique
     assert holidays["holiday_date"].dt.year.max() >= 2026
+
+
+def test_header_tape_escapes_and_tones():
+    html = tape_html([Tick("<b>A</b>", "1", 1.5), Tick("India VIX", "13", 2.0, toned=False)])
+    assert "&lt;b&gt;A" in html and 'class="up">▲ +1.50%' in html
+    assert 'class="">▲ +2.00%' in html  # a rising VIX is not coloured as good news
+    assert tape_html([]) == ""
+
+
+def test_tape_skips_instruments_without_a_price():
+    day = date(2026, 12, 29)
+    quote = {"label": "Nifty 50", "close": 25000.0, "pct": 0.5, "date": day}
+    empty = {"label": "Nifty Bank", "close": None, "pct": None, "date": None}
+    assert [t.label for t in tape.tape_ticks({"india": [quote, empty]})] == ["Nifty 50"]
+    assert tape.tape_ticks({}) == []

@@ -1,43 +1,14 @@
 """The Pulse layout shared by the market overviews: headline figures and colour tiles."""
 
 from html import escape
-from urllib.parse import quote
 
 import pandas as pd
 import streamlit as st
 
 from config.logger import log
-from core.components import format_price, section_title, signed_tone
-from operations.common.queries import price_history
+from core.components import format_price, move, section_title, sparkline, tone_class
+from operations.common.queries import recent_closes
 from services.market.global_market_service import PERIODS, current_rows
-
-
-def tone_class(value: float | None) -> str:
-    """The stylesheet class for a rise or a fall."""
-    tone = signed_tone(value)
-    return f" mi-{tone}" if tone else ""
-
-
-def sparkline(history: list[float]) -> str:
-    """Trend line as a CSS mask, because st.html strips inline SVG."""
-    if len(history) < 2:
-        return ""
-    low, high = min(history), max(history)
-    step = 72 / (len(history) - 1)
-    points = " ".join(
-        f"{i * step:.1f},{28 - (value - low) / ((high - low) or 1) * 26:.1f}"
-        for i, value in enumerate(history)
-    )
-    image = quote(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 30'>"
-        f"<polyline points='{points}' fill='none' stroke='black' stroke-width='1.5'/></svg>"
-    )
-    return (
-        f'<span class="spark{tone_class(history[-1] - history[0])}" role="img" '
-        f'aria-label="Last {len(history)} daily closes" '
-        f'style="-webkit-mask-image:url(data:image/svg+xml,{image});'
-        f'mask-image:url(data:image/svg+xml,{image})"></span>'
-    )
 
 
 def period_switch(key: str) -> str:
@@ -52,26 +23,25 @@ SPANS = {"chg_1d": "on the day", "chg_1w": "over a week", "chg_1m": "over a mont
          "chg_ytd": "this year"}
 
 
-def move(value: float | None) -> str:
-    """Arrow and percentage, so direction never depends on colour alone."""
-    if value is None or pd.isna(value):
-        return "—"
-    arrow = "▲ " if value > 0 else "▼ " if value < 0 else ""
-    return f"{arrow}{value:+.2f}%"
-
-
-def _history(asset_key: str, symbol_id: int) -> list[float]:
-    """Recent closes for a trend line. A failure only leaves the line out."""
+def trends(asset_key: str, frame: pd.DataFrame, symbols: list[str]) -> dict[str, list[float]]:
+    """Recent closes by symbol for the headline cards. A failure only leaves the lines out."""
+    if frame.empty:
+        return {}
+    wanted = {symbol.upper() for symbol in symbols}
+    rows = frame[frame["symbol"].str.upper().isin(wanted)]
     try:
-        frame = price_history(asset_key, symbol_id, "1d", bars=SPARK_BARS)
-        return frame["close"].dropna().tolist()
+        closes = recent_closes(asset_key, tuple(int(i) for i in rows["symbol_id"]), SPARK_BARS)
     except Exception as exc:
-        log(f"Trend line could not be read: {exc}", "warning")
-        return []
+        log(f"Trend lines could not be read: {exc}", "warning")
+        return {}
+    return {
+        symbol.upper(): closes.get(int(symbol_id), [])
+        for symbol, symbol_id in zip(rows["symbol"], rows["symbol_id"], strict=True)
+    }
 
 
 def headline_card(
-    label: str, asset_key: str, frame: pd.DataFrame, symbol: str, *, toned: bool = True
+    label: str, frame: pd.DataFrame, symbol: str, history: list[float], *, toned: bool = True
 ) -> str:
     """One headline figure. `toned=False` where a rise is not good news."""
     match = frame[frame["symbol"].str.upper() == symbol.upper()] if not frame.empty else frame
@@ -81,7 +51,7 @@ def headline_card(
     row = match.iloc[0]
     change = row["chg_1d"]
     tone = tone_class(None if pd.isna(change) else change).strip() if toned else ""
-    line = sparkline(_history(asset_key, int(row["symbol_id"])))
+    line = sparkline(history)
     if not toned:
         line = line.replace(" mi-up", "").replace(" mi-down", "")
     return (

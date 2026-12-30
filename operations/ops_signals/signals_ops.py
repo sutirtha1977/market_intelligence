@@ -7,7 +7,12 @@ import pandas as pd
 import streamlit as st
 
 from config.db_config import ASSET_CHOICE_MAP
-from core.components import empty_state, format_price, section_title
+from core.components import (
+    empty_state,
+    format_price,
+    load_error,
+    section_title,
+)
 from core.tokens import active_palette, mix
 from operations.common.queries import scanner_signals, to_csv
 from services.scanners.registry import scanner_title
@@ -301,7 +306,7 @@ def handle_signals_operations() -> None:
         try:
             signals = _load(market)
         except Exception as exc:
-            st.error(f"Signals could not be read. {exc}")
+            load_error("Signals", exc)
             return
         scanner_col, frame_col, search_col = st.columns([2, 1.2, 1.4], gap="medium")
         scanners = scanner_col.multiselect(

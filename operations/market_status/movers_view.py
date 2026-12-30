@@ -89,11 +89,11 @@ def movers_html(rows: list[dict], columns: tuple[tuple[str, str], ...]) -> str:
 
     head = "".join(f"<th>{heading}</th>" for heading, _ in columns)
     body = "".join(
-        f"<tr><th><span>{i}</span>{escape(row['symbol'])}</th>"
+        f"<tr><th><span class=\"rank\">{i}</span>{escape(row['symbol'])}</th>"
         + "".join(cell(row, field) for _, field in columns) + "</tr>"
         for i, row in enumerate(rows[:SHOWN], start=1)
     )
-    return (f'<div class="mi-ranked"><table><thead><tr><th>Symbol</th>{head}</tr></thead>'
+    return (f'<div class="mi-table"><table><thead><tr><th>Symbol</th>{head}</tr></thead>'
             f"<tbody>{body}</tbody></table></div>")
 
 

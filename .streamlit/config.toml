@@ -15,46 +15,46 @@ showWidgetBorder = true
 # (tests/test_design_tokens.py checks that they agree).
 chartCategoricalColors = ["#257DE0", "#F47230", "#00B894", "#F2A600", "#EE7FAC", "#008A17", "#6A4CE2", "#EC4647"]
 chartSequentialColors = ["#F5F7FF", "#E6EBFC", "#CBD5FA", "#A9BAF3", "#8399E8", "#6179D5", "#4A62C0", "#3B51A7", "#2F428A", "#24356B"]
-chartDivergingColors = ["#7F1D1D", "#B42318", "#D92D20", "#FDA29B", "#FEE4E2", "#E4E7EC", "#D1FADF", "#75E0A7", "#32D583", "#087F5B"]
+chartDivergingColors = ["#7F1D1D", "#B42318", "#D92D20", "#FDA29B", "#FEE4E2", "#E4E7EC", "#D1FADF", "#75E0A7", "#32D583", "#067A55"]
 
 [theme.light]
-primaryColor = "#3454D1"
-backgroundColor = "#F5F7FB"
+primaryColor = "#1B57C9"
+backgroundColor = "#F2F5F8"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#14213D"
-borderColor = "#DFE4EE"
-greenColor = "#087F5B"
-redColor = "#C92A2A"
-dataframeHeaderBackgroundColor = "#F1F4F9"
-dataframeBorderColor = "#DFE4EE"
+textColor = "#0F1F35"
+borderColor = "#DCE3EC"
+greenColor = "#067A55"
+redColor = "#C22B37"
+dataframeHeaderBackgroundColor = "#EEF2F7"
+dataframeBorderColor = "#DCE3EC"
 
 # The sidebar is white in the light theme.
 [theme.light.sidebar]
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#E8ECFB"
-textColor = "#141A23"
-linkColor = "#2A43A8"
-borderColor = "#DDE2EA"
-primaryColor = "#2A43A8"
+secondaryBackgroundColor = "#E5EEFC"
+textColor = "#14202F"
+linkColor = "#14459F"
+borderColor = "#DCE3EC"
+primaryColor = "#14459F"
 
 [theme.dark]
-primaryColor = "#8EA2FF"
-backgroundColor = "#0B0F17"
-secondaryBackgroundColor = "#121826"
-textColor = "#E8ECF5"
-borderColor = "#29344B"
+primaryColor = "#79A7FF"
+backgroundColor = "#09111F"
+secondaryBackgroundColor = "#101B2D"
+textColor = "#E7EEF8"
+borderColor = "#243452"
 greenColor = "#3DD68C"
-redColor = "#FF7B7B"
-dataframeHeaderBackgroundColor = "#1A2234"
-dataframeBorderColor = "#29344B"
+redColor = "#FF7D85"
+dataframeHeaderBackgroundColor = "#17243A"
+dataframeBorderColor = "#243452"
 chartCategoricalColors = ["#338CED", "#E76624", "#00A888", "#D28E05", "#E24D8B", "#0AAC23", "#9887EF", "#EB6263"]
 chartSequentialColors = ["#171F30", "#202B42", "#2C3A59", "#3A4B70", "#4A5D88", "#5C70A0", "#7185B7", "#8A9BCC", "#AAB7DD", "#D1D9EF"]
 chartDivergingColors = ["#5A1717", "#842018", "#A6312A", "#D26B67", "#43292B", "#263044", "#1C4935", "#21724A", "#2AA568", "#3DD68C"]
 
 [theme.dark.sidebar]
-backgroundColor = "#121826"
-secondaryBackgroundColor = "#1E2847"
-textColor = "#E8ECF5"
-linkColor = "#8EA2FF"
-borderColor = "#29344B"
-primaryColor = "#8EA2FF"
+backgroundColor = "#101B2D"
+secondaryBackgroundColor = "#172C50"
+textColor = "#E7EEF8"
+linkColor = "#79A7FF"
+borderColor = "#243452"
+primaryColor = "#79A7FF"

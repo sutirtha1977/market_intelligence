@@ -6,22 +6,21 @@ from typing import Any
 
 import streamlit as st
 
-from core.components import format_price, section_title, signed_tone
-from operations.common.market_summary import sparkline, tone_class
+from core.components import (
+    format_price,
+    load_error,
+    move,
+    section_title,
+    signed_tone,
+    sparkline,
+    tone_class,
+)
 from operations.common.queries import today_snapshot, upcoming_holidays
 from operations.market_today.news_ops import render_news
 from services.market.session_service import IST
 from services.market.today_service import INSTRUMENTS, MOVER_GROUPS, trading_days_before
 
 NEWS_ON_PAGE = 4
-
-
-def _change(pct: float | None) -> str:
-    """Arrow and percentage, so direction never depends on colour alone."""
-    if pct is None:
-        return "—"
-    arrow = "▲ " if pct > 0 else "▼ " if pct < 0 else ""
-    return f"{arrow}{pct:+.2f}%"
 
 
 def _latest(quotes: list[dict[str, Any]]):
@@ -84,12 +83,12 @@ def _india(
             badge = f"<b>{value}{older}</b>"
         if q["label"] == "India VIX":
             badge = _vix_badge(vix, q["date"])
-        move = "—" if q["change"] is None else f"{q['change']:+,.2f} ({q['pct']:+.2f}%)"
+        moved = "—" if q["change"] is None else f"{q['change']:+,.2f} ({q['pct']:+.2f}%)"
         arrow = "▲ " if signed_tone(q["change"]) == "up" else "▼ " if signed_tone(q["change"]) else ""
         cells.append(
             f'<div class="cell"><div class="label"><span>{escape(q["label"])}</span>{badge}</div>'
             f'<div class="value">{format_price(q["close"])}</div>'
-            f'<div class="foot"><div><div class="move{tone_class(q["change"])}">{arrow}{move}</div>'
+            f'<div class="foot"><div><div class="move{tone_class(q["change"])}">{arrow}{moved}</div>'
             f'<div class="date">{q["date"]:%d %b %Y}</div></div>{sparkline(q["history"])}</div></div>'
             if q["date"] else
             f'<div class="cell"><div class="label"><span>{escape(q["label"])}</span>{badge}</div>'
@@ -110,7 +109,7 @@ def _movers(movers: dict[str, dict[str, Any]] | None) -> None:
             rows = "".join(
                 f'<div class="row"><span>{escape(item["name"])}</span>'
                 f'<span>{format_price(item["close"], 2)}'
-                f'<b class="mi-{tone}">{_change(item["pct"])}</b></span></div>'
+                f'<b class="mi-{tone}">{move(item["pct"])}</b></span></div>'
                 for item in group[key]
             ) or '<div class="row"><span>None to show</span></div>'
             lists.append(f'<div><h4 class="mi-{tone}">{title}</h4>{rows}</div>')
@@ -134,7 +133,7 @@ def _quote_panel(title: str, quotes: list[dict[str, Any]]) -> None:
         tone = signed_tone(q["pct"]) or "flat"
         rows.append(
             f'<tr><td>{escape(q["label"])}{stale}</td><td class="last">{format_price(q["close"])}</td>'
-            f'<td><span class="pill {tone}">{_change(q["pct"])}</span></td></tr>'
+            f'<td><span class="pill {tone}">{move(q["pct"])}</span></td></tr>'
         )
     section_title(title, _as_of(newest))
     st.html(
@@ -146,13 +145,9 @@ def _quote_panel(title: str, quotes: list[dict[str, Any]]) -> None:
 def handle_today_operations() -> None:
     try:
         data = today_snapshot()
-    except Exception:
+    except Exception as exc:
         data = {}
-        st.error(
-            "Market data could not be read. Check that PostgreSQL is running and "
-            "that .env has the right connection settings.",
-            icon=":material/database_off:",
-        )
+        load_error("Market data", exc)
 
     def group(name: str) -> list[dict[str, Any]]:
         return data.get(name) or _blank(name)

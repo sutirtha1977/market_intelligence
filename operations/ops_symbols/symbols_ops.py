@@ -11,8 +11,10 @@ from core.components import (
     display_decimals,
     empty_state,
     format_price,
+    load_error,
     section_title,
     signed_tone,
+    tone_class,
 )
 from operations.common.price_chart import (
     BOLLINGER,
@@ -151,11 +153,6 @@ def year_range(details: dict[str, Any], history: pd.DataFrame) -> tuple[float, f
     return min(low, last), max(high, last)
 
 
-def _tone_class(value: float | None) -> str:
-    tone = signed_tone(value)
-    return f" mi-{tone}" if tone else ""
-
-
 def _hero(details: dict[str, Any], history: pd.DataFrame) -> str:
     symbol = str(details["symbol"] or "?")
     chips = [details.get("exchange"), details.get("sector"), details.get("industry")]
@@ -173,7 +170,7 @@ def _hero(details: dict[str, Any], history: pd.DataFrame) -> str:
         if len(closes) > 1 and closes.iloc[-2]:
             change = float((closes.iloc[-1] / closes.iloc[-2] - 1) * 100)
         moved = "" if change is None else (
-            f'<span class="move{_tone_class(change)}">{change:+.2f}%</span>'
+            f'<span class="move{tone_class(change)}">{change:+.2f}%</span>'
         )
         price = (
             f'<div class="price"><b>{escape(format_price(closes.iloc[-1], decimals))}</b>{moved}'
@@ -197,7 +194,7 @@ def _hero(details: dict[str, Any], history: pd.DataFrame) -> str:
     returns = ""
     if not history.empty:
         cells = "".join(
-            f'<div><span>{label}</span><b class="{_tone_class(value).strip()}">'
+            f'<div><span>{label}</span><b class="{tone_class(value).strip()}">'
             f'{"—" if value is None else f"{value:+.1f}%"}</b></div>'
             for label, value in period_returns(history["close"])
         )
@@ -301,7 +298,7 @@ def handle_symbols_operations() -> None:
         try:
             overview = directory_overview(asset_key)
         except Exception as exc:
-            st.error(f"Symbols could not be read. {exc}")
+            load_error("Symbols", exc)
             return
         filters = _filters(asset_key, overview)
         st.html(_counts(overview))
@@ -311,7 +308,7 @@ def handle_symbols_operations() -> None:
         try:
             picked, first = _directory(asset_key, filters)
         except Exception as exc:
-            st.error(f"The directory could not be read. {exc}")
+            load_error("The directory", exc)
             return
     # The last selection stays open while paging or filtering the same market.
     if picked is not None:
@@ -327,4 +324,4 @@ def handle_symbols_operations() -> None:
         try:
             _detail(asset_key, shown)
         except Exception as exc:
-            st.error(f"This symbol could not be read. {exc}")
+            load_error("This symbol", exc)

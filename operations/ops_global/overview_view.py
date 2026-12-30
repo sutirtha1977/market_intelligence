@@ -3,8 +3,17 @@
 import streamlit as st
 
 from config.db_config import COMMODITY, CRYPTO, FOREX, GLOBAL_INDEX
-from core.components import empty_state
-from operations.common.market_summary import card_row, headline_card, market_panel, pulse_heading
+from core.components import (
+    empty_state,
+    load_error,
+)
+from operations.common.market_summary import (
+    card_row,
+    headline_card,
+    market_panel,
+    pulse_heading,
+    trends,
+)
 from operations.common.queries import global_market_table
 from services.market.global_market_service import MARKETS
 
@@ -17,11 +26,13 @@ HEADLINES = (
     ("USD/INR", FOREX, "USDINR=X"),
     ("Bitcoin", CRYPTO, "BTC-USD"),
 )
+
+
 def display_global_overview() -> None:
     try:
         frames = {key: global_market_table(key) for key in MARKETS.values()}
     except Exception as exc:
-        st.error(f"Global market data could not be read. {exc}")
+        load_error("Global market data", exc)
         return
     if all(frame.empty for frame in frames.values()):
         empty_state(
@@ -32,7 +43,13 @@ def display_global_overview() -> None:
         return
 
     period = pulse_heading(frames[GLOBAL_INDEX], "global_period")
-    card_row([headline_card(label, key, frames[key], symbol) for label, key, symbol in HEADLINES])
+    lines = {}
+    for key in {key for _, key, _ in HEADLINES}:
+        lines |= trends(key, frames[key], [s for _, k, s in HEADLINES if k == key])
+    card_row([
+        headline_card(label, frames[key], symbol, lines.get(symbol.upper(), []))
+        for label, key, symbol in HEADLINES
+    ])
 
     columns = st.columns([1.6, 1], gap="medium")
     sides = {GLOBAL_INDEX: 0, COMMODITY: 1, FOREX: 1, CRYPTO: 0}

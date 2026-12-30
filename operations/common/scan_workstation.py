@@ -6,7 +6,13 @@ import pandas as pd
 import streamlit as st
 
 from config.db_config import ASSET_CHOICE_MAP
-from core.components import Stat, empty_state, format_price, stat_strip
+from core.components import (
+    Stat,
+    empty_state,
+    format_price,
+    load_error,
+    stat_strip,
+)
 from operations.common.price_chart import (
     BOLLINGER,
     VOLUME,
@@ -206,7 +212,7 @@ def _render_main(
             indicators=indicator_columns(CHART_OVERLAYS, relative_strength=True),
         )
     except Exception as exc:
-        st.error(f"Price history could not be read. {exc}")
+        load_error("Price history", exc)
         return
     if history.empty:
         empty_state("No price history", "No daily bars are stored near this signal.")

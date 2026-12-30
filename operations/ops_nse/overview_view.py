@@ -3,8 +3,17 @@
 import streamlit as st
 
 from config.db_config import NSE_INDEX
-from core.components import empty_state
-from operations.common.market_summary import card_row, headline_card, market_panel, pulse_heading
+from core.components import (
+    empty_state,
+    load_error,
+)
+from operations.common.market_summary import (
+    card_row,
+    headline_card,
+    market_panel,
+    pulse_heading,
+    trends,
+)
 from operations.common.queries import global_market_table
 
 VIX = "India VIX"
@@ -27,7 +36,7 @@ def display_nse_overview() -> None:
     try:
         frame = global_market_table(NSE_INDEX)
     except Exception as exc:
-        st.error(f"Index data could not be read. {exc}")
+        load_error("Index data", exc)
         return
     if frame.empty:
         empty_state(
@@ -39,8 +48,11 @@ def display_nse_overview() -> None:
     ranked = frame[frame["symbol"] != VIX]  # a volatility gauge, not an index to rank
     sectors = ranked[ranked["group"] == SECTORS]
     period = pulse_heading(sectors if len(sectors) > 1 else ranked, "nse_period")
-    card_row([headline_card(label, NSE_INDEX, frame, symbol, toned=symbol != VIX)
-              for label, symbol in HEADLINES])
+    lines = trends(NSE_INDEX, frame, [symbol for _, symbol in HEADLINES])
+    card_row([
+        headline_card(label, frame, symbol, lines.get(symbol.upper(), []), toned=symbol != VIX)
+        for label, symbol in HEADLINES
+    ])
 
     present = set(ranked["group"])
     groups = [g for g in GROUPS if g in present] + sorted(present - set(GROUPS))

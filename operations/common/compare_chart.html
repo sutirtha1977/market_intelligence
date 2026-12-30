@@ -42,7 +42,7 @@ if (!L) {
   const decimals = [2, D.decimals];
   const series = ['srt', 'close'].map((key, index) => {
     const line = chart.addSeries(L.LineSeries, {
-      color: T.text, lineWidth: 2, priceLineVisible: false, crosshairMarkerRadius: 5,
+      color: index ? T.teal : T.accent, lineWidth: 2, priceLineVisible: false, crosshairMarkerRadius: 5,
       priceFormat: { type: 'price', precision: decimals[index], minMove: 10 ** -decimals[index] },
     }, index);
     line.setData(rows.map(row => row[key] == null ? { time: row.time } : { time: row.time, value: row[key] }));

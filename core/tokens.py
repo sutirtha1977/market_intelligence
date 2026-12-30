@@ -11,62 +11,64 @@ import streamlit as st
 FONT = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif"
 
 LIGHT = {
-    "bg": "#F5F7FB",
+    "bg": "#F2F5F8",
     "surface": "#FFFFFF",
-    "surface-alt": "#F1F4F9",
-    "border": "#DFE4EE",
-    "text": "#14213D",
-    "text-2": "#4A5878",
-    "muted": "#5D6A88",
-    "nav-text": "#141A23",
-    "nav-muted": "#55606E",
-    "nav-active": "#2A43A8",
-    "nav-active-bg": "#E8ECFB",
-    "accent": "#3454D1",
-    "accent-soft": "#E8ECFB",
-    "up": "#087F5B",
-    "up-soft": "#E1F3EC",
-    "down": "#C92A2A",
-    "down-soft": "#FBE9E9",
-    "warn": "#9A5B00",
-    "warn-soft": "#FFF1D6",
+    "surface-alt": "#EEF2F7",
+    "border": "#DCE3EC",
+    "text": "#0F1F35",
+    "text-2": "#43546F",
+    "muted": "#586880",
+    "nav-text": "#14202F",
+    "nav-muted": "#55637A",
+    "nav-active": "#14459F",
+    "nav-active-bg": "#E5EEFC",
+    "accent": "#1B57C9",
+    "accent-soft": "#E5EEFC",
+    "teal": "#0A7580",
+    "teal-soft": "#E0F2F3",
+    "up": "#067A55",
+    "up-soft": "#E0F3EB",
+    "down": "#C22B37",
+    "down-soft": "#FBE8EA",
+    "warn": "#8F5400",
+    "warn-soft": "#FFF0D3",
+    # The page header band: the one gradient in the application.
+    "band-from": "#0C1F3D",
+    "band-to": "#0A5661",
+    "band-ink": "#FFFFFF",
+    "band-muted": "#BCCDE2",
+    "band-up": "#62E2AA",
+    "band-down": "#FFBABF",
 }
 
 DARK = {
-    "bg": "#0B0F17",
-    "surface": "#121826",
-    "surface-alt": "#1A2234",
-    "border": "#29344B",
-    "text": "#E8ECF5",
-    "text-2": "#B4BED2",
-    "muted": "#8D99B2",
-    "nav-text": "#E8ECF5",
-    "nav-muted": "#B4BED2",
-    "nav-active": "#8EA2FF",
-    "nav-active-bg": "#1E2847",
-    "accent": "#8EA2FF",
-    "accent-soft": "#1E2847",
+    "bg": "#09111F",
+    "surface": "#101B2D",
+    "surface-alt": "#17243A",
+    "border": "#243452",
+    "text": "#E7EEF8",
+    "text-2": "#B2C0D6",
+    "muted": "#8C9CB8",
+    "nav-text": "#E7EEF8",
+    "nav-muted": "#B2C0D6",
+    "nav-active": "#9CBEFF",
+    "nav-active-bg": "#172C50",
+    "accent": "#79A7FF",
+    "accent-soft": "#172C50",
+    "teal": "#4FC8D0",
+    "teal-soft": "#0F3138",
     "up": "#3DD68C",
-    "up-soft": "#11301F",
-    "down": "#FF7B7B",
-    "down-soft": "#35191C",
+    "up-soft": "#10301F",
+    "down": "#FF7D85",
+    "down-soft": "#371A22",
     "warn": "#F4B860",
     "warn-soft": "#33260F",
-}
-
-# One hue per page, used only on that page's header mark. Greens and reds are
-# avoided because they mean up and down everywhere else.
-SECTION_COLORS = {
-    "market_today": "#3454D1",
-    "market_status": "#0E7C86",
-    "symbol_operations": "#0E7C86",
-    "nse_index_overview": "#0B72B0",
-    "surveillance": "#5A55B0",
-    "chart_operations": "#6D4AC7",
-    "signal_operations": "#B0357F",
-    "scanner_operations": "#B4650A",
-    "strategy_operations": "#8A4B2A",
-    "admin_operations": "#4F5F7D",
+    "band-from": "#10284C",
+    "band-to": "#0C4650",
+    "band-ink": "#FFFFFF",
+    "band-muted": "#BCCDE2",
+    "band-up": "#62E2AA",
+    "band-down": "#FFBABF",
 }
 
 # Categorical chart series in fixed order, validated for colour-vision
@@ -102,11 +104,7 @@ def mix(color: str, base: str, share: float) -> str:
     return "#" + "".join(f"{round(c * share + b * (1 - share)):02X}" for c, b in pairs)
 
 
-def css_variables(section: str) -> str:
-    """Root custom properties for the active theme and page section."""
-    values = {
-        **active_palette(),
-        "section": SECTION_COLORS.get(section, SECTION_COLORS["market_today"]),
-    }
-    body = "".join(f"--mi-{name}:{value};" for name, value in values.items())
+def css_variables() -> str:
+    """Root custom properties for the active theme."""
+    body = "".join(f"--mi-{name}:{value};" for name, value in active_palette().items())
     return f"<style>:root{{{body}}}</style>"

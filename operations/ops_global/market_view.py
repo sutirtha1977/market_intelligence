@@ -6,9 +6,19 @@ import pandas as pd
 import streamlit as st
 
 from config.db_config import FOREX, GLOBAL_INDEX, NSE_INDEX
-from core.components import Stat, empty_state, format_price, signed_tone, stat_strip
+from core.components import (
+    Stat,
+    empty_state,
+    format_price,
+    load_error,
+    move,
+    pick_row,
+    signed_tone,
+    stat_strip,
+    tone_class,
+)
 from core.tokens import active_palette
-from operations.common.market_summary import move, period_switch, tone_class
+from operations.common.market_summary import period_switch
 from operations.common.price_chart import (
     BOLLINGER,
     ChartSpec,
@@ -162,35 +172,22 @@ def _list(asset_key: str, frame: pd.DataFrame, period: str, state: str) -> pd.Se
             return ""
         return f"color:{active_palette()['up' if value > 0 else 'down']};font-weight:600"
 
-    key = f"global_list_{state}"
-    # A new order or list keeps the symbol being viewed, wherever it has moved to.
-    saved = f"global_default_{asset_key}"
-    if st.session_state.get(saved, ("", 0))[0] != key:
-        symbols = frame["symbol_id"].tolist()
-        viewing = st.session_state.get(f"global_symbol_{asset_key}")
-        st.session_state[saved] = (key, symbols.index(viewing) if viewing in symbols else 0)
-    selection = st.dataframe(
+    position = pick_row(
         table.style.map(signed, subset=[period])
         .format(format_price, subset=["close"])
         .format("{:+.2f}%", subset=[period], na_rep="—"),
-        hide_index=True,
+        frame["symbol_id"].tolist(),
+        key=f"global_list_{state}",
+        memory=f"global_symbol_{asset_key}",
         height=min(LIST_HEIGHT, 38 + 35 * len(table)),
-        row_height=35,
         column_config={
             "name": st.column_config.TextColumn("Name", width=200),
             "close": st.column_config.NumberColumn("Last", width=82),
             period: st.column_config.NumberColumn(PERIODS[period], width=72),
         },
-        on_select="rerun",
-        selection_mode="single-row-required",
-        selection_default={"selection": {"rows": [st.session_state[saved][1]]}},
-        key=key,
         alt="Symbols ranked by change",
     )
-    rows = selection.selection.rows
-    row = frame.iloc[rows[0] if rows and rows[0] < len(frame) else 0]
-    st.session_state[f"global_symbol_{asset_key}"] = row["symbol_id"]
-    return row
+    return frame.iloc[position]
 
 
 def show_chart(asset_key: str, row: pd.Series) -> None:
@@ -223,7 +220,7 @@ def display_market(label: str, asset_key: str) -> None:
     try:
         frame = global_market_table(asset_key)
     except Exception as exc:
-        st.error(f"{label} could not be read. {exc}")
+        load_error(label, exc)
         return
     if frame.empty:
         update = "Run the daily NSE update" if asset_key == NSE_INDEX else "Update Yahoo Finance prices"

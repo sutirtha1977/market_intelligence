@@ -26,7 +26,8 @@ On an empty database, open **System admin** and run, in order:
 2. Database > Reference data > Import symbol master, then NSE holiday calendar
 3. NSE indices > One-time setup, then Daily update > Run all steps
 4. Yahoo Finance > Prices, then Indicators (technical indicators, then relative strength)
-5. Database > Reference data > NSE security bhavcopy (needs the Yahoo prices)
+5. Daily run > Run all steps: NSE security bhavcopy (needs the Yahoo prices), NSE Futures list,
+   then Company information (Yahoo Data). Run this every day.
 
 ### Configuration
 
@@ -76,7 +77,9 @@ Each layer imports only from the layers below it.
 | `services/strategy/` | Strategy data and logic engines; they use the scanner runner. |
 | `services/signals/` | Stored signals joined with the latest bars. |
 | `core/tokens.py`, `core/theme.css` | Colours and styles. |
-| `core/components.py` | Page header, stat strip, empty state, view switch, run button. |
+| `core/components.py` | Page header and price tape, stat strip, empty and error states, view tabs, selection list, change and trend markers, run button. |
+| `operations/common/tape.py` | Instruments shown in the header tape. |
+| `operations/common/market_summary.py` | Headline cards and up/down tables for Global Markets and NSE Indices. |
 | `operations/common/queries.py` | Cached reads and `clear_market_caches()`. |
 | `operations/ops_global/` | Global markets page: overview, one table per market, chart. |
 | `operations/common/price_chart.py`, `.html` | The one price chart used by every page. |
@@ -103,7 +106,9 @@ that writes must call `clear_market_caches()`; `operation_panel` and
 
 **Styling.** Use the components and `--mi-*` variables. Do not put colours or
 `<style>` blocks in pages. `core/tokens.py` and `.streamlit/config.toml` hold
-the same colours; a test checks that they agree.
+the same colours; a test checks that they agree. Tables written as HTML use the
+`.mi-table` class. Pass `tape=False` to an `AppPage` to leave the price tape off
+its header.
 
 ### Adding a scanner
 

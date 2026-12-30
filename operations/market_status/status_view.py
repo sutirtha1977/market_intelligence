@@ -137,7 +137,7 @@ def _stats_table(rows: list[dict]) -> str:
         )
     header = "".join(f'<th scope="col">{h}</th>' for h in heads)
     return (
-        '<div class="mi-ledger"><table aria-label="FII derivatives statistics">'
+        '<div class="mi-table framed"><table aria-label="FII derivatives statistics">'
         f'<thead><tr>{header}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
     )
 

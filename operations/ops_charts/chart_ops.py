@@ -6,7 +6,13 @@ import pandas as pd
 import streamlit as st
 
 from config.db_config import ASSET_CHOICE_MAP
-from core.components import empty_state, format_price, section_title, signed_tone
+from core.components import (
+    empty_state,
+    format_price,
+    load_error,
+    section_title,
+    signed_tone,
+)
 from database.equity.indicators import INDICATOR_COLUMNS
 from operations.common.price_chart import (
     BOLLINGER,
@@ -69,7 +75,7 @@ def _controls() -> tuple | None:
         try:
             symbols = active_symbols(asset_key)
         except Exception as exc:
-            st.error(f"Symbols could not be read. {exc}")
+            load_error("Symbols", exc)
             return None
         symbol_key = f"chart_symbol_{asset_key}"
         # One searchable picker: typing filters by ticker or company name.
@@ -275,7 +281,7 @@ def render_chart_operations() -> None:
             asset_key, choice["symbol_id"], timeframe, indicators=tuple(INDICATOR_COLUMNS),
         )
     except Exception as exc:
-        st.error(f"Price history could not be read. {exc}")
+        load_error("Price history", exc)
         return
     if history.empty:
         empty_state(

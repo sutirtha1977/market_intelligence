@@ -185,7 +185,7 @@ def table_html(rows: list[dict], stage_column: str | None) -> str:
             + "</tr>"
         )
     return (
-        f'<div class="mi-watch-table"><table><thead><tr><th>Stock</th>{head}</tr></thead>'
+        f'<div class="mi-table framed text"><table><thead><tr><th>Stock</th>{head}</tr></thead>'
         f"<tbody>{body}</tbody></table></div>"
     )
 

@@ -6,7 +6,13 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from core.components import Stat, empty_state, signed_tone, stat_strip
+from core.components import (
+    Stat,
+    empty_state,
+    load_error,
+    signed_tone,
+    stat_strip,
+)
 from core.tokens import FONT, active_palette, mix
 from operations.common.queries import index_monthly_returns
 from services.nse.nse_overview_service import MONTHS
@@ -172,7 +178,7 @@ def display_year_wise_heatmap() -> None:
     try:
         df = index_monthly_returns(index)
     except Exception as exc:
-        st.error(f"Monthly returns could not be read. {exc}")
+        load_error("Monthly returns", exc)
         return
     if df.dropna(how="all").empty:
         empty_state(

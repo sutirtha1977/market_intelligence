@@ -5,6 +5,11 @@ from collections.abc import Callable
 from core.components import view_switch
 
 
+def _daily() -> None:
+    from operations.ops_admin.daily_ops import handle_daily_operations
+    handle_daily_operations()
+
+
 def _yahoo() -> None:
     from operations.ops_admin.yahoo_ops import handle_yahoo_operations
     handle_yahoo_operations()
@@ -23,6 +28,7 @@ def _database() -> None:
 WORKSPACES: dict[str, Callable[[], None]] = {
     "Yahoo Finance": _yahoo,
     "NSE indices": _nse,
+    "Daily run": _daily,
     "Database": _database,
 }
 

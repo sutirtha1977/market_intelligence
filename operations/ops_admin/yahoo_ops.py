@@ -12,6 +12,7 @@ from services.indicator.indicator_engine import refresh_indicators
 from services.indicator.rs_engine import run_rs_engine
 
 MAX_LISTED = 20
+ALL_MARKETS = "All markets"
 
 
 def _asset(key: str) -> tuple[str, str]:
@@ -53,19 +54,36 @@ def _price_operation() -> Operation:
     )
 
 
+def _refresh_markets(choice: str, progress) -> int:
+    """Refresh one market's indicators, or each in turn, naming it on the progress bar."""
+    markets = list(ASSET_CHOICE_MAP) if choice == ALL_MARKETS else [choice]
+    changed = 0
+    for market in markets:
+        changed += refresh_indicators(
+            [ASSET_CHOICE_MAP[market]],
+            lambda timeframe, done, total, market=market: progress(
+                f"{market}, {timeframe}", done, total
+            ),
+        )
+    return changed
+
+
 def _indicator_operations() -> list[Operation]:
     with st.container(key="panel_yahoo_indicators"):
-        label, asset_key = _asset("yahoo_indicator_asset")
+        section_title("Technical indicators", "The market chosen here does not affect relative strength")
+        choice = st.selectbox(
+            "Market", [ALL_MARKETS, *ASSET_CHOICE_MAP], key="yahoo_indicator_asset"
+        )
     return [
         Operation(
             "yahoo_indicators", "Technical indicators",
-            f"Recalculate {label} indicators from stored prices.",
+            f"Recalculate indicators from stored prices for: {choice}.",
             "Refresh indicators",
-            lambda progress: refresh_indicators([asset_key], progress),
-            lambda count: f"{label} indicators refreshed. {count:,} rows changed.",
+            lambda progress: _refresh_markets(choice, progress),
+            lambda count: f"Indicators refreshed for {choice}. {count:,} rows changed.",
         ),
         Operation(
-            "yahoo_rs", "Relative strength",
+            "yahoo_rs", "Relative strength (INDIA Equity only)",
             "Compare every India equity symbol with the Nifty 50. "
             "Run it after refreshing indicators.",
             "Update relative strength",

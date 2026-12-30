@@ -83,23 +83,28 @@ def rank_movers(rows: list[dict[str, Any]], count: int = MOVER_COUNT) -> dict[st
 
 
 def _quotes(cur, asset_key: str, members: tuple[tuple[str, str], ...]) -> list[dict[str, Any]]:
+    """Every instrument of one market, read in a single statement."""
     tables = asset_tables(asset_key)
-    result = []
-    for label, symbol in members:
-        rows = fetch_rows(
-            f"""
-            SELECT p.date, p.close
-            FROM {tables["symbol"]} s
-            JOIN {tables["price"]} p ON p.symbol_id = s.symbol_id
-            WHERE UPPER(TRIM(s.symbol)) = UPPER(%s) AND p.timeframe = '1d' AND p.close > 0
-            ORDER BY p.date DESC
+    rows = fetch_rows(
+        f"""
+        SELECT wanted.symbol, bar.date, bar.close
+        FROM unnest(%s::text[]) AS wanted(symbol)
+        JOIN {tables["symbol"]} s ON UPPER(TRIM(s.symbol)) = UPPER(wanted.symbol)
+        CROSS JOIN LATERAL (
+            SELECT date, close FROM {tables["price"]}
+            WHERE symbol_id = s.symbol_id AND timeframe = '1d' AND close > 0
+            ORDER BY date DESC
             LIMIT %s
-            """,
-            (symbol, HISTORY_BARS),
-            cur,
-        )
-        result.append(quote(label, [(row["date"], float(row["close"])) for row in reversed(rows)]))
-    return result
+        ) bar
+        ORDER BY bar.date
+        """,
+        ([symbol for _, symbol in members], HISTORY_BARS),
+        cur,
+    )
+    history: dict[str, list[tuple[date, float]]] = {symbol: [] for _, symbol in members}
+    for row in rows:
+        history[row["symbol"]].append((row["date"], float(row["close"])))
+    return [quote(label, history[symbol][-HISTORY_BARS:]) for label, symbol in members]
 
 
 def _latest_vix(cur) -> dict[str, Any] | None:

@@ -24,7 +24,7 @@ def logic_engine(df: pd.DataFrame, asset_type: str) -> pd.DataFrame:
 
         # Close > previous day's close.
         (df["signal_close"] > df["close_1d_ago"]) &
-        
+
         (df["signal_rs"] < 0) &
         (df["signal_rs"] < df["signal_rs_ma"])
     )

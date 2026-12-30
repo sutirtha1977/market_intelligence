@@ -22,22 +22,22 @@ from services.symbol import symbol_query_service
 TTL = "15m"
 HISTORY_ENTRIES = 200  # bounds memory for per-symbol history
 
-today_snapshot = st.cache_data(ttl=TTL, show_spinner=False)(
+today_snapshot = st.cache_data(ttl=TTL, show_spinner="Reading stored prices...")(
     today_service.get_today_snapshot
 )
-global_market_table = st.cache_data(ttl=TTL, show_spinner=False)(
+global_market_table = st.cache_data(ttl=TTL, show_spinner="Reading market prices...")(
     global_market_service.get_market_table
 )
-index_overview = st.cache_data(ttl=TTL, show_spinner=False)(
+index_overview = st.cache_data(ttl=TTL, show_spinner="Reading index history...")(
     nse_overview_service.get_index_overview
 )
 index_srt_history = st.cache_data(ttl=TTL, show_spinner=False, max_entries=HISTORY_ENTRIES)(
     nse_overview_service.get_index_srt_history
 )
-index_crossovers = st.cache_data(ttl=TTL, show_spinner=False)(
+index_crossovers = st.cache_data(ttl=TTL, show_spinner="Looking for crossovers...")(
     nse_overview_service.fetch_index_rsi_crossovers
 )
-index_monthly_returns = st.cache_data(ttl=TTL, show_spinner=False)(
+index_monthly_returns = st.cache_data(ttl=TTL, show_spinner="Working out monthly returns...")(
     nse_overview_service.get_index_monthly_returns
 )
 directory_overview = st.cache_data(ttl=TTL, show_spinner=False)(
@@ -46,7 +46,9 @@ directory_overview = st.cache_data(ttl=TTL, show_spinner=False)(
 symbol_page = st.cache_data(ttl=TTL, show_spinner=False, max_entries=HISTORY_ENTRIES)(
     symbol_query_service.get_symbol_page
 )
-symbol_details = st.cache_data(ttl=TTL, show_spinner=False, max_entries=HISTORY_ENTRIES)(
+symbol_details = st.cache_data(
+    ttl=TTL, show_spinner="Reading the company profile...", max_entries=HISTORY_ENTRIES
+)(
     symbol_query_service.get_symbol_details
 )
 active_symbols = st.cache_data(ttl=TTL, show_spinner=False)(
@@ -58,6 +60,11 @@ price_history = st.cache_data(
 price_history_around = st.cache_data(
     ttl=TTL, show_spinner="Loading price history...", max_entries=HISTORY_ENTRIES
 )(price_history_service.fetch_price_history_around)
+
+
+recent_closes = st.cache_data(ttl=TTL, show_spinner=False, max_entries=HISTORY_ENTRIES)(
+    price_history_service.fetch_recent_closes
+)
 
 
 @st.cache_data(ttl=TTL, show_spinner="Loading signals...")

@@ -3,7 +3,11 @@
 import pandas as pd
 import streamlit as st
 
-from core.components import section_title, view_switch
+from core.components import (
+    load_error,
+    section_title,
+    view_switch,
+)
 from operations.common.queries import index_crossovers
 
 TIMEFRAMES = {"Daily": "1d", "Weekly": "1wk", "Monthly": "1mo"}
@@ -36,7 +40,7 @@ def display_index_indicators() -> None:
     try:
         rows = index_crossovers(LOW, HIGH, timeframe=timeframe)
     except Exception as exc:
-        st.error(f"RSI crossovers could not be read. {exc}")
+        load_error("RSI crossovers", exc)
         return
     average = rows["WMA_RSI_9_21"]
     left, right = st.columns(2, gap="medium")

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from html import escape
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import quote
 
 import streamlit as st
 
@@ -21,9 +22,9 @@ _STYLESHEET = Path(__file__).with_name("theme.css")
 Tone = Literal["", "up", "down"]
 
 
-def apply_theme(section: str) -> None:
+def apply_theme() -> None:
     """Publish theme variables and the application stylesheet."""
-    st.html(css_variables(section))
+    st.html(css_variables())
     st.html(_STYLESHEET)
 
 
@@ -34,20 +35,45 @@ def icon(name: str) -> str:
     return f'<span class="mi-icon" aria-hidden="true">{escape(name)}</span>'
 
 
+@dataclass(frozen=True)
+class Tick:
+    """One instrument on the header tape."""
+
+    label: str
+    value: str
+    change: float | None = None  # percent
+    toned: bool = True  # False where a rise is not good news
+    detail: str = ""  # hover text, such as the date of the close
+
+
+def tape_html(ticks: Sequence[Tick]) -> str:
+    """The row of latest closes under the page title."""
+    if not ticks:
+        return ""
+    items = "".join(
+        f'<li title="{escape(t.detail)}"><span>{escape(t.label)}</span>'
+        f"<b>{escape(t.value)}</b>"
+        f'<em class="{signed_tone(t.change) if t.toned else ""}">{move(t.change)}</em></li>'
+        for t in ticks
+    )
+    return f'<ul class="mi-tape" aria-label="Latest stored closes">{items}</ul>'
+
+
 @st.fragment(run_every="60s")
 def page_header(
     title: str,
     subtitle: str,
-    icon_name: str,
     get_session: Callable[[], MarketSession],
+    get_tape: Callable[[], Sequence[Tick]] | None = None,
 ) -> None:
-    """Page title with the NSE session status, which updates every minute."""
+    """Title band with the NSE session status, which updates every minute."""
     session = get_session()
+    tape = tape_html(get_tape()) if get_tape else ""
     st.html(
-        f'<header class="mi-header"><div class="mark">{icon(icon_name)}</div>'
-        f'<div class="copy"><h1>{escape(title)}</h1><p>{escape(subtitle)}</p></div>'
+        f'<header class="mi-header"><div class="row"><div class="copy">'
+        f"<h1>{escape(title)}</h1><p>{escape(subtitle)}</p></div>"
         f'<div class="mi-session {session.state}"><b>{escape(session.label)}</b>'
-        f"<div>{session.now:%a %d %b %Y, %H:%M} IST</div></div></header>"
+        f"<div>{session.now:%a %d %b %Y, %H:%M} IST</div></div></div>{tape}</header>"
     )
 
 
@@ -71,10 +97,21 @@ def empty_state(title: str, text: str, icon_name: str = "search") -> None:
 
 
 def view_switch(label: str, options: Sequence[str], key: str) -> str:
-    """In-page view selector. Exactly one option is always selected."""
-    return st.segmented_control(
-        label, options, default=options[0], required=True,
-        key=key, label_visibility="collapsed",
+    """The views of one page, drawn as tabs. Exactly one is always selected."""
+    with st.container(key=f"tabs_{key}"):
+        return st.segmented_control(
+            label, options, default=options[0], required=True,
+            key=key, label_visibility="collapsed",
+        )
+
+
+def load_error(what: str, exc: Exception) -> None:
+    """A read that failed: say what, why, and what to do. The detail is logged."""
+    log(f"{what} could not be read: {exc}\n{traceback.format_exc()}", "error")
+    st.error(
+        f"{what} could not be read. Check that PostgreSQL is running, then reload "
+        f"the page. Details: {exc}",
+        icon=":material/database_off:",
     )
 
 
@@ -132,6 +169,75 @@ def signed_tone(value: float | None) -> Tone:
     if value is None or value != value or value == 0:
         return ""
     return "up" if value > 0 else "down"
+
+
+def move(value: float | None) -> str:
+    """Arrow and percentage, so direction never depends on colour alone."""
+    if value is None or value != value:
+        return "—"
+    arrow = "▲ " if value > 0 else "▼ " if value < 0 else ""
+    return f"{arrow}{value:+.2f}%"
+
+
+def tone_class(value: float | None) -> str:
+    """The stylesheet class for a rise or a fall, with its leading space."""
+    tone = signed_tone(value)
+    return f" mi-{tone}" if tone else ""
+
+
+def sparkline(history: Sequence[float]) -> str:
+    """Trend line as a CSS mask, because st.html strips inline SVG."""
+    if len(history) < 2:
+        return ""
+    low, high = min(history), max(history)
+    step = 72 / (len(history) - 1)
+    points = " ".join(
+        f"{i * step:.1f},{28 - (value - low) / ((high - low) or 1) * 26:.1f}"
+        for i, value in enumerate(history)
+    )
+    image = quote(
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 30'>"
+        f"<polyline points='{points}' fill='none' stroke='black' stroke-width='1.5'/></svg>"
+    )
+    return (
+        f'<span class="spark{tone_class(history[-1] - history[0])}" role="img" '
+        f'aria-label="Last {len(history)} daily closes" '
+        f'style="-webkit-mask-image:url(data:image/svg+xml,{image});'
+        f'mask-image:url(data:image/svg+xml,{image})"></span>'
+    )
+
+
+def pick_row(
+    table: Any,
+    ids: list,
+    *,
+    key: str,
+    memory: str,
+    **options: Any,
+) -> int:
+    """A list where one row is always selected; returns its position.
+
+    `ids` names the rows. A new order or filter (a new `key`) keeps the row the
+    viewer was on, remembered under `memory`, wherever it has moved to.
+    """
+    default = f"{memory}_default"
+    if st.session_state.get(default, ("", 0))[0] != key:
+        viewing = st.session_state.get(memory)
+        st.session_state[default] = (key, ids.index(viewing) if viewing in ids else 0)
+    selection = st.dataframe(
+        table,
+        hide_index=True,
+        row_height=35,
+        on_select="rerun",
+        selection_mode="single-row-required",
+        selection_default={"selection": {"rows": [st.session_state[default][1]]}},
+        key=key,
+        **options,
+    )
+    rows = selection.selection.rows
+    position = rows[0] if rows and rows[0] < len(ids) else 0
+    st.session_state[memory] = ids[position]
+    return position
 
 
 # ---------------------------------------------------------------- operations

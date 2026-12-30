@@ -6,7 +6,15 @@ import pandas as pd
 import streamlit as st
 
 from config.db_config import NSE_INDEX
-from core.components import Stat, empty_state, format_price, section_title, stat_strip
+from core.components import (
+    Stat,
+    empty_state,
+    format_price,
+    load_error,
+    pick_row,
+    section_title,
+    stat_strip,
+)
 from core.tokens import active_palette
 from operations.common.compare_chart import render_compare_chart
 from operations.common.queries import (
@@ -93,18 +101,13 @@ def header_html(row: pd.Series) -> str:
 
 def _list(frame: pd.DataFrame, state: str) -> pd.Series:
     """The ranked list. Returns the selected row; one row is always selected."""
-    key = f"srt_list_{state}"
-    # A new order or list keeps the index being viewed, wherever it has moved to.
-    if st.session_state.get("srt_default", ("", 0))[0] != key:
-        ids = frame["symbol_id"].tolist()
-        viewing = st.session_state.get("srt_symbol")
-        st.session_state["srt_default"] = (key, ids.index(viewing) if viewing in ids else 0)
-    selection = st.dataframe(
+    position = pick_row(
         frame[["Symbol", "SRT", "SRT range"]].style.map(_srt_css, subset=["SRT"])
         .format("{:.2f}", subset=["SRT"], na_rep="—"),
-        hide_index=True,
+        frame["symbol_id"].tolist(),
+        key=f"srt_list_{state}",
+        memory="srt_symbol",
         height=min(LIST_HEIGHT, 38 + 35 * len(frame)),
-        row_height=35,
         column_config={
             "Symbol": st.column_config.TextColumn("Index", width=170),
             "SRT": st.column_config.NumberColumn(width=60),
@@ -112,16 +115,9 @@ def _list(frame: pd.DataFrame, state: str) -> pd.Series:
                 "In its range", min_value=0, max_value=100, format="%.0f%%", width=110,
             ),
         },
-        on_select="rerun",
-        selection_mode="single-row-required",
-        selection_default={"selection": {"rows": [st.session_state["srt_default"][1]]}},
-        key=key,
         alt="Indices by SRT",
     )
-    rows = selection.selection.rows
-    row = frame.iloc[rows[0] if rows and rows[0] < len(frame) else 0]
-    st.session_state["srt_symbol"] = row["symbol_id"]
-    return row
+    return frame.iloc[position]
 
 
 def comparison_data(srt: pd.DataFrame, prices: pd.DataFrame) -> pd.DataFrame:
@@ -152,7 +148,7 @@ def display_index_overview() -> None:
     try:
         frame = index_overview()
     except Exception as exc:
-        st.error(f"Index data could not be read. {exc}")
+        load_error("Index data", exc)
         return
     if frame.empty:
         empty_state(

@@ -106,7 +106,7 @@ def _render_results(scan: ScanDefinition) -> None:
         empty_state(
             "No scan run yet in this session",
             "Choose the market and years above, then select Run scan. "
-            "Earlier signals are on the Scanner signals page.",
+            "Earlier signals are on the Daily Signals page.",
             "radar",
         )
         return

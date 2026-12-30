@@ -106,3 +106,28 @@ def fetch_price_history_around(
         end=center.date() + window,
         indicators=indicators,
     )
+
+
+def fetch_recent_closes(
+    asset_key: str, symbol_ids: tuple[int, ...], bars: int
+) -> dict[int, list[float]]:
+    """The last `bars` daily closes of several symbols, oldest first, in one query."""
+    tables = asset_tables(asset_key)
+    frame = fetch_frame(
+        f"""
+        SELECT wanted.symbol_id, recent.close
+        FROM unnest(%(ids)s::int[]) AS wanted(symbol_id)
+        CROSS JOIN LATERAL (
+            SELECT date, close FROM {tables["price"]}
+            WHERE symbol_id = wanted.symbol_id AND timeframe = '1d' AND close IS NOT NULL
+            ORDER BY date DESC
+            LIMIT %(bars)s
+        ) recent
+        ORDER BY wanted.symbol_id, recent.date
+        """,
+        {"ids": [int(i) for i in symbol_ids], "bars": int(bars)},
+    )
+    return {
+        int(symbol_id): [float(v) for v in rows["close"]]
+        for symbol_id, rows in frame.groupby("symbol_id")
+    }
