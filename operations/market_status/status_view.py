@@ -8,7 +8,7 @@ import streamlit as st
 from config.logger import log
 from core.components import empty_state, title_html
 from operations.common.queries import upcoming_holidays
-from operations.market_status.movers_view import CACHED, show_movers
+from operations.market_status.movers_view import CACHED, show_breadth, show_stocks
 from services.market import nse_status_service as nse
 from services.market.session_service import IST
 
@@ -55,26 +55,22 @@ def _amount(value: float | None, decimals: int = 2) -> str:
 
 
 def _status_cards(rows: list[dict]) -> str:
-    cards = []
+    """One chip per market segment, in a single line."""
+    chips = []
     for row in rows:
         status = row["status"] or "—"
         status = "Closed" if status.lower() == "close" else status
         state = "open" if status.lower() == "open" else "shut"
         name = MARKET_NAMES.get(row["market"], row["market"])
-        cards.append(
-            f'<div class="card {state}"><span class="name">{escape(name)}</span>'
-            f'<span class="state"><i></i>{escape(status)}</span>'
-            f'<small>{escape(row["index"] or "")}</small></div>'
+        chips.append(
+            f'<div class="seg {state}"><i></i><span>{escape(name)}</span>'
+            f"<b>{escape(status)}</b></div>"
         )
-    return f'<div class="mi-segments">{"".join(cards)}</div>'
+    return f'<div class="mi-segments" aria-label="Market status">{"".join(chips)}</div>'
 
 
 def _market_status() -> None:
-    heading = st.empty()
     rows = _load("Market status", _status)
-    open_count = sum((r["status"] or "").lower() == "open" for r in rows or [])
-    note = f"{open_count} of {len(rows)} segments open" if rows else ""
-    heading.html(title_html("Market status", note))
     if rows:
         st.html(_status_cards(rows))
     elif rows is not None:
@@ -161,19 +157,31 @@ def _fii_statistics() -> None:
         return
     if result["date"] != today:
         st.caption(f"NSE has no file for {today:%d %b %Y}, so this is the latest one found.")
-    st.html(_summary_tiles(result["rows"]) + _stats_table(result["rows"]))
-    st.caption("Net is the buy amount minus the sell amount.")
+    st.html(_summary_tiles(result["rows"]))
+    with st.expander("All contracts", icon=":material/table_rows:"):
+        st.html(_stats_table(result["rows"]))
+        st.caption("Net is the buy amount minus the sell amount.")
+
+
+def _refresh() -> None:
+    for cached in (_status, _activity, _stats, *CACHED):
+        cached.clear()
 
 
 def handle_status_operations() -> None:
-    with st.container(horizontal=True, horizontal_alignment="right"):
-        if st.button("Refresh", icon=":material/refresh:"):
-            for cached in (_status, _activity, _stats, *CACHED):
-                cached.clear()
     with st.container(key="panel_status_market"):
-        _market_status()
-    show_movers()
-    with st.container(key="panel_status_activity"):
+        chips, action = st.columns([8, 1], vertical_alignment="center")
+        with chips:
+            _market_status()
+        with action:
+            # A callback clears the caches before anything above is read again.
+            st.button("Refresh", icon=":material/refresh:", on_click=_refresh, width="stretch")
+    breadth, flows = st.columns([1.35, 1], gap="medium")
+    with breadth, st.container(key="panel_status_breadth", height="stretch"):
+        show_breadth()
+    with flows, st.container(key="panel_status_activity", height="stretch"):
         _fii_dii()
+    with st.container(key="panel_status_stocks"):
+        show_stocks()
     with st.container(key="panel_status_stats"):
         _fii_statistics()

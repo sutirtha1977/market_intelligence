@@ -51,15 +51,28 @@ def _text(value: float | None, form: str) -> str:
     return "—" if value is None else form.format(value)
 
 
+def _bar(row: dict) -> str:
+    return (
+        f'<div class="bar"><i class="a" style="flex:{row["advances"]}"></i>'
+        f'<i class="u" style="flex:{row["unchanged"]}"></i>'
+        f'<i class="d" style="flex:{row["declines"]}"></i></div>'
+    )
+
+
 def breadth_html(rows: list[dict]) -> str:
-    headline = [r for name in HEADLINE_INDICES for r in rows if r["name"] == name]
-    body = ""
-    for row in (headline or rows[:8]):
-        up, flat, down = row["advances"], row["unchanged"], row["declines"]
+    """The broadest index large, then the other headline indices one per line."""
+    headline = [r for name in HEADLINE_INDICES for r in rows if r["name"] == name] or rows[:8]
+    lead = next((r for r in headline if r["name"] == "NIFTY 500"), headline[0])
+    body = (
+        f'<div class="lead"><div class="count"><span class="up"><b>{lead["advances"]:,}</b> up</span>'
+        f'<em>{escape(lead["name"])}, {lead["unchanged"]:,} unchanged</em>'
+        f'<span class="down"><b>{lead["declines"]:,}</b> down</span></div>{_bar(lead)}</div>'
+    )
+    for row in (r for r in headline if r is not lead):
         body += (
-            f'<div class="line"><span>{escape(row["name"])}</span><b class="up">{up:,}</b>'
-            f'<div class="bar"><i class="a" style="flex:{up}"></i><i class="u" style="flex:{flat}">'
-            f'</i><i class="d" style="flex:{down}"></i></div><b class="down">{down:,}</b></div>'
+            f'<div class="line"><span>{escape(row["name"])}</span>'
+            f'<b class="up">{row["advances"]:,}</b>{_bar(row)}'
+            f'<b class="down">{row["declines"]:,}</b></div>'
         )
     return f'<div class="mi-breadth">{body}</div>'
 
@@ -88,33 +101,34 @@ PLAIN = (("Price", "price"), ("Change", "change"))
 
 
 def _list(title: str, rows: list[dict] | None, columns=PLAIN, note: str = "") -> None:
-    st.html(title_html(title, note))
+    if title:
+        st.html(title_html(title, note))
     if rows:
         st.html(movers_html(rows, columns))
     elif rows is not None:
         empty_state("No stocks", "NSE returned an empty list.", "check_circle")
 
 
-def _breadth_panel() -> None:
-    st.html(title_html("Market breadth", "Stocks up and down, by index"))
+def show_breadth() -> None:
+    st.html(title_html("Market breadth", "Stocks up and down"))
     rows = _load("Market breadth", _breadth)
     if rows:
         st.html(breadth_html(rows))
 
 
-def _movers_panel() -> None:
-    heading = st.empty()
+def _leaders(options) -> None:
     gainers = _load("Top gainers", _gainers)
     losers = _load("Top losers", _losers)
-    heading.html(title_html("Gainers and losers", "Today's leaders"))
-    groups = [g for g in (gainers or losers or {})]
+    groups = sorted(
+        gainers or losers or {},
+        key=lambda g: list(GROUPS).index(g) if g in GROUPS else len(GROUPS),
+    )
     if not groups:
         return
-    groups.sort(key=lambda g: list(GROUPS).index(g) if g in GROUPS else len(GROUPS))
-    group = st.segmented_control(
-        "Group", groups, default=groups[0], format_func=lambda g: GROUPS.get(g, g),
-        key="status_movers_group", label_visibility="collapsed",
-    ) or groups[0]
+    group = options.selectbox(
+        "Group", groups, format_func=lambda g: GROUPS.get(g, g),
+        key="status_movers_group", label_visibility="collapsed", width=190,
+    )
     left, right = st.columns(2, gap="medium")
     with left:
         _list("Top gainers", None if gainers is None else gainers.get(group, []))
@@ -122,23 +136,16 @@ def _movers_panel() -> None:
         _list("Top losers", None if losers is None else losers.get(group, []))
 
 
-def _active_panel() -> None:
-    with st.container(horizontal=True, horizontal_alignment="distribute",
-                      vertical_alignment="center"):
-        st.html(title_html("Most active"), width="content")
-        by = st.segmented_control(
-            "Ranked by", ["volume", "value"], default="volume", key="status_active_by",
-            format_func=lambda b: f"By {b}", label_visibility="collapsed",
-        ) or "volume"
-    rows = _load("Most active", _active, by)
-    if rows:
-        columns = (*PLAIN, ("Volume", "volume"), ("Value (₹)", "value"))
-        st.html(movers_html(rows, columns))
-    elif rows is not None:
-        empty_state("No stocks", "NSE returned an empty list.", "check_circle")
+def _active_list(options) -> None:
+    by = options.segmented_control(
+        "Ranked by", ["volume", "value"], default="volume", required=True,
+        key="status_active_by", format_func=lambda b: f"By {b}", label_visibility="collapsed",
+    )
+    columns = (*PLAIN, ("Volume", "volume"), ("Value (₹)", "value"))
+    _list("", _load("Most active", _active, by), columns)
 
 
-def _year_panel() -> None:
+def _year_lists(options) -> None:
     left, right = st.columns(2, gap="medium")
     for column, kind in ((left, "high"), (right, "low")):
         with column:
@@ -146,15 +153,20 @@ def _year_panel() -> None:
             heading = st.empty()
             rows = _load(title, _year, kind)
             heading.html(title_html(title, "" if rows is None else f"{len(rows):,} stocks"))
-            if rows:
-                biggest = sorted(rows, key=lambda r: -abs(r["change"] or 0))
-                st.html(movers_html(biggest, PLAIN))
-            elif rows is not None:
-                empty_state("No stocks", "NSE returned an empty list.", "check_circle")
+            biggest = None if rows is None else sorted(rows, key=lambda r: -abs(r["change"] or 0))
+            _list("", biggest)
 
 
-def show_movers() -> None:
-    for key, panel in (("breadth", _breadth_panel), ("movers", _movers_panel),
-                       ("active", _active_panel), ("year", _year_panel)):
-        with st.container(key=f"panel_status_{key}"):
-            panel()
+VIEWS = {"Gainers and losers": _leaders, "Most active": _active_list, "52-week": _year_lists}
+
+
+def show_stocks() -> None:
+    """One panel for the stock lists; only the list on screen is requested from NSE."""
+    with st.container(horizontal=True, horizontal_alignment="distribute",
+                      vertical_alignment="center"):
+        view = st.segmented_control(
+            "Show", list(VIEWS), default=next(iter(VIEWS)), required=True,
+            key="status_stock_view", label_visibility="collapsed",
+        )
+        options = st.container(width="content")
+    VIEWS[view](options)
